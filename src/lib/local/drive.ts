@@ -5,6 +5,8 @@
 // Sync = download (if any) -> per-record merge -> upload merged snapshot.
 // This is intentionally simple because the target is a single user.
 
+import { Capacitor } from '@capacitor/core';
+
 import { decryptJson, encryptJson } from './crypto.ts';
 import type { LocalSnapshot, LocalStore } from './store.ts';
 
@@ -50,8 +52,34 @@ function loadGoogleIdentityScript(): Promise<void> {
     return googleScriptPromise;
 }
 
-/** Ask Google for a Drive `appDataFolder` access token (interactive popup flow). */
+/**
+ * Ask Google for a Drive `appDataFolder` access token.
+ * On native Android this uses Credential Manager via the social-login
+ * plugin (GIS popups are blocked inside WebViews); on web it falls back
+ * to the Google Identity Services token flow.
+ */
 export async function requestGoogleDriveAccessToken(clientId: string): Promise<string> {
+    if (Capacitor.isNativePlatform()) {
+        const { SocialLogin } = await import('@capgo/capacitor-social-login');
+        await SocialLogin.initialize({
+            google: {
+                webClientId: clientId
+            }
+        });
+        const response = await SocialLogin.login({
+            provider: 'google',
+            options: {
+                scopes: [DRIVE_SYNC_SCOPE]
+            }
+        });
+
+        if (response.provider !== 'google' || response.result.responseType !== 'online' || !response.result.accessToken?.token) {
+            throw new Error('Google sign-in did not return a Drive access token. Make sure the Android OAuth client (package + SHA-1) exists in Google Cloud Console.');
+        }
+
+        return response.result.accessToken.token;
+    }
+
     await loadGoogleIdentityScript();
 
     return new Promise((resolve, reject) => {

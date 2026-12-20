@@ -1,4 +1,5 @@
 export {
+    FallbackPersistenceAdapter,
     LocalStore,
     MemoryPersistenceAdapter,
     LocalStoragePersistenceAdapter,

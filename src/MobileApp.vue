@@ -23,6 +23,9 @@ import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
 import { APPLICATION_LOGO_PATH } from '@/consts/asset.ts';
 import { ThemeType } from '@/core/theme.ts';
 
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
+
 import { isFunction } from '@/lib/common.ts';
 import { isProduction } from '@/lib/version.ts';
 import { getTheme, isEnableSwipeBack, isEnableAnimate } from '@/lib/settings.ts';
@@ -65,8 +68,10 @@ const f7params = ref<Framework7Parameters>({
         disableContextMenu: true,
         tapHold: true
     },
+    // No service worker inside the native shell: the APK already ships every
+    // asset, and a cached worker only risks serving stale JS after updates.
     serviceWorker: {
-        path: isProduction() ? './sw.js' : undefined,
+        path: !Capacitor.isNativePlatform() && isProduction() ? './sw.js' : undefined,
         scope: './',
     },
     actions: {
@@ -147,7 +152,54 @@ function onBackdropChanged(element: { push?: boolean, opened?: boolean }): void 
     setThemeColorMeta(environmentsStore.framework7DarkMode);
 }
 
+function initNativeShell(): void {
+    if (!Capacitor.isNativePlatform()) {
+        return;
+    }
+
+    // Drop any service worker a previous web/APK build may have left behind,
+    // together with its caches, so updated assets are served fresh.
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations()
+            .then(registrations => Promise.all(registrations.map(registration => registration.unregister())))
+            .catch(error => logger.error('failed to unregister stale service workers', error));
+    }
+
+    if ('caches' in window) {
+        caches.keys()
+            .then(keys => Promise.all(keys.map(key => caches.delete(key))))
+            .catch(error => logger.error('failed to clear stale caches', error));
+    }
+
+    // Android hardware/gesture back: close overlays first, then navigate
+    // back inside the app, and only leave the app from the root page.
+    void CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+        if (isModalShowing() > 0) {
+            f7ready((f7) => {
+                f7.actions.close('.actions-modal.modal-in', false);
+                f7.dialog.close('.dialog.modal-in', false);
+                f7.popover.close('.popover.modal-in', false);
+                f7.popup.close('.popup.modal-in', false);
+                f7.sheet.close('.sheet-modal.modal-in', false);
+            });
+            return;
+        }
+
+        f7ready((f7) => {
+            const view = f7.views.main;
+
+            if (canGoBack && view?.router.history.length > 1) {
+                view.router.back();
+                return;
+            }
+        });
+
+        void CapacitorApp.minimizeApp();
+    });
+}
+
 onMounted(() => {
+    initNativeShell();
     setAppFontSize(settingsStore.appSettings.fontSize);
 
     f7ready((f7) => {

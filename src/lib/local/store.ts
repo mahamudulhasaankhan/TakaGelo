@@ -159,6 +159,55 @@ export class SqlitePersistenceAdapter implements PersistenceAdapter {
     }
 }
 
+/**
+ * Tries the primary persistence (SQLite on device) first and permanently
+ * falls back to the secondary adapter (localStorage) on the first failure,
+ * so a broken native database can never lose or block the user's data.
+ */
+export class FallbackPersistenceAdapter implements PersistenceAdapter {
+    private readonly primary: PersistenceAdapter;
+    private readonly fallback: PersistenceAdapter;
+    private usingFallback: boolean = false;
+
+    public constructor(primary: PersistenceAdapter, fallback: PersistenceAdapter) {
+        this.primary = primary;
+        this.fallback = fallback;
+    }
+
+    private activateFallback(error: unknown): void {
+        if (!this.usingFallback) {
+            console.error('local persistence failed, falling back to secondary storage:', errorMessage(error));
+        }
+
+        this.usingFallback = true;
+    }
+
+    public async load(): Promise<LocalSnapshot | null> {
+        if (!this.usingFallback) {
+            try {
+                return await this.primary.load();
+            } catch (error) {
+                this.activateFallback(error);
+            }
+        }
+
+        return this.fallback.load();
+    }
+
+    public async save(snapshot: LocalSnapshot): Promise<void> {
+        if (!this.usingFallback) {
+            try {
+                await this.primary.save(snapshot);
+                return;
+            } catch (error) {
+                this.activateFallback(error);
+            }
+        }
+
+        await this.fallback.save(snapshot);
+    }
+}
+
 export class LocalStore {
     private readonly persistence: PersistenceAdapter;
     private snapshot: LocalSnapshot | null = null;

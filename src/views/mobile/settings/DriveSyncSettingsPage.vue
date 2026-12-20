@@ -54,7 +54,7 @@
 
         <f7-block>
             <p>{{ tt('Your data is stored on this device first and encrypted before it is uploaded to the app folder of your Google Drive. The passphrase is kept in memory only and is never uploaded.') }}</p>
-            <p>{{ tt('Create the Client ID in Google Cloud Console: enable the Drive API, create an Android OAuth client with this app\'s signing SHA-1 fingerprint, and add your Google account as a test user.') }}</p>
+            <p>{{ tt('Create the Client ID in Google Cloud Console: enable the Drive API, create a Web application OAuth client (paste its ID above) and an Android OAuth client with this app\'s package name and signing SHA-1 fingerprint, and add your Google account as a test user.') }}</p>
         </f7-block>
     </f7-page>
 </template>

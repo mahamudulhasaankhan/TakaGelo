@@ -10,6 +10,7 @@ import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'ax
 import { Capacitor } from '@capacitor/core';
 
 import {
+    FallbackPersistenceAdapter,
     LocalStore,
     LocalStoragePersistenceAdapter,
     SqlitePersistenceAdapter,
@@ -61,7 +62,7 @@ export function isLocalModeEnabled(): boolean {
 export function getLocalStore(): LocalStore {
     if (sharedStore === null) {
         const persistence = Capacitor.isNativePlatform()
-            ? new SqlitePersistenceAdapter()
+            ? new FallbackPersistenceAdapter(new SqlitePersistenceAdapter(), new LocalStoragePersistenceAdapter())
             : new LocalStoragePersistenceAdapter();
         sharedStore = new LocalStore(persistence);
     }
@@ -163,6 +164,104 @@ class LocalApi {
     private transactions(): JsonRecord[] {
         return this.store.getAll(COLLECTIONS.transactions)
             .sort((a, b) => num(a['time']) - num(b['time']));
+    }
+
+    /** Calendar fields of a transaction in its own timezone (utcOffset is in minutes). */
+    private txDateParts(tx: JsonRecord): { year: number; month: number; day: number } {
+        const shifted = new Date((num(tx['time']) + num(tx['utcOffset']) * 60) * 1000);
+        return {
+            year: shifted.getUTCFullYear(),
+            month: shifted.getUTCMonth() + 1,
+            day: shifted.getUTCDate()
+        };
+    }
+
+    /** Parse a `TextualYearMonth` like `2026-12` (also tolerates `202612`). */
+    private parseTextualYearMonth(value: string | null | undefined): { year: number; month: number } | null {
+        if (!value) {
+            return null;
+        }
+
+        const match = /^(\d{4})-?(\d{1,2})$/.exec(value.trim());
+
+        if (!match) {
+            return null;
+        }
+
+        const month = Number(match[2]);
+
+        if (month < 1 || month > 12) {
+            return null;
+        }
+
+        return {
+            year: Number(match[1]),
+            month
+        };
+    }
+
+    private async formFileText(data: unknown): Promise<string> {
+        if (!(data instanceof FormData)) {
+            return '';
+        }
+
+        const file = data.get('file');
+
+        if (file instanceof Blob) {
+            return file.text();
+        }
+
+        return '';
+    }
+
+    /** Minimal quote-aware delimited-text parser for CSV/TSV import files. */
+    private splitDelimited(text: string, delimiter: string): string[][] {
+        const rows: string[][] = [];
+        let row: string[] = [];
+        let field = '';
+        let inQuotes = false;
+
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i] as string;
+
+            if (inQuotes) {
+                if (ch === '"') {
+                    if (text[i + 1] === '"') {
+                        field += '"';
+                        i++;
+                    } else {
+                        inQuotes = false;
+                    }
+                } else {
+                    field += ch;
+                }
+                continue;
+            }
+
+            if (ch === '"') {
+                inQuotes = true;
+            } else if (ch === delimiter) {
+                row.push(field);
+                field = '';
+            } else if (ch === '\n' || ch === '\r') {
+                if (ch === '\r' && text[i + 1] === '\n') {
+                    i++;
+                }
+                row.push(field);
+                field = '';
+                rows.push(row);
+                row = [];
+            } else {
+                field += ch;
+            }
+        }
+
+        if (field.length > 0 || row.length > 0) {
+            row.push(field);
+            rows.push(row);
+        }
+
+        return rows;
     }
 
     private balanceAt(accountId: string, upToTime: number): number {
@@ -610,7 +709,7 @@ class LocalApi {
             }
 
             if (path === 'v1/users/2fa/status.json') {
-                return { enabled: false, isEnabled: false };
+                return { enable: false };
             }
 
             if (path.startsWith('v1/users/2fa/') || path.startsWith('v1/users/external_auth/') || path.startsWith('verify_email') || path.startsWith('forget_password')) {
@@ -622,10 +721,41 @@ class LocalApi {
             }
 
             if (path === 'v1/exchange_rates/latest.json') {
-                return {};
+                const profile = await this.ensureUserProfile();
+                const rates = this.store.getKv<JsonRecord[]>('customExchangeRates') ?? [];
+                return {
+                    dataSource: 'local',
+                    referenceUrl: '',
+                    updateTime: this.store.getKv<number>('customExchangeRatesUpdatedAt') ?? 0,
+                    baseCurrency: str(profile['defaultCurrency'], 'USD'),
+                    exchangeRates: rates
+                };
             }
 
-            if (path === 'v1/exchange_rates/user_custom/update.json' || path === 'v1/exchange_rates/user_custom/delete.json') {
+            if (path === 'v1/exchange_rates/user_custom/update.json') {
+                const currency = str(body['currency']);
+                const rate = str(body['rate'], '1');
+                const rates = this.store.getKv<JsonRecord[]>('customExchangeRates') ?? [];
+                const existingIndex = rates.findIndex(item => item['currency'] === currency);
+                const entry: JsonRecord = { currency, rate };
+
+                if (existingIndex >= 0) {
+                    rates[existingIndex] = entry;
+                } else {
+                    rates.push(entry);
+                }
+
+                const updateTime = Math.floor(Date.now() / 1000);
+                await this.store.setKv('customExchangeRates', rates);
+                await this.store.setKv('customExchangeRatesUpdatedAt', updateTime);
+                return { currency, rate, updateTime };
+            }
+
+            if (path === 'v1/exchange_rates/user_custom/delete.json') {
+                const rates = (this.store.getKv<JsonRecord[]>('customExchangeRates') ?? [])
+                    .filter(item => item['currency'] !== str(body['currency']));
+                await this.store.setKv('customExchangeRates', rates);
+                await this.store.setKv('customExchangeRatesUpdatedAt', Math.floor(Date.now() / 1000));
                 return true;
             }
 
@@ -674,7 +804,17 @@ class LocalApi {
             }
 
             if (path === 'v1/accounts/delete.json' || path === 'v1/accounts/sub_account/delete.json') {
-                await this.store.remove(COLLECTIONS.accounts, str(body['id']));
+                const accountId = str(body['id']);
+                await this.store.remove(COLLECTIONS.accounts, accountId);
+
+                // Remove transactions tied to the deleted account so they
+                // cannot become orphans with a dangling account reference.
+                for (const tx of this.store.getAll(COLLECTIONS.transactions)) {
+                    if (tx['sourceAccountId'] === accountId || tx['destinationAccountId'] === accountId) {
+                        await this.store.remove(COLLECTIONS.transactions, str(tx['id']));
+                    }
+                }
+
                 return true;
             }
 
@@ -774,7 +914,23 @@ class LocalApi {
             }
 
             if (path === 'v1/transaction/categories/delete.json') {
-                await this.store.remove(COLLECTIONS.categories, str(body['id']));
+                const categoryId = str(body['id']);
+                await this.store.remove(COLLECTIONS.categories, categoryId);
+
+                // Detach the category from transactions instead of leaving
+                // a dangling category id behind.
+                for (const tx of this.store.getAll(COLLECTIONS.transactions)) {
+                    if (tx['categoryId'] === categoryId) {
+                        await this.store.put(COLLECTIONS.transactions, {
+                            ...tx,
+                            categoryId: '',
+                            expenseCategoryId: tx['expenseCategoryId'] === categoryId ? '' : tx['expenseCategoryId'],
+                            incomeCategoryId: tx['incomeCategoryId'] === categoryId ? '' : tx['incomeCategoryId'],
+                            transferCategoryId: tx['transferCategoryId'] === categoryId ? '' : tx['transferCategoryId']
+                        });
+                    }
+                }
+
                 return true;
             }
 
@@ -939,8 +1095,8 @@ class LocalApi {
                 const month = num(params.get('month'));
                 const items = this.filterTransactions(params)
                     .filter(tx => {
-                        const date = new Date(num(tx['time']) * 1000);
-                        return date.getFullYear() === year && date.getMonth() + 1 === month;
+                        const parts = this.txDateParts(tx);
+                        return parts.year === year && parts.month === month;
                     })
                     .sort((a, b) => num(b['time']) - num(a['time']))
                     .map(tx => this.transactionOutput(tx));
@@ -1085,26 +1241,31 @@ class LocalApi {
 
             if (path === 'v1/transactions/statistics.json') {
                 const start = num(params.get('start_time'));
-                const end = num(params.get('end_time'), Number.MAX_SAFE_INTEGER);
+                const requestedEnd = params.get('end_time');
+                const end = requestedEnd ? Number(requestedEnd) : Math.floor(Date.now() / 1000);
                 const items = this.filterTransactions(params).filter(tx => num(tx['time']) >= start && num(tx['time']) <= end);
                 return {
                     startTime: start,
-                    endTime: end === Number.MAX_SAFE_INTEGER ? 0 : end,
+                    endTime: end,
                     items: this.statisticItems(items)
                 };
             }
 
             if (path === 'v1/transactions/statistics/trends.json') {
-                const startYear = num(params.get('start_year_month')?.slice(0, 4));
-                const endYear = num(params.get('end_year_month')?.slice(0, 4));
-                const startMonth = num(params.get('start_year_month')?.slice(4));
-                const endMonth = num(params.get('end_year_month')?.slice(4));
+                // `start_year_month`/`end_year_month` are TextualYearMonth (`2026-12`);
+                // when empty, default to the trailing 12 months ending this month.
+                const nowParts = this.txDateParts({ time: Math.floor(Date.now() / 1000), utcOffset: -new Date().getTimezoneOffset() });
+                const defaultStart = new Date(Date.UTC(nowParts.year, nowParts.month - 1 - 11, 1));
+                const start = this.parseTextualYearMonth(params.get('start_year_month')) ?? { year: defaultStart.getUTCFullYear(), month: defaultStart.getUTCMonth() + 1 };
+                const end = this.parseTextualYearMonth(params.get('end_year_month')) ?? { year: nowParts.year, month: nowParts.month };
+                const startYear = start.year;
+                const endYear = end.year;
+                const startMonth = start.month;
+                const endMonth = end.month;
                 const byMonth = new Map<string, JsonRecord[]>();
 
                 for (const tx of this.filterTransactions(params)) {
-                    const date = new Date(num(tx['time']) * 1000);
-                    const year = date.getFullYear();
-                    const month = date.getMonth() + 1;
+                    const { year, month } = this.txDateParts(tx);
 
                     if ((year < startYear || (year === startYear && month < startMonth)) || (year > endYear || (year === endYear && month > endMonth))) {
                         continue;
@@ -1127,19 +1288,60 @@ class LocalApi {
                 const byDay = new Map<string, JsonRecord[]>();
 
                 for (const tx of this.transactions().filter(item => num(item['time']) <= end)) {
-                    const date = new Date(num(tx['time']) * 1000);
-                    const key = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+                    const parts = this.txDateParts(tx);
+                    const key = `${parts.year}-${parts.month}-${parts.day}`;
                     const dayItems = byDay.get(key) ?? [];
                     dayItems.push(tx);
                     byDay.set(key, dayItems);
                 }
 
                 const accountIds = this.store.getAll(COLLECTIONS.accounts).map(account => str(account['id']));
+                const paddedKey = (key: string): string => key.split('-').map(part => part.padStart(2, '0')).join('-');
+
+                const balanceOnDate = (accountId: string, dateKey: string, inclusive: boolean): number => {
+                    const account = this.store.get(COLLECTIONS.accounts, accountId);
+
+                    if (!account) {
+                        return 0;
+                    }
+
+                    let balance = num(account['balance']);
+                    const balanceTime = num(account['balanceTime']);
+
+                    for (const tx of this.transactions()) {
+                        if (num(tx['time']) < balanceTime) {
+                            continue;
+                        }
+
+                        const parts = this.txDateParts(tx);
+                        const txKey = paddedKey(`${parts.year}-${parts.month}-${parts.day}`);
+                        const targetKey = paddedKey(dateKey);
+
+                        if (inclusive ? txKey > targetKey : txKey >= targetKey) {
+                            continue;
+                        }
+
+                        if (tx['sourceAccountId'] === accountId) {
+                            if (num(tx['type']) === TX_MODIFY_BALANCE) {
+                                balance = num(tx['sourceAmount']);
+                                continue;
+                            }
+
+                            balance += num(tx['type']) === TX_EXPENSE || num(tx['type']) === TX_TRANSFER
+                                ? -num(tx['sourceAmount'])
+                                : num(tx['sourceAmount']);
+                        }
+
+                        if (num(tx['type']) === TX_TRANSFER && tx['destinationAccountId'] === accountId) {
+                            balance += num(tx['destinationAmount']);
+                        }
+                    }
+
+                    return balance;
+                };
 
                 return [...byDay.entries()].sort().map(([key]) => {
                     const [year = 0, month = 1, day = 1] = key.split('-').map(Number);
-                    const dayEnd = new Date(year, month - 1, day, 23, 59, 59).getTime() / 1000;
-                    const dayStart = new Date(year, month - 1, day).getTime() / 1000;
 
                     return {
                         year,
@@ -1147,8 +1349,8 @@ class LocalApi {
                         day,
                         items: accountIds.map(accountId => ({
                             accountId,
-                            accountOpeningBalance: formatAmount(this.balanceAt(accountId, dayStart - 1)),
-                            accountClosingBalance: formatAmount(this.balanceAt(accountId, dayEnd))
+                            accountOpeningBalance: formatAmount(balanceOnDate(accountId, key, false)),
+                            accountClosingBalance: formatAmount(balanceOnDate(accountId, key, true))
                         }))
                     };
                 });
@@ -1194,14 +1396,17 @@ class LocalApi {
                         continue;
                     }
 
-                    const date = new Date(time * 1000);
-                    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+                    const parts = this.txDateParts(tx);
+                    const key = `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
                     const existing = byDate.get(key);
 
                     if (!existing) {
+                        // Day window in unix time, using this transaction's UTC offset (minutes east of UTC)
+                        const offsetSeconds = num(tx['utcOffset']) * 60;
+                        const dayStart = Date.UTC(parts.year, parts.month - 1, parts.day) / 1000 - offsetSeconds;
                         byDate.set(key, {
-                            start: new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() / 1000,
-                            end: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59).getTime() / 1000
+                            start: dayStart,
+                            end: dayStart + 86399
                         });
                     }
                 }
@@ -1265,6 +1470,115 @@ class LocalApi {
                 ].join(separator));
 
                 return ['time,type,categoryId,sourceAccountId,destinationAccountId,sourceAmount,destinationAmount,comment'.replaceAll(',', separator), ...rows].join('\n');
+            }
+
+            // Offline import parsing (text files only)
+            if (path === 'v1/transactions/parse_custom_file.json' || path === 'v1/transactions/parse_import.json') {
+                const form = config.data instanceof FormData ? config.data : null;
+                const fileType = str(form?.get('fileType'));
+                const text = await this.formFileText(config.data);
+
+                if (!text) {
+                    throw offlineError(config, 'Only CSV/TSV text files can be imported in local mode (Excel files need the server)');
+                }
+
+                const delimiter = fileType.toLowerCase().includes('tsv') ? '\t' : ',';
+                const rows = this.splitDelimited(text.replace(/^\uFEFF/, ''), delimiter);
+
+                if (path === 'v1/transactions/parse_custom_file.json') {
+                    return rows;
+                }
+
+                let columnMapping: Record<string, number> = {};
+
+                try {
+                    columnMapping = JSON.parse(str(form?.get('columnMapping'), '{}')) as Record<string, number>;
+                } catch {
+                    columnMapping = {};
+                }
+
+                let transactionTypeMapping: Record<string, number> = {};
+
+                try {
+                    transactionTypeMapping = JSON.parse(str(form?.get('transactionTypeMapping'), '{}')) as Record<string, number>;
+                } catch {
+                    transactionTypeMapping = {};
+                }
+
+                const hasHeaderLine = str(form?.get('hasHeaderLine')) === 'true';
+                const tagSeparator = str(form?.get('tagSeparator'), ';') || ';';
+                const accounts = this.store.getAll(COLLECTIONS.accounts);
+                const categories = this.store.getAll(COLLECTIONS.categories);
+                const findAccountByName = (name: string): JsonRecord | null =>
+                    accounts.find(account => str(account['name']).toLowerCase() === name.toLowerCase()) ?? null;
+                const findCategoryByName = (name: string): JsonRecord | null =>
+                    categories.find(category => str(category['name']).toLowerCase() === name.toLowerCase()) ?? null;
+
+                const items: JsonRecord[] = [];
+
+                rows.forEach((row, rowIndex) => {
+                    if (hasHeaderLine && rowIndex === 0) {
+                        return;
+                    }
+
+                    if (row.every(cell => cell.trim() === '')) {
+                        return;
+                    }
+
+                    const fields: Record<number, string> = {};
+
+                    for (const [columnIndex, columnType] of Object.entries(columnMapping)) {
+                        fields[columnType] = row[Number(columnIndex)] ?? '';
+                    }
+
+                    const amount = Number((fields[8] ?? '0').replace(/[^0-9.\-]/g, '')) || 0;
+                    const typeText = (fields[3] ?? '').trim().toLowerCase();
+                    let type = transactionTypeMapping[fields[3] ?? ''] ?? 0;
+
+                    if (!type) {
+                        if (typeText.includes('income')) {
+                            type = TX_INCOME;
+                        } else if (typeText.includes('transfer')) {
+                            type = TX_TRANSFER;
+                        } else {
+                            type = amount < 0 ? TX_EXPENSE : TX_EXPENSE;
+                        }
+                    }
+
+                    const timeText = (fields[1] ?? '').trim();
+                    const parsedTime = /^(\d{10,})$/.test(timeText) ? Number(timeText) : Math.floor(Date.parse(timeText) / 1000);
+                    const account = fields[6] ? findAccountByName(fields[6].trim()) : null;
+                    const relatedAccount = fields[9] ? findAccountByName(fields[9].trim()) : null;
+                    const category = fields[5] ? findCategoryByName(fields[5].trim()) : fields[4] ? findCategoryByName(fields[4].trim()) : null;
+                    const tagNames = (fields[13] ?? '').split(tagSeparator).map(tag => tag.trim()).filter(Boolean);
+                    const geoParts = (fields[12] ?? '').split(/[,\s]+/).map(Number).filter(value => Number.isFinite(value));
+
+                    items.push({
+                        type,
+                        categoryId: category ? str(category['id']) : '',
+                        originalCategoryName: fields[5] || fields[4] || '',
+                        time: Number.isFinite(parsedTime) ? parsedTime : Math.floor(Date.now() / 1000),
+                        utcOffset: -new Date().getTimezoneOffset(),
+                        sourceAccountId: account ? str(account['id']) : '',
+                        originalSourceAccountName: fields[6] || '',
+                        originalSourceAccountCurrency: fields[7] || (account ? str(account['currency']) : ''),
+                        destinationAccountId: relatedAccount ? str(relatedAccount['id']) : undefined,
+                        originalDestinationAccountName: fields[9] || undefined,
+                        originalDestinationAccountCurrency: fields[10] || undefined,
+                        sourceAmount: Math.abs(amount),
+                        destinationAmount: fields[11] ? Math.abs(Number(fields[11].replace(/[^0-9.\-]/g, '')) || 0) : undefined,
+                        tagIds: [],
+                        originalTagNames: tagNames,
+                        comment: fields[14] || '',
+                        geoLocation: geoParts.length >= 2 ? { latitude: geoParts[0], longitude: geoParts[1] } : undefined
+                    });
+                });
+
+                return { items, totalCount: items.length };
+            }
+
+            if (path.startsWith('v1/llm/')) {
+                throw offlineError(config, 'AI recognition needs a server/LLM configured — not available in offline local mode. You can add the transaction manually instead.');
             }
 
             throw offlineError(config, `This feature needs the TakaGelo server and is not available in local mode: ${path}`);

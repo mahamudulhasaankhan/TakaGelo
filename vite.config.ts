@@ -386,6 +386,8 @@ export default defineConfig(() => {
                                         return true;
                                     } else if (/[\\/]node_modules[\\/](axios|cbor-js|clipboard|crypto-js|decimal\.js|jalaali-js|birpc|hookable|nostics|perfect-debounce)[\\/]/i.test(id)) {
                                         return true;
+                                    } else if (/[\\/]node_modules[\\/](@capacitor|@capacitor-community|@capgo)[\\/]/i.test(id)) {
+                                        return true;
                                     } else if (id === '\0vite/preload-helper.js' || id === '__vite-browser-external') {
                                         return true;
                                     } else if (/plugin-vue:/i.test(id)) {
@@ -400,7 +402,7 @@ export default defineConfig(() => {
                                 test: id => {
                                     if (/[\\/]src[\\/](core|consts|models|stores)[\\/]/i.test(id)) {
                                         return true;
-                                    } else if (/[\\/]src[\\/]lib[\\/](map[\\/]|ui[\\/]common|calendar[\\/]|[a-zA-Z0-9-_]+\.(js|ts))/i.test(id)) {
+                                    } else if (/[\\/]src[\\/]lib[\\/](map[\\/]|local[\\/]|ui[\\/]common|calendar[\\/]|[a-zA-Z0-9-_]+\.(js|ts))/i.test(id)) {
                                         return true;
                                     } else if (/[\\/]src[\\/]components[\\/](base|common)[\\/]/i.test(id)) {
                                         return true;

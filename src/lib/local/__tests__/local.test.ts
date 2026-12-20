@@ -129,6 +129,105 @@ describe('local adapter', () => {
         expect(afterDelete[0]?.['balance']).toBe('1000');
         expect(store.getAll(COLLECTIONS.transactions)).toHaveLength(0);
     });
+
+    it('returns proper 2FA status shape and custom exchange rates', async () => {
+        const store = new LocalStore(new MemoryPersistenceAdapter());
+        const adapter = createLocalAdapter(store);
+
+        const status = (await call(adapter, 'v1/users/2fa/status.json')).result as unknown as JsonRecord;
+        expect(status['enable']).toBe(false);
+
+        const updated = (await call(adapter, 'v1/exchange_rates/user_custom/update.json', 'post', { currency: 'EUR', rate: '0.0092' })).result as unknown as JsonRecord;
+        expect(updated['currency']).toBe('EUR');
+        expect(updated['rate']).toBe('0.0092');
+        expect(typeof updated['updateTime']).toBe('number');
+
+        const latest = (await call(adapter, 'v1/exchange_rates/latest.json')).result as unknown as { exchangeRates: JsonRecord[]; baseCurrency: string };
+        expect(latest.exchangeRates).toHaveLength(1);
+        expect(latest.exchangeRates[0]?.['currency']).toBe('EUR');
+
+        await call(adapter, 'v1/exchange_rates/user_custom/delete.json', 'post', { currency: 'EUR' });
+        const after = (await call(adapter, 'v1/exchange_rates/latest.json')).result as unknown as { exchangeRates: JsonRecord[] };
+        expect(after.exchangeRates).toHaveLength(0);
+    });
+
+    it('parses textual year-month trends in the transaction timezone', async () => {
+        const store = new LocalStore(new MemoryPersistenceAdapter());
+        const adapter = createLocalAdapter(store);
+
+        const account = (await call(adapter, 'v1/accounts/add.json', 'post', {
+            name: 'Cash', category: 1, type: 1, icon: '', iconType: 0, color: '',
+            currency: 'USD', balance: '0', balanceTime: 0, comment: ''
+        })).result as unknown as JsonRecord;
+
+        // 2026-01-15T12:00:00Z and 2026-03-15T12:00:00Z (utcOffset 0)
+        for (const time of [1768478400, 1773576000]) {
+            await call(adapter, 'v1/transactions/add.json', 'post', {
+                type: 3, categoryId: '', time, utcOffset: 0,
+                sourceAccountId: account['id'], destinationAccountId: '0',
+                sourceAmount: 10, destinationAmount: 0, hideAmount: false,
+                tagIds: [], pictureIds: [], comment: '', clientSessionId: 'test'
+            });
+        }
+
+        const trends = (await call(
+            adapter,
+            'v1/transactions/statistics/trends.json?use_transaction_timezone=false&start_year_month=2026-01&end_year_month=2026-12'
+        )).result as unknown as { year: number; month: number }[];
+
+        expect(trends.map(item => `${item.year}-${item.month}`)).toEqual(['2026-1', '2026-3']);
+    });
+
+    it('parses a CSV import file into transactions', async () => {
+        const store = new LocalStore(new MemoryPersistenceAdapter());
+        const adapter = createLocalAdapter(store);
+
+        const form = new FormData();
+        form.append('file', new File(['2026-01-15,Food,expense,25,Lunch'], 'import.csv', { type: 'text/csv' }));
+        form.append('fileType', 'csv');
+        form.append('columnMapping', JSON.stringify({ 0: 1, 1: 4, 2: 3, 3: 8, 4: 14 }));
+        form.append('hasHeaderLine', 'false');
+
+        const response = await adapter({
+            url: 'v1/transactions/parse_import.json',
+            method: 'post',
+            data: form,
+            headers: {}
+        } as unknown as InternalAxiosRequestConfig);
+        const result = (response.data as { result: { items: JsonRecord[]; totalCount: number } }).result;
+
+        expect(result.totalCount).toBe(1);
+        expect(result.items[0]?.['sourceAmount']).toBe(25);
+        expect(result.items[0]?.['originalCategoryName']).toBe('Food');
+        expect(result.items[0]?.['comment']).toBe('Lunch');
+        expect(result.items[0]?.['type']).toBe(3);
+    });
+
+    it('deleting an account removes its transactions; deleting a category detaches it', async () => {
+        const store = new LocalStore(new MemoryPersistenceAdapter());
+        const adapter = createLocalAdapter(store);
+
+        const account = (await call(adapter, 'v1/accounts/add.json', 'post', {
+            name: 'Cash', category: 1, type: 1, icon: '', iconType: 0, color: '',
+            currency: 'USD', balance: '100', balanceTime: 0, comment: ''
+        })).result as unknown as JsonRecord;
+        const category = (await call(adapter, 'v1/transaction/categories/add.json', 'post', {
+            name: 'Food', type: 3, parentId: '0', icon: '', iconType: 0, color: '', comment: '', clientSessionId: 'test'
+        })).result as unknown as JsonRecord;
+
+        const tx = (await call(adapter, 'v1/transactions/add.json', 'post', {
+            type: 3, categoryId: category['id'], time: 1768478400, utcOffset: 0,
+            sourceAccountId: account['id'], destinationAccountId: '0',
+            sourceAmount: 10, destinationAmount: 0, hideAmount: false,
+            tagIds: [], pictureIds: [], comment: '', clientSessionId: 'test'
+        })).result as unknown as JsonRecord;
+
+        await call(adapter, 'v1/transaction/categories/delete.json', 'post', { id: category['id'] });
+        expect(store.get(COLLECTIONS.transactions, String(tx['id']))?.['categoryId']).toBe('');
+
+        await call(adapter, 'v1/accounts/delete.json', 'post', { id: account['id'] });
+        expect(store.getAll(COLLECTIONS.transactions)).toHaveLength(0);
+    });
 });
 
 describe('Drive sync (fake client)', () => {
