@@ -230,7 +230,7 @@ import {
 } from './datetime.ts';
 import { getBasePath } from './web.ts';
 import logger from './logger.ts';
-import { createLocalAdapter, isLocalModeEnabled } from './local/adapter.ts';
+import { createLazyLocalAdapter, isLocalModeEnabled } from './local/adapter.ts';
 
 interface ApiRequestConfig extends AxiosRequestConfig {
     readonly headers: AxiosRequestHeaders;
@@ -253,7 +253,7 @@ axios.defaults.timeout = DEFAULT_API_TIMEOUT;
 // Local mode (Android/Capacitor build, or ?local=1 on web): answer API calls
 // from the on-device store so the app works fully offline.
 if (isLocalModeEnabled()) {
-    axios.defaults.adapter = createLocalAdapter();
+    axios.defaults.adapter = createLazyLocalAdapter();
 }
 axios.interceptors.request.use((config: ApiRequestConfig) => {
     const token = getCurrentToken();

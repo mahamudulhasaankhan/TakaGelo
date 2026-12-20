@@ -1300,3 +1300,17 @@ export function createLocalAdapter(store: LocalStore = getLocalStore()): AxiosAd
 
     return async (config: InternalAxiosRequestConfig) => api.handle(config);
 }
+
+// Lazy variant for `services.ts`: that module is evaluated while the bundle
+// still has circular chunk dependencies, so constructing LocalApi at module
+// init time can hit an uninitialized class binding ("LocalApi is not a
+// constructor") in the Capacitor build. Defer construction to the first
+// actual request, when every module has been evaluated.
+let lazyAdapter: AxiosAdapter | null = null;
+
+export function createLazyLocalAdapter(): AxiosAdapter {
+    return async (config: InternalAxiosRequestConfig) => {
+        lazyAdapter ??= createLocalAdapter();
+        return lazyAdapter(config);
+    };
+}
