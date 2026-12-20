@@ -147,6 +147,18 @@ export default defineConfig(() => {
             __TAKAGELO_THIRD_PARTY_LICENSES__: JSON.stringify(thirdPartyLicenseFile)
         },
         plugins: [
+            {
+                name: 'serve-mobile-as-root',
+                apply: 'serve',
+                configureServer(server) {
+                    server.middlewares.use((req, _res, next) => {
+                        if (req.url === '/' || req.url?.startsWith('/?')) {
+                            req.url = `/mobile.html${req.url.slice(1)}`;
+                        }
+                        next();
+                    });
+                }
+            },
             vue({
                 template: {
                     compilerOptions: {
@@ -429,57 +441,7 @@ export default defineConfig(() => {
         server: {
             host: '0.0.0.0',
             port: 8081,
-            strictPort: true,
-            proxy: {
-                '/server_settings.js': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                },
-                '/mobile/server_settings.js': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                },
-                '/desktop/server_settings.js': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                },
-                '/oauth2': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                },
-                '/api': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                },
-                '/mcp': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                },
-                '/avatar': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                },
-                '/pictures': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                },
-                '/icons': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                },
-                '/qrcode': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                },
-                '/proxy': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                },
-                '/_AMapService': {
-                    target: 'http://127.0.0.1:8080/',
-                    changeOrigin: true
-                }
-            }
+            strictPort: true
         },
     };
 
