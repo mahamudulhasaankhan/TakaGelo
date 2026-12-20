@@ -16,9 +16,19 @@
     "build": "cross-env NODE_ENV=production vite build",
     "serve:dist": "vite preview",
     "lint": "vue-tsc --noEmit && eslint . --fix",
-    "test": "vitest run"
+    "test": "vitest run",
+    "android:prepare": "node scripts/prepare-capacitor.mjs",
+    "android:sync": "npm run build && npm run android:prepare && cap sync android",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
+    "@capacitor-community/sqlite": "^9.0.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/network": "^9.0.2",
     "@mdi/js": "7.4.47",
     "@vuepic/vue-datepicker": "14.1.0",
     "axios": "1.22.0",
@@ -49,6 +59,7 @@
     "vuetify": "4.4.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@jest/globals": "30.5.2",
     "@tsconfig/node26": "26.0.2",
     "@types/cbor-js": "0.1.1",

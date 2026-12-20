@@ -175,9 +175,10 @@ export default defineConfig(() => {
                     }
                 ]
             }),
-            Checker({
+            // TAKAGELO_SKIP_TYPECHECK=1 skips the vue-tsc checker (low-memory environments)
+            ...(process.env['TAKAGELO_SKIP_TYPECHECK'] === '1' ? [] : [Checker({
                 vueTsc: true
-            }),
+            })]),
             VitePWA({
                 strategies: 'injectManifest',
                 srcDir: './',
@@ -243,7 +244,8 @@ export default defineConfig(() => {
             compressStaticFiles()
         ],
         worker: {
-            plugins: () => [
+            // Skipped together with terser in low-memory builds (TAKAGELO_SKIP_TYPECHECK=1)
+            plugins: () => process.env['TAKAGELO_SKIP_TYPECHECK'] === '1' ? [] : [
                 minifyWorkerWithTerser()
             ],
             rolldownOptions: {
@@ -268,7 +270,8 @@ export default defineConfig(() => {
                 'firefox128',
                 'safari16.4'
             ],
-            minify: 'terser',
+            // TAKAGELO_SKIP_TYPECHECK=1 also skips terser minification (low-memory environments)
+            minify: process.env['TAKAGELO_SKIP_TYPECHECK'] === '1' ? false as const : 'terser',
             outDir: BUILD_DIR,
             sourcemap: false,
             assetsInlineLimit: 0,

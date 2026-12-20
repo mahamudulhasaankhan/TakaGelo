@@ -1,0 +1,378 @@
+// Local-first record store used by the Android (Capacitor) build.
+//
+// Data lives on the device (SQLite via Capacitor on native, localStorage on
+// web) so the app works fully offline. Every record carries internal sync
+// fields (`_updatedAt`, `_deletedAt`) which are stripped before records are
+// handed to the existing UI-facing API layer. The whole snapshot can be
+// exported, encrypted and synced (see ./drive.ts); merging is per-record
+// last-write-wins with tombstones, which is safe for a single user.
+
+export type JsonRecord = Record<string, unknown>;
+
+export interface KvEntry<T = unknown> {
+    readonly value: T;
+    readonly updatedAt: number;
+}
+
+export interface SyncMeta {
+    dirty: boolean;
+    updatedAt: number;
+    lastSyncAt?: number;
+}
+
+export interface LocalSnapshot {
+    schemaVersion: number;
+    collections: Record<string, JsonRecord[]>;
+    kv: Record<string, KvEntry>;
+    meta: SyncMeta;
+}
+
+export interface PersistenceAdapter {
+    load(): Promise<LocalSnapshot | null>;
+    save(snapshot: LocalSnapshot): Promise<void>;
+}
+
+export const LOCAL_SNAPSHOT_SCHEMA_VERSION = 1;
+export const LOCAL_STORAGE_SNAPSHOT_KEY = 'takagelo_local_snapshot_v1';
+
+export function createEmptySnapshot(): LocalSnapshot {
+    return {
+        schemaVersion: LOCAL_SNAPSHOT_SCHEMA_VERSION,
+        collections: {},
+        kv: {},
+        meta: {
+            dirty: false,
+            updatedAt: 0
+        }
+    };
+}
+
+export function cloneSnapshot(snapshot: LocalSnapshot): LocalSnapshot {
+    return JSON.parse(JSON.stringify(snapshot)) as LocalSnapshot;
+}
+
+export function newRecordId(): string {
+    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+        return crypto.randomUUID();
+    }
+
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+}
+
+export class MemoryPersistenceAdapter implements PersistenceAdapter {
+    private snapshot: LocalSnapshot | null;
+
+    public constructor(initial: LocalSnapshot | null = null) {
+        this.snapshot = initial === null ? null : cloneSnapshot(initial);
+    }
+
+    public async load(): Promise<LocalSnapshot | null> {
+        return this.snapshot === null ? null : cloneSnapshot(this.snapshot);
+    }
+
+    public async save(snapshot: LocalSnapshot): Promise<void> {
+        this.snapshot = cloneSnapshot(snapshot);
+    }
+}
+
+export class LocalStoragePersistenceAdapter implements PersistenceAdapter {
+    private readonly key: string;
+
+    public constructor(key: string = LOCAL_STORAGE_SNAPSHOT_KEY) {
+        this.key = key;
+    }
+
+    public async load(): Promise<LocalSnapshot | null> {
+        const raw = localStorage.getItem(this.key);
+
+        if (!raw) {
+            return null;
+        }
+
+        return JSON.parse(raw) as LocalSnapshot;
+    }
+
+    public async save(snapshot: LocalSnapshot): Promise<void> {
+        localStorage.setItem(this.key, JSON.stringify(snapshot));
+    }
+}
+
+// Persists the snapshot as JSON inside a real SQLite database file on the
+// device (via @capacitor-community/sqlite). The snapshot-in-one-row shape
+// keeps export/merge logic identical across platforms; record-level merge
+// still happens on the in-memory snapshot (see LocalStore.mergeSnapshot).
+export class SqlitePersistenceAdapter implements PersistenceAdapter {
+    private readonly databaseName: string;
+
+    public constructor(databaseName: string = 'takagelo') {
+        this.databaseName = databaseName;
+    }
+
+    private async openDatabase() {
+        const { CapacitorSQLite, SQLiteConnection } = await import('@capacitor-community/sqlite');
+        const connection = new SQLiteConnection(CapacitorSQLite);
+        const db = await connection.createConnection(
+            this.databaseName,
+            false,
+            'no-encryption',
+            1,
+            false
+        );
+        await db.open();
+        await db.execute('CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);');
+        return { connection, db };
+    }
+
+    public async load(): Promise<LocalSnapshot | null> {
+        const { db } = await this.openDatabase();
+
+        try {
+            const result = await db.query('SELECT value FROM kv WHERE key = ?', ['snapshot']);
+
+            if (!result.values || result.values.length < 1) {
+                return null;
+            }
+
+            return JSON.parse(result.values[0].value as string) as LocalSnapshot;
+        } finally {
+            await db.close().catch(() => undefined);
+        }
+    }
+
+    public async save(snapshot: LocalSnapshot): Promise<void> {
+        const { db } = await this.openDatabase();
+
+        try {
+            await db.execute('BEGIN TRANSACTION;');
+            await db.run(
+                'INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;',
+                ['snapshot', JSON.stringify(snapshot)]
+            );
+            await db.execute('COMMIT;');
+        } finally {
+            await db.close().catch(() => undefined);
+        }
+    }
+}
+
+export class LocalStore {
+    private readonly persistence: PersistenceAdapter;
+    private snapshot: LocalSnapshot | null = null;
+    private readyPromise: Promise<void> | null = null;
+
+    public constructor(persistence: PersistenceAdapter) {
+        this.persistence = persistence;
+    }
+
+    public async ready(): Promise<void> {
+        if (this.snapshot !== null) {
+            return;
+        }
+
+        if (this.readyPromise === null) {
+            this.readyPromise = (async () => {
+                try {
+                    this.snapshot = await this.persistence.load() ?? createEmptySnapshot();
+                } catch (error) {
+                    // A broken/unavailable database must never brick the app:
+                    // fall back to an empty in-memory snapshot for this session.
+                    console.error('failed to load local snapshot, starting empty:', errorMessage(error));
+                    this.snapshot = createEmptySnapshot();
+                }
+            })();
+        }
+
+        await this.readyPromise;
+    }
+
+    private get data(): LocalSnapshot {
+        if (this.snapshot === null) {
+            throw new Error('LocalStore used before ready()');
+        }
+
+        return this.snapshot;
+    }
+
+    private async persist(): Promise<void> {
+        this.data.meta.updatedAt = Date.now();
+        await this.persistence.save(cloneSnapshot(this.data));
+    }
+
+    /** Records of a collection, tombstones excluded unless requested. */
+    public getAll(collection: string, includeDeleted: boolean = false): JsonRecord[] {
+        const records = this.data.collections[collection] ?? [];
+
+        if (includeDeleted) {
+            return records.map(record => ({ ...record }));
+        }
+
+        return records
+            .filter(record => typeof record['_deletedAt'] !== 'number')
+            .map(record => ({ ...record }));
+    }
+
+    public get(collection: string, id: string): JsonRecord | null {
+        const record = (this.data.collections[collection] ?? []).find(item => item['id'] === id);
+
+        if (!record || typeof record['_deletedAt'] === 'number') {
+            return null;
+        }
+
+        return { ...record };
+    }
+
+    /** Insert or replace a record, stamping it for sync. Returns the stored copy. */
+    public async put(collection: string, record: JsonRecord): Promise<JsonRecord> {
+        const now = Date.now();
+        const stored: JsonRecord = {
+            ...record,
+            _updatedAt: now
+        };
+        delete stored['_deletedAt'];
+
+        const records = this.data.collections[collection] ?? (this.data.collections[collection] = []);
+        const index = records.findIndex(item => item['id'] === stored['id']);
+
+        if (index >= 0) {
+            records[index] = stored;
+        } else {
+            records.push(stored);
+        }
+
+        this.data.meta.dirty = true;
+        await this.persist();
+
+        return { ...stored };
+    }
+
+    /** Soft-delete: keep a tombstone so the deletion can sync to Drive. */
+    public async remove(collection: string, id: string): Promise<void> {
+        const records = this.data.collections[collection] ?? [];
+        const index = records.findIndex(item => item['id'] === id);
+
+        if (index < 0) {
+            return;
+        }
+
+        records[index] = {
+            ...records[index],
+            _updatedAt: Date.now(),
+            _deletedAt: Date.now()
+        };
+
+        this.data.meta.dirty = true;
+        await this.persist();
+    }
+
+    /** Hard-delete every record of a collection (used by "clear data"). */
+    public async clear(collection: string): Promise<void> {
+        this.data.collections[collection] = [];
+        this.data.meta.dirty = true;
+        await this.persist();
+    }
+
+    public getKv<T>(key: string): T | undefined {
+        return this.data.kv[key]?.value as T | undefined;
+    }
+
+    public async setKv(key: string, value: unknown): Promise<void> {
+        this.data.kv[key] = {
+            value,
+            updatedAt: Date.now()
+        };
+        this.data.meta.dirty = true;
+        await this.persist();
+    }
+
+    public isDirty(): boolean {
+        return this.data.meta.dirty;
+    }
+
+    public getLastSyncAt(): number | undefined {
+        return this.data.meta.lastSyncAt;
+    }
+
+    public async markSynced(): Promise<void> {
+        this.data.meta.dirty = false;
+        this.data.meta.lastSyncAt = Date.now();
+        await this.persist();
+    }
+
+    public exportSnapshot(): LocalSnapshot {
+        return cloneSnapshot(this.data);
+    }
+
+    /** Replace the whole local state (restore from a Drive snapshot). */
+    public async importSnapshot(snapshot: LocalSnapshot): Promise<void> {
+        this.snapshot = cloneSnapshot(snapshot);
+        this.snapshot.schemaVersion = LOCAL_SNAPSHOT_SCHEMA_VERSION;
+        await this.persist();
+    }
+
+    /**
+     * Per-record last-write-wins merge of a remote snapshot into this one.
+     * Newer `_updatedAt` wins; on a tie a tombstone wins. Returns the number
+     * of local records changed by the merge.
+     */
+    public async mergeSnapshot(remote: LocalSnapshot): Promise<number> {
+        let changed = 0;
+
+        for (const [collection, remoteRecords] of Object.entries(remote.collections)) {
+            const localRecords = this.data.collections[collection] ?? (this.data.collections[collection] = []);
+
+            for (const remoteRecord of remoteRecords) {
+                const index = localRecords.findIndex(item => item['id'] === remoteRecord['id']);
+                const remoteUpdatedAt = typeof remoteRecord['_updatedAt'] === 'number' ? remoteRecord['_updatedAt'] : 0;
+
+                if (index < 0) {
+                    localRecords.push({ ...remoteRecord });
+                    changed++;
+                    continue;
+                }
+
+                const localRecord = localRecords[index] as JsonRecord;
+                const localUpdatedAt = typeof localRecord['_updatedAt'] === 'number' ? localRecord['_updatedAt'] : 0;
+                const remoteIsTombstone = typeof remoteRecord['_deletedAt'] === 'number';
+                const localIsTombstone = typeof localRecord['_deletedAt'] === 'number';
+
+                if (remoteUpdatedAt > localUpdatedAt || (remoteUpdatedAt === localUpdatedAt && remoteIsTombstone && !localIsTombstone)) {
+                    localRecords[index] = { ...remoteRecord };
+                    changed++;
+                }
+            }
+        }
+
+        for (const [key, remoteEntry] of Object.entries(remote.kv)) {
+            const localEntry = this.data.kv[key];
+
+            if (!localEntry || remoteEntry.updatedAt > localEntry.updatedAt) {
+                this.data.kv[key] = { ...remoteEntry };
+                changed++;
+            }
+        }
+
+        if (changed > 0) {
+            this.data.meta.dirty = true;
+            await this.persist();
+        }
+
+        return changed;
+    }
+}
+
+/** Strip internal sync fields before a record is exposed through the API layer. */
+export function toApiRecord(record: JsonRecord): JsonRecord {
+    const result: JsonRecord = {};
+
+    for (const [key, value] of Object.entries(record)) {
+        if (!key.startsWith('_')) {
+            result[key] = value;
+        }
+    }
+
+    return result;
+}
