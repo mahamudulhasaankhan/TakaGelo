@@ -4,7 +4,6 @@ import { constants, gzipSync } from 'zlib';
 
 import { type UserConfig, type Plugin, defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue';
-import vuetify from 'vite-plugin-vuetify';
 import { VitePWA } from 'vite-plugin-pwa';
 import Checker from 'vite-plugin-checker';
 import { minify } from 'terser';
@@ -155,11 +154,6 @@ export default defineConfig(() => {
                     }
                 }
             }),
-            vuetify({
-                styles: {
-                    configFile: 'styles/desktop/settings.scss'
-                }
-            }),
             injectFramework7CssFile({
                 htmlFileName: 'mobile.html',
                 placeHolders: [
@@ -278,8 +272,6 @@ export default defineConfig(() => {
             emptyOutDir: true,
             rolldownOptions: {
                 input: {
-                    index: resolve(SRC_DIR, 'index.html'),
-                    desktop: resolve(SRC_DIR, 'desktop.html'),
                     mobile: resolve(SRC_DIR, 'mobile.html'),
                     'vendor-framework7-ltr': resolve(SRC_DIR, 'mobile-ltr.scss'),
                     'vendor-framework7-rtl': resolve(SRC_DIR, 'mobile-rtl.scss')
