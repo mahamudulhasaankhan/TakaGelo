@@ -1,0 +1,16 @@
+[Unit]
+Description=TakaGelo is an open source, powerful, self-hosted personal finance app that is easy to use.
+After=syslog.target
+After=network.target
+After=mariadb.service mysqld.service postgresql.service
+
+[Service]
+Type=simple
+User=TakaGelo
+Group=TakaGelo
+WorkingDirectory=/usr/local/bin/TakaGelo
+ExecStart=/usr/local/bin/TakaGelo/TakaGelo server run
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
