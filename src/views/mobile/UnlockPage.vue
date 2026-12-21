@@ -3,6 +3,7 @@
         <f7-login-screen-title>
             <img alt="logo" class="login-page-logo" :src="APPLICATION_LOGO_PATH" />
             <f7-block class="login-page-tile margin-vertical-half">{{ tt('global.app.title') }}</f7-block>
+            <f7-block class="login-page-tagline">{{ tt('global.app.tagline') }}</f7-block>
         </f7-login-screen-title>
 
         <f7-list form class="login-page-form">

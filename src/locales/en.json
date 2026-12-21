@@ -1,7 +1,8 @@
 {
     "global": {
         "app": {
-            "title": "TakaGelo"
+            "title": "TakaGelo",
+            "tagline": "Voice Expense Manager"
         }
     },
     "language": {

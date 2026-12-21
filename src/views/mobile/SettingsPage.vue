@@ -92,7 +92,6 @@
             </f7-list-item>
 
             <f7-list-item :title="tt('Browser Cache Management')" link="/settings/browser_caches"></f7-list-item>
-            <f7-list-item link="#" no-chevron :title="tt('Switch to Desktop Version')" @click="switchToDesktopVersion"></f7-list-item>
 
             <f7-list-item :title="tt('About')" link="/about" :after="version"></f7-list-item>
         </f7-list>
@@ -114,7 +113,7 @@ import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
 
 import { findNameByValue } from '@/lib/common.ts';
 import { parseDateTimeFromUnixTime } from '@/lib/datetime.ts';
-import { getClientDisplayVersion, getDesktopVersionPath } from '@/lib/version.ts';
+import { getClientDisplayVersion } from '@/lib/version.ts';
 import { isUserScheduledTransactionEnabled } from '@/lib/server_settings.ts';
 import { setExpenseAndIncomeAmountColor } from '@/lib/ui/common.ts';
 
@@ -189,12 +188,6 @@ const exchangeRatesLastUpdateDate = computed<string>(() => {
     const exchangeRatesLastUpdateTime = parseDateTimeFromUnixTime(exchangeRatesStore.exchangeRatesLastUpdateTime);
     return formatDateTimeToLongDate(exchangeRatesLastUpdateTime);
 });
-
-function switchToDesktopVersion(): void {
-    showConfirm('Are you sure you want to switch to desktop version?', () => {
-        window.location.replace(getDesktopVersionPath());
-    });
-}
 
 function logout(): void {
     showConfirm('Are you sure you want to log out?', () => {

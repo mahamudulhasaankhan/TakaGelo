@@ -11,6 +11,7 @@
         </f7-navbar>
 
         <f7-block-title class="margin-top">{{ tt('global.app.title') }}</f7-block-title>
+        <f7-block class="about-page-tagline">{{ tt('global.app.tagline') }}</f7-block>
         <f7-list strong inset dividers>
             <f7-list-item :title="tt('Version')" :after="clientVersion" @click="showVersion"></f7-list-item>
             <f7-list-item :title="tt('Build Time')" :after="clientBuildTime" v-if="clientBuildTime"></f7-list-item>
@@ -307,6 +308,12 @@ init();
 </script>
 
 <style>
+.about-page-tagline {
+    margin: 0 16px 8px;
+    padding: 0;
+    color: var(--f7-block-footer-text-color);
+}
+
 .license-popup {
     --f7-navbar-height: 60px;
 

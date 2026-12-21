@@ -3,6 +3,7 @@
         <f7-login-screen-title>
             <img alt="logo" class="login-page-logo" :src="APPLICATION_LOGO_PATH" />
             <f7-block class="login-page-tile margin-vertical-half">{{ tt('global.app.title') }}</f7-block>
+            <f7-block class="login-page-tagline">{{ tt('global.app.tagline') }}</f7-block>
         </f7-login-screen-title>
 
         <f7-list inset v-if="tips">
@@ -45,11 +46,6 @@
             ></f7-list-input>
 
             <f7-list-item class="login-page-utilities" v-if="isInternalAuthEnabled()">
-                <template #title>
-                    <small>
-                        <f7-link :class="{ 'disabled': loggingInByPassword || loggingInByOAuth2 }" @click="switchToDesktopVersion">{{ tt('Switch to Desktop Version') }}</f7-link>
-                    </small>
-                </template>
                 <template #after>
                     <small>
                         <f7-link :class="{ 'disabled': !isUserForgetPasswordEnabled() || loggingInByPassword || loggingInByOAuth2 }" @click="forgetPasswordEmail = ''; showForgetPasswordSheet = true">{{ tt('Forget Password?') }}</f7-link>
@@ -70,14 +66,6 @@
                             :class="{ 'disabled': loggingInByPassword || loggingInByOAuth2, 'margin-top': !isInternalAuthEnabled() }"
                             :href="oauth2LoginUrl" :text="oauth2LoginDisplayName"
                             @click="loginByOAuth2" v-if="isOAuth2Enabled()"></f7-list-button>
-
-            <f7-list-item class="login-page-utilities login-page-utilities-centered" v-if="!isInternalAuthEnabled()">
-                <template #title>
-                    <small>
-                        <f7-link :class="{ 'disabled': loggingInByPassword || loggingInByOAuth2 }" @click="switchToDesktopVersion">{{ tt('Switch to Desktop Version') }}</f7-link>
-                    </small>
-                </template>
-            </f7-list-item>
 
             <f7-list-item class="block-footer margin-bottom-half" v-if="isInternalAuthEnabled()">
                 <div class="width-100 align-content-center">
@@ -216,7 +204,6 @@ import {
     isInternalAuthEnabled,
     isOAuth2Enabled
 } from '@/lib/server_settings.ts';
-import { getDesktopVersionPath } from '@/lib/version.ts';
 import { useI18nUIComponents, showLoading, hideLoading, isModalShowing } from '@/lib/ui/mobile.ts';
 
 const props = defineProps<{
@@ -224,7 +211,7 @@ const props = defineProps<{
 }>();
 
 const { tt } = useI18n();
-const { showAlert, showConfirm, showToast, openExternalUrl } = useI18nUIComponents();
+const { showAlert, showToast, openExternalUrl } = useI18nUIComponents();
 
 const rootStore = useRootStore();
 
@@ -265,12 +252,6 @@ const twoFAVerifyTypeSwitchName = computed<string>(() => {
         return 'Use Backup Code';
     }
 });
-
-function switchToDesktopVersion(): void {
-    showConfirm('Are you sure you want to switch to desktop version?', () => {
-        window.location.replace(getDesktopVersionPath());
-    });
-}
 
 function login(): void {
     const router = props.f7router;
