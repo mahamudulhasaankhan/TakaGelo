@@ -118,6 +118,7 @@ import {
     parseMobileOverviewLayout
 } from '@/lib/overview_layout.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
+import { parseBanglaVoiceTransaction } from '@/lib/local/voiceParser.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
@@ -359,7 +360,37 @@ function onReceiptRecognitionChanged(result: AIImageRecognitionResult): void {
 }
 
 function onSpeechRecognitionConfirm(text: string): void {
-    props.f7router.navigate(`/transaction/add?comment=${encodeURIComponent(text)}`);
+    const parsed = parseBanglaVoiceTransaction(text);
+    const params: string[] = [`type=${parsed.type}`];
+
+    if (parsed.amountMinor !== null && parsed.amountMinor > 0) {
+        params.push(`amount=${parsed.amountMinor}`);
+    }
+
+    if (parsed.accountHint) {
+        const hint = parsed.accountHint.toLowerCase();
+        const matchedAccount = accountsStore.allAccounts.find(acc => acc.name.toLowerCase().includes(hint));
+        if (matchedAccount) {
+            params.push(`accountId=${matchedAccount.id}`);
+        }
+    }
+
+    if (parsed.categoryHint) {
+        const hint = parsed.categoryHint.toLowerCase();
+        const matchedCategory = transactionCategoriesStore.allTransactionCategoriesList?.find(cat =>
+            cat.name.toLowerCase().includes(hint)
+        );
+        if (matchedCategory) {
+            params.push(`categoryId=${matchedCategory.id}`);
+        }
+    }
+
+    if (parsed.comment) {
+        params.push(`comment=${encodeURIComponent(parsed.comment)}`);
+    }
+
+    params.push('noTransactionDraft=true');
+    props.f7router.navigate(`/transaction/add?${params.join('&')}`);
 }
 
 function onNavigate(type: MobileOverviewWidgetNavigationType, path?: string): void {
