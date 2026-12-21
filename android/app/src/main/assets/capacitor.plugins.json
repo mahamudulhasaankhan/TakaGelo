@@ -26,5 +26,9 @@
 	{
 		"pkg": "@capacitor-community/speech-recognition",
 		"classpath": "com.getcapacitor.community.speechrecognition.SpeechRecognition"
+	},
+	{
+		"pkg": "AppUpdate",
+		"classpath": "com.takagelo.personal.plugins.AppUpdatePlugin"
 	}
 ]

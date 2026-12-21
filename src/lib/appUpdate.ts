@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
+import { Filesystem, FilesystemDirectory, Encoding } from '@capacitor/filesystem';
 
 import { getClientVersionInfo } from '@/lib/version.ts';
 import logger from '@/lib/logger.ts';
@@ -7,6 +8,7 @@ import logger from '@/lib/logger.ts';
 const GITHUB_REPO = 'mahamudulhasaankhan/TakaGelo';
 const GITHUB_API_BASE = `https://api.github.com/repos/${GITHUB_REPO}`;
 const APK_ASSET_NAME = 'TakaGelo.apk';
+const DOWNLOAD_FILE_NAME = 'TakaGelo.apk';
 
 export interface UpdateInfo {
     available: boolean;
@@ -25,10 +27,14 @@ export interface UpdateState {
     downloadUrl: string | null;
     releaseNotes: string | null;
     checkingError: string | null;
-    downloadError: string | null;
+    downloading: boolean;
+    downloadProgress: number;
     downloaded: boolean;
+    downloadError: string | null;
+    installing: boolean;
     installed: boolean;
     installError: string | null;
+    canInstallUnknownApps: boolean | null;
 }
 
 /** Normalize a GitHub release tag like "android-v1.2.0" → "1.2.0". */
@@ -64,10 +70,14 @@ export function getDefaultUpdateState(): UpdateState {
         downloadUrl: null,
         releaseNotes: null,
         checkingError: null,
-        downloadError: null,
+        downloading: false,
+        downloadProgress: 0,
         downloaded: false,
+        downloadError: null,
+        installing: false,
         installed: false,
         installError: null,
+        canInstallUnknownApps: null,
     };
 }
 
@@ -151,27 +161,154 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
 }
 
 /**
- * Open the direct GitHub Release APK download link in the system browser,
- * so the APK downloads to the device Downloads folder.
+ * Download the update APK inside the app (no browser).
+ * Reports progress via the onProgress callback.
  */
-export async function openDownloadUrl(downloadUrl: string): Promise<void> {
-    if (!downloadUrl) {
-        throw new Error('No download URL available');
+export async function downloadAPK(
+    downloadUrl: string,
+    onProgress?: (percent: number) => void,
+): Promise<{ path: string }> {
+    if (!Capacitor.isNativePlatform()) {
+        throw new Error('App update download is only supported on native platforms');
     }
 
-    logger.info('opening app update download link', { downloadUrl });
+    logger.info('downloading app update in-app', { downloadUrl });
 
-    if (Capacitor.isNativePlatform()) {
-        try {
-            const { Browser } = await import('@capacitor/browser');
-            await Browser.open({ url: downloadUrl });
-            return;
-        } catch (error) {
-            logger.warn('capacitor browser open failed, falling back to window.open', error);
+    const response = await fetch(downloadUrl);
+
+    if (!response.ok || !response.body) {
+        throw new Error(`failed to download update (HTTP ${response.status})`);
+    }
+
+    const contentLength = response.headers.get('content-length');
+    const totalSize = contentLength ? parseInt(contentLength, 10) : 0;
+
+    const chunks: Uint8Array[] = [];
+    let receivedSize = 0;
+
+    const reader = response.body.getReader();
+
+    while (true) {
+        const { done, value } = await reader.read();
+
+        if (done) {
+            break;
+        }
+
+        if (value) {
+            chunks.push(value);
+            receivedSize += value.byteLength;
+
+            if (totalSize > 0 && onProgress) {
+                const percent = Math.round((receivedSize / totalSize) * 100);
+                onProgress(percent);
+            }
         }
     }
 
-    window.open(downloadUrl, '_system');
+    const arrayBuffer = new Uint8Array(receivedSize).buffer;
+    let offset = 0;
+
+    for (const chunk of chunks) {
+        new Uint8Array(arrayBuffer).set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+
+    const base64Data = arrayBufferToBase64(arrayBuffer);
+
+    await Filesystem.writeFile({
+        path: DOWNLOAD_FILE_NAME,
+        data: base64Data,
+        directory: FilesystemDirectory.Documents,
+        encoding: Encoding.UTF8,
+    });
+
+    logger.info('app update downloaded in-app', { path: DOWNLOAD_FILE_NAME });
+
+    return {
+        path: DOWNLOAD_FILE_NAME,
+    };
+}
+
+/** arrayBufferToBase64 helper */
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+
+    for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]!);
+    }
+
+    return btoa(binary);
+}
+
+/**
+ * Check if the app can install unknown apps (Android O+).
+ */
+export async function checkInstallPermission(): Promise<boolean> {
+    if (!Capacitor.isNativePlatform()) {
+        return true;
+    }
+
+    try {
+        const plugins: any = (Capacitor as any).Plugins;
+        const appUpdatePlugin = plugins.AppUpdate;
+
+        if (!appUpdatePlugin || !appUpdatePlugin.checkInstallPermission) {
+            return true;
+        }
+
+        const result = await appUpdatePlugin.checkInstallPermission({});
+        return result.canInstall === true || result.canInstall === 'true';
+    } catch (error) {
+        logger.warn('failed to check install permission', error);
+        return true;
+    }
+}
+
+/**
+ * Open Android settings to allow installing unknown apps for this app.
+ */
+export async function openInstallPermissionSettings(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) {
+        return;
+    }
+
+    try {
+        const plugins: any = (Capacitor as any).Plugins;
+        const appUpdatePlugin = plugins.AppUpdate;
+
+        if (appUpdatePlugin && appUpdatePlugin.openUnknownSourcesSettings) {
+            await appUpdatePlugin.openUnknownSourcesSettings({});
+        }
+    } catch (error) {
+        logger.warn('failed to open install permission settings', error);
+    }
+}
+
+/**
+ * Launch Android Package Installer to install the downloaded APK.
+ */
+export async function installAPK(filePath: string): Promise<void> {
+    if (!Capacitor.isNativePlatform()) {
+        throw new Error('App update install is only supported on native platforms');
+    }
+
+    logger.info('installing app update via native installer', { filePath });
+
+    try {
+        const plugins: any = (Capacitor as any).Plugins;
+        const appUpdatePlugin = plugins.AppUpdate;
+
+        if (!appUpdatePlugin || !appUpdatePlugin.installAPK) {
+            throw new Error('AppUpdate plugin not available');
+        }
+
+        await appUpdatePlugin.installAPK({ filePath });
+    } catch (error) {
+        logger.error('failed to install APK via plugin', error);
+        throw error;
+    }
 }
 
 /** Restart the application after the update is installed. */

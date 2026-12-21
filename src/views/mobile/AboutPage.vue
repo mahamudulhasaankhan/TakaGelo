@@ -33,7 +33,20 @@
                           :title="tt('Download APK')"
                           :after="updateState.latestVersion"
                           link="#"
-                          @click="handleOpenDownload"></f7-list-item>
+                          @click="handleDownloadAPK"></f7-list-item>
+
+            <!-- Download progress (shown while downloading) -->
+            <f7-list-item v-if="updateState.downloading">
+                <template #title>
+                    <div class="download-progress-row">
+                        <span>{{ tt('Downloading...') }}</span>
+                        <span class="download-progress-percent">{{ updateState.downloadProgress }}%</span>
+                    </div>
+                </template>
+                <template #after>
+                    <f7-progressbar :progress="updateState.downloadProgress"></f7-progressbar>
+                </template>
+            </f7-list-item>
 
             <!-- Install Update (shown after download completed) -->
             <f7-list-item v-if="updateState.downloaded && !updateState.installed"
@@ -135,7 +148,7 @@ import { useSettingsStore } from '@/stores/setting.ts';
 
 import { isWebAuthnCompletelySupported } from '@/lib/webauthn.ts';
 import { getStringifiedServerSetting } from '@/lib/server_settings.ts';
-import { checkForUpdate as checkAppUpdate, openDownloadUrl, restartApp, getDefaultUpdateState, type UpdateState } from '@/lib/appUpdate.ts';
+import { checkForUpdate as checkAppUpdate, downloadAPK, installAPK, checkInstallPermission, openInstallPermissionSettings, restartApp, getDefaultUpdateState, type UpdateState } from '@/lib/appUpdate.ts';
 
 const { tt } = useI18n();
 const { showAlert, showToast, openExternalUrl } = useI18nUIComponents();
@@ -279,7 +292,7 @@ async function handleCheckForUpdate(): Promise<void> {
     }
 }
 
-async function handleOpenDownload(): Promise<void> {
+async function handleDownloadAPK(): Promise<void> {
     const downloadUrl = updateState.value.downloadUrl;
 
     if (!downloadUrl) {
@@ -287,12 +300,39 @@ async function handleOpenDownload(): Promise<void> {
         return;
     }
 
+    // Check install permission first (Android O+)
+    const canInstall = await checkInstallPermission();
+    updateState.value = { ...updateState.value, canInstallUnknownApps: canInstall };
+
+    if (!canInstall) {
+        await openInstallPermissionSettings();
+        showAlert(`${tt('Please allow installing unknown apps for TakaGelo, then try again')}`);
+        return;
+    }
+
+    updateState.value = {
+        ...updateState.value,
+        downloading: true,
+        downloadProgress: 0,
+        downloadError: null,
+    };
+
     try {
-        await openDownloadUrl(downloadUrl);
-        updateState.value = { ...updateState.value, downloaded: true };
+        await downloadAPK(downloadUrl, (percent) => {
+            updateState.value = { ...updateState.value, downloadProgress: percent };
+        });
+
+        updateState.value = {
+            ...updateState.value,
+            downloading: false,
+            downloaded: true,
+        };
+
+        showToast(tt('Download completed'));
     } catch (error) {
         updateState.value = {
             ...updateState.value,
+            downloading: false,
             downloadError: error instanceof Error ? error.message : String(error),
         };
         showAlert(`${tt('Download failed')}<br/>${updateState.value.downloadError}`);
@@ -302,9 +342,28 @@ async function handleOpenDownload(): Promise<void> {
 async function handleInstallUpdate(): Promise<void> {
     updateState.value = {
         ...updateState.value,
-        installed: true,
+        installing: true,
+        installError: null,
     };
-    showToast(tt('APK installed'));
+
+    try {
+        await installAPK('TakaGelo.apk');
+
+        updateState.value = {
+            ...updateState.value,
+            installing: false,
+            installed: true,
+        };
+
+        showToast(tt('APK installed'));
+    } catch (error) {
+        updateState.value = {
+            ...updateState.value,
+            installing: false,
+            installError: error instanceof Error ? error.message : String(error),
+        };
+        showAlert(`${tt('Install failed')}<br/>${updateState.value.installError}`);
+    }
 }
 
 async function handleRestartApp(): Promise<void> {
@@ -335,6 +394,18 @@ init();
     margin: 0 16px 8px;
     padding: 0;
     color: var(--f7-block-footer-text-color);
+}
+
+.download-progress-row {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+}
+
+.download-progress-percent {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--f7-theme-dark-color);
 }
 
 .license-popup {
