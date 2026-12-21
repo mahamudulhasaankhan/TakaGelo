@@ -377,7 +377,7 @@ function onSpeechRecognitionConfirm(text: string): void {
 
     if (parsed.categoryHint) {
         const hint = parsed.categoryHint.toLowerCase();
-        const matchedCategory = transactionCategoriesStore.allTransactionCategoriesList?.find(cat =>
+        const matchedCategory = Object.values(transactionCategoriesStore.allTransactionCategoriesMap).find(cat =>
             cat.name.toLowerCase().includes(hint)
         );
         if (matchedCategory) {

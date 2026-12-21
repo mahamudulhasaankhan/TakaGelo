@@ -7,7 +7,7 @@
             </div>
             <div class="center">{{ tt('speechRecognition.bengaliBD') }}</div>
             <div class="right">
-                <f7-button round fill :icon-f7="micIcon" :class="{ 'disabled': !ready || listening }" :aria-label="tt('speechRecognition.start')" @click="toggleListening"></f7-button>
+                <f7-button round fill :icon-f7="micIcon" :class="{ 'disabled': !ready }" :aria-label="tt('speechRecognition.start')" @click="toggleListening"></f7-button>
             </div>
         </f7-toolbar>
         <f7-page-content class="margin-top">
