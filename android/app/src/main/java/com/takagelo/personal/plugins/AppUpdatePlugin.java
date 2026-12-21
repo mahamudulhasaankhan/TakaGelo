@@ -78,7 +78,11 @@ public class AppUpdatePlugin extends Plugin {
 
             // Register receiver for download completion
             IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
-            context.registerReceiver(DownloadCompletionReceiver.getReceiver(), filter);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(DownloadCompletionReceiver.getReceiver(), filter, Context.RECEIVER_EXPORTED);
+            } else {
+                context.registerReceiver(DownloadCompletionReceiver.getReceiver(), filter);
+            }
 
             // Resolve immediately with downloadId; completion will be signaled to JS via plugin call save
             call.resolve(new JSObject() {{
