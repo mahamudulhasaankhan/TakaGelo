@@ -338,10 +338,6 @@ export default defineConfig(() => {
                                 test: /[\\/]node_modules[\\/]@mdi[\\/]/i
                             },
                             {
-                                name: 'monaco-editor',
-                                test: /[\\/]node_modules[\\/](monaco-editor|monaco-editor-core)[\\/]/i
-                            },
-                            {
                                 name:  'vue-compiler',
                                 test: id => {
                                     if (/[\\/]node_modules[\\/]@vue[\\/](compiler-core|compiler-dom)[\\/]/i.test(id)) {
@@ -370,9 +366,9 @@ export default defineConfig(() => {
                                 test: /[\\/]node_modules[\\/](dom7|framework7.*|skeleton-elements|swiper|path-to-regexp|ssr-window)[\\/]/i
                             },
                             {
-                                name:  'vendor-desktop',
+                                name:  'vendor-mobile',
                                 test: id => {
-                                    if (/[\\/]node_modules[\\/](vuetify|@vuetify[\\/]v0|vue-router|vue3-perfect-scrollbar|perfect-scrollbar|vuedraggable|sortablejs)[\\/]/i.test(id)) {
+                                    if (/[\\/]node_modules[\\/](dom7|framework7.*|skeleton-elements|swiper|path-to-regexp|ssr-window)[\\/]/i.test(id)) {
                                         return true;
                                     } else if (/[\\/]node_modules[\\/]vue-echarts[\\/]/i.test(id)) {
                                         return true;

@@ -45,18 +45,18 @@ let sharedStore: LocalStore | null = null;
 
 export function isLocalModeEnabled(): boolean {
     try {
-        if (new URLSearchParams(window.location.search).get('local') === '1') {
-            return true;
+        if (new URLSearchParams(window.location.search).get('local') === '0') {
+            return false;
         }
 
-        if (localStorage.getItem(LOCAL_MODE_STORAGE_KEY) === '1') {
-            return true;
+        if (localStorage.getItem(LOCAL_MODE_STORAGE_KEY) === '0') {
+            return false;
         }
     } catch {
-        // storage/location unavailable (tests) — fall through to native check
+        // storage/location unavailable (tests) — default to local mode
     }
 
-    return Capacitor.isNativePlatform();
+    return true;
 }
 
 export function getLocalStore(): LocalStore {
