@@ -5,6 +5,15 @@
             "tagline": "Voice Expense Manager"
         }
     },
+    "update": {
+        "App Update": "App Update",
+        "Check for Update": "Check for Update",
+        "Update Available": "Update Available",
+        "Update Logs": "Update Logs",
+        "No updates available": "No updates available",
+        "Current Version": "Current Version",
+        "Tap Update Logs to see details": "Tap Update Logs to see details"
+    },
     "language": {
         "Arabic": "Arabic",
         "German": "German",

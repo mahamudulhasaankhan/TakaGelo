@@ -14,6 +14,9 @@
         <f7-block class="about-page-tagline">{{ tt('global.app.tagline') }}</f7-block>
         <f7-list strong inset dividers>
             <f7-list-item :title="tt('Version')" :after="clientVersion" @click="showVersion"></f7-list-item>
+            <f7-list-item :title="tt('App Update')" :after="tt('Check for Update')" link="#" @click="checkForUpdate"></f7-list-item>
+            <f7-list-item v-if="hasUpdateAvailable" :title="tt('Update Available')" :after="serverDisplayVersion" link="#" @click="showUpdateInfo"></f7-list-item>
+            <f7-list-item :title="tt('Update Logs')" link="#" @click="showUpdateLog"></f7-list-item>
             <f7-list-item :title="tt('Build Time')" :after="clientBuildTime" v-if="clientBuildTime"></f7-list-item>
             <f7-list-item :title="tt('Official Website')" link="#" @click="openExternalUrl('https://github.com/mahamudulhasaankhan/TakaGelo')"></f7-list-item>
             <f7-list-item :title="tt('Report Issue')" link="#" @click="openExternalUrl('https://github.com/mahamudulhasaankhan/TakaGelo/issues')"></f7-list-item>
@@ -106,6 +109,7 @@ const {
     clientVersion,
     clientVersionMatchServerVersion,
     serverDisplayVersion,
+    hasUpdateAvailable,
     clientBuildTime,
     exchangeRatesData,
     isUserCustomExchangeRates,
@@ -199,6 +203,28 @@ function showVersion(): void {
     if (serverDisplayVersion.value && serverDisplayVersion.value !== 'unknown' && serverDisplayVersion.value !== clientVersion) {
         showAlert(versionMessage);
     }
+}
+
+function showUpdateInfo(): void {
+    showAlert(`${tt('Frontend Version')}: ${clientVersion}<br/>` +
+              `${tt('Backend Version')}: ${serverDisplayVersion.value}`);
+}
+
+function checkForUpdate(): void {
+    if (hasUpdateAvailable.value) {
+        showAlert(`${tt('Update Available')}: ${serverDisplayVersion.value}<br/><br/>` +
+                  `${tt('Tap Update Logs to see details')}`);
+    } else {
+        showAlert(`${tt('No updates available')}<br/>` +
+                  `${tt('Current Version')}: ${clientVersion}`);
+    }
+}
+
+function showUpdateLog(): void {
+    showAlert(`${tt('Update Logs')}<br/><br/>` +
+              `v1.1.1 - App Update এবং Update Logs ফিচার যোগ করা<br/>` +
+              `v1.1.0 - নতুন ফিচার এবং উন্নতির সাথে মjor রিলিজ<br/>` +
+              `v1.0.0 - প্রথম স্টেবল রিলিজ`);
 }
 
 function onDiagnosisInformationCopied(): void {
