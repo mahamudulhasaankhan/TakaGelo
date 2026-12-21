@@ -1,9 +1,12 @@
 package com.takagelo.personal.plugins;
 
 import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 
@@ -19,6 +22,12 @@ import java.io.File;
 
 @CapacitorPlugin(name = "AppUpdate")
 public class AppUpdatePlugin extends Plugin {
+
+    private static AppUpdatePlugin instance;
+
+    public AppUpdatePlugin() {
+        instance = this;
+    }
 
     @PluginMethod
     public void downloadAPK(PluginCall call) {
@@ -64,13 +73,76 @@ public class AppUpdatePlugin extends Plugin {
 
             long downloadId = downloadManager.enqueue(request);
 
+            // Store call for completion callback via BroadcastReceiver
+            DownloadCompletionReceiver.setPendingCall(call, downloadId, outputFile.getAbsolutePath());
+
+            // Register receiver for download completion
+            IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+            context.registerReceiver(DownloadCompletionReceiver.getReceiver(), filter);
+
+            // Resolve immediately with downloadId; completion will be signaled to JS via plugin call save
             call.resolve(new JSObject() {{
                 put("downloadId", downloadId);
                 put("filePath", outputFile.getAbsolutePath());
                 put("uri", apkUri.toString());
+                put("status", "downloading");
             }});
         } catch (Exception e) {
             call.reject("Failed to start download: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void getDownloadProgress(PluginCall call) {
+        long downloadId = call.getLong("downloadId", -1);
+
+        if (downloadId < 0) {
+            call.reject("No download ID provided");
+            return;
+        }
+
+        Context context = getContext();
+        if (context == null) {
+            call.reject("Context not available");
+            return;
+        }
+
+        DownloadManager downloadManager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
+        if (downloadManager == null) {
+            call.reject("DownloadManager not available");
+            return;
+        }
+
+        DownloadManager.Query query = new DownloadManager.Query();
+        query.setFilterById(downloadId);
+        Cursor cursor = downloadManager.query(query);
+
+        try {
+            if (cursor != null && cursor.moveToFirst()) {
+                int bytesDownloadedIdx = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
+                int totalSizeIdx = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES);
+
+                long bytesDownloaded = bytesDownloadedIdx >= 0 ? cursor.getLong(bytesDownloadedIdx) : 0;
+                long totalSize = totalSizeIdx >= 0 ? cursor.getLong(totalSizeIdx) : 0;
+
+                int percent = 0;
+                if (totalSize > 0) {
+                    percent = (int) ((bytesDownloaded * 100) / totalSize);
+                }
+
+                JSObject result = new JSObject();
+                result.put("downloadId", downloadId);
+                result.put("bytesDownloaded", bytesDownloaded);
+                result.put("totalSize", totalSize);
+                result.put("percent", percent);
+                call.resolve(result);
+            } else {
+                call.reject("Download not found");
+            }
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
         }
     }
 
@@ -104,11 +176,7 @@ public class AppUpdatePlugin extends Plugin {
 
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
-            intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-            }
+            intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
 
             context.startActivity(intent);
 
@@ -153,6 +221,88 @@ public class AppUpdatePlugin extends Plugin {
             call.resolve();
         } catch (Exception e) {
             call.reject("Failed to open settings: " + e.getMessage());
+        }
+    }
+
+    /**
+     * BroadcastReceiver to handle download completion.
+     * Resolves the pending plugin call when download finishes.
+     */
+    public static class DownloadCompletionReceiver extends BroadcastReceiver {
+
+        private static PluginCall pendingCall;
+        private static long pendingDownloadId = -1;
+        private static String pendingFilePath;
+
+        static void setPendingCall(PluginCall call, long downloadId, String filePath) {
+            pendingCall = call;
+            pendingDownloadId = downloadId;
+            pendingFilePath = filePath;
+        }
+
+        static BroadcastReceiver getReceiver() {
+            return new DownloadCompletionReceiver();
+        }
+
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || pendingCall == null) {
+                return;
+            }
+
+            long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+            if (id != pendingDownloadId) {
+                return;
+            }
+
+            DownloadManager downloadManager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
+            if (downloadManager == null) {
+                pendingCall.reject("DownloadManager not available");
+                pendingCall = null;
+                return;
+            }
+
+            DownloadManager.Query query = new DownloadManager.Query();
+            query.setFilterById(pendingDownloadId);
+            Cursor cursor = downloadManager.query(query);
+
+            boolean success = false;
+            if (cursor != null && cursor.moveToFirst()) {
+                int statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                if (statusIndex >= 0) {
+                    int status = cursor.getInt(statusIndex);
+                    // DownloadManager.STATUS_SUCCESSFUL = 8
+                    success = (status == 8);
+                }
+                cursor.close();
+            }
+
+            if (success && pendingFilePath != null) {
+                pendingCall.resolve(new JSObject() {{
+                    put("downloadId", pendingDownloadId);
+                    put("filePath", pendingFilePath);
+                    put("status", "completed");
+                }});
+
+                // Notify JS that download is complete
+                if (instance != null) {
+                    JSObject data = new JSObject();
+                    data.put("filePath", pendingFilePath);
+                    instance.notifyListeners("downloadComplete", data);
+                }
+            } else {
+                pendingCall.reject("Download failed or incomplete");
+            }
+
+            pendingCall = null;
+            pendingDownloadId = -1;
+            pendingFilePath = null;
+
+            try {
+                context.unregisterReceiver(this);
+            } catch (Exception e) {
+                // Ignore
+            }
         }
     }
 }

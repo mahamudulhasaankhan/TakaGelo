@@ -1,6 +1,5 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
-import { Filesystem, FilesystemDirectory, Encoding } from '@capacitor/filesystem';
 
 import { getClientVersionInfo } from '@/lib/version.ts';
 import logger from '@/lib/logger.ts';
@@ -162,7 +161,9 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
 
 /**
  * Download the update APK inside the app (no browser).
- * Reports progress via the onProgress callback.
+ * Uses native Android DownloadManager via Capacitor plugin.
+ * Resolves only when download is 100% complete (via BroadcastReceiver).
+ * Reports progress via the onProgress callback (polled every second).
  */
 export async function downloadAPK(
     downloadUrl: string,
@@ -172,75 +173,72 @@ export async function downloadAPK(
         throw new Error('App update download is only supported on native platforms');
     }
 
-    logger.info('downloading app update in-app', { downloadUrl });
+    logger.info('downloading app update via native plugin', { downloadUrl });
 
-    const response = await fetch(downloadUrl);
+    const plugins: any = (Capacitor as any).Plugins;
+    const appUpdatePlugin = plugins.AppUpdate;
 
-    if (!response.ok || !response.body) {
-        throw new Error(`failed to download update (HTTP ${response.status})`);
+    if (!appUpdatePlugin || !appUpdatePlugin.downloadAPK) {
+        throw new Error('AppUpdate plugin not available');
     }
 
-    const contentLength = response.headers.get('content-length');
-    const totalSize = contentLength ? parseInt(contentLength, 10) : 0;
+    return new Promise((resolve, reject) => {
+        let timeoutId: any;
+        let pollInterval: any;
+        let downloadId: number | null = null;
 
-    const chunks: Uint8Array[] = [];
-    let receivedSize = 0;
-
-    const reader = response.body.getReader();
-
-    while (true) {
-        const { done, value } = await reader.read();
-
-        if (done) {
-            break;
-        }
-
-        if (value) {
-            chunks.push(value);
-            receivedSize += value.byteLength;
-
-            if (totalSize > 0 && onProgress) {
-                const percent = Math.round((receivedSize / totalSize) * 100);
-                onProgress(percent);
+        const cleanup = () => {
+            if (timeoutId) clearTimeout(timeoutId);
+            if (pollInterval) clearInterval(pollInterval);
+            try {
+                appUpdatePlugin.removeListener('downloadComplete', onComplete);
+            } catch (e) {
+                // Ignore
             }
-        }
-    }
+        };
 
-    const arrayBuffer = new Uint8Array(receivedSize).buffer;
-    let offset = 0;
+        const onComplete = (data: any) => {
+            cleanup();
+            resolve({ path: data.filePath || DOWNLOAD_FILE_NAME });
+        };
 
-    for (const chunk of chunks) {
-        new Uint8Array(arrayBuffer).set(chunk, offset);
-        offset += chunk.byteLength;
-    }
+        // Listen for download complete event BEFORE starting download
+        appUpdatePlugin.addListener('downloadComplete', onComplete);
 
-    const base64Data = arrayBufferToBase64(arrayBuffer);
+        // Overall timeout: 10 minutes
+        timeoutId = setTimeout(() => {
+            cleanup();
+            reject(new Error('Download timeout (10 minutes)'));
+        }, 600000);
 
-    await Filesystem.writeFile({
-        path: DOWNLOAD_FILE_NAME,
-        data: base64Data,
-        directory: FilesystemDirectory.Documents,
-        encoding: Encoding.UTF8,
+        // Poll download progress every 1 second
+        pollInterval = setInterval(async () => {
+            if (downloadId === null) return;
+            try {
+                const result = await appUpdatePlugin.getDownloadProgress?.({ downloadId });
+                if (result && typeof result.percent === 'number' && onProgress) {
+                    onProgress(result.percent);
+                }
+            } catch (e) {
+                // Ignore polling errors
+            }
+        }, 1000);
+
+        // Start the download
+        appUpdatePlugin.downloadAPK({ url: downloadUrl, fileName: DOWNLOAD_FILE_NAME })
+            .then((result: any) => {
+                downloadId = result?.downloadId ?? null;
+                // Download started (plugin resolved immediately)
+                // We wait for downloadComplete event
+            })
+            .catch((error: any) => {
+                cleanup();
+                reject(error);
+            });
     });
-
-    logger.info('app update downloaded in-app', { path: DOWNLOAD_FILE_NAME });
-
-    return {
-        path: DOWNLOAD_FILE_NAME,
-    };
 }
 
-/** arrayBufferToBase64 helper */
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-    const bytes = new Uint8Array(buffer);
-    let binary = '';
-
-    for (let i = 0; i < bytes.byteLength; i++) {
-        binary += String.fromCharCode(bytes[i]!);
-    }
-
-    return btoa(binary);
-}
+/** arrayBufferToBase64 helper - removed, no longer needed with native DownloadManager */
 
 /**
  * Check if the app can install unknown apps (Android O+).
