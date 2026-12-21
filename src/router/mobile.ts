@@ -11,6 +11,7 @@ import TransactionAmountFilterPage from '@/views/mobile/transactions/AmountFilte
 
 import AccountListPage from '@/views/mobile/accounts/ListPage.vue';
 import AccountEditPage from '@/views/mobile/accounts/EditPage.vue';
+import AccountPresetPage from '@/views/mobile/accounts/PresetPage.vue';
 import AccountReconciliationStatementPage from '@/views/mobile/accounts/ReconciliationStatementPage.vue';
 import AccountMoveAllTransactionsPage from '@/views/mobile/accounts/MoveAllTransactionsPage.vue';
 
@@ -138,6 +139,11 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/account/add',
         async: asyncResolve(AccountEditPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/account/preset',
+        async: asyncResolve(AccountPresetPage),
         beforeEnter: [checkLogin]
     },
     {

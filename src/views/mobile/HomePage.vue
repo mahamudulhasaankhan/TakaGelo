@@ -2,10 +2,6 @@
     <f7-page ptr @ptr:refresh="reload" @page:afterin="onPageAfterIn">
         <f7-navbar>
             <f7-nav-title :title="tt('global.app.title')"></f7-nav-title>
-            <f7-nav-right>
-                <f7-link icon-f7="keyboard" :aria-label="tt('Quick Text Entry')" @click="showQuickTextEntrySheet = true"></f7-link>
-                <f7-link icon-f7="mic_fill" :aria-label="tt('Speech Recognition')" @click="showSpeechRecognitionSheet = true" v-if="isTransactionFromSpeechRecognitionEnabled()"></f7-link>
-            </f7-nav-right>
         </f7-navbar>
 
         <overview-dashboard :layout="layout" :loading="loading" @navigate="onNavigate" />
@@ -21,11 +17,12 @@
             </f7-link>
             <!-- "homepage-add-button" must have the "dragenabled" class, otherwise the popover disappears immediately after the second long press -->
             <f7-link id="homepage-add-button" class="link dragenabled"
-                     href="/transaction/add"
-                     :aria-label="tt('Add Transaction')"
+                     href="#"
+                     :aria-label="centerButtonAriaLabel"
+                     @click="onCenterButtonClick"
                      @taphold="openTransactionTemplatePopover"
                      @contextmenu.prevent="openTransactionTemplatePopover">
-                <f7-icon f7="plus_square" class="ebk-tarbar-big-icon" aria-hidden="true"></f7-icon>
+                <f7-icon :f7="centerButtonIcon" class="ebk-tarbar-big-icon" aria-hidden="true"></f7-icon>
             </f7-link>
             <f7-link class="link" href="/statistic/transaction" :aria-label="tt('Statistics')">
                 <f7-icon f7="chart_pie" aria-hidden="true"></f7-icon>
@@ -56,17 +53,26 @@
                         <f7-icon f7="wand_stars"></f7-icon>
                     </template>
                 </f7-list-item>
+                <f7-list-item key="AddTransaction" link="#" no-chevron popover-close
+                              :title="tt('Add Transaction')"
+                              @click="props.f7router.navigate('/transaction/add')"
+                              v-if="centerButtonAction !== 'add'">
+                    <template #media>
+                        <f7-icon f7="plus_square"></f7-icon>
+                    </template>
+                </f7-list-item>
                 <f7-list-item key="SpeechRecognition" link="#" no-chevron popover-close
                               :title="tt('Speech Recognition')"
                               @click="showSpeechRecognitionSheet = true"
-                              v-if="isTransactionFromSpeechRecognitionEnabled()">
+                              v-if="centerButtonAction !== 'mic' && isTransactionFromSpeechRecognitionEnabled()">
                     <template #media>
                         <f7-icon f7="mic_fill"></f7-icon>
                     </template>
                 </f7-list-item>
                 <f7-list-item key="QuickTextEntry" link="#" no-chevron popover-close
                               :title="tt('Quick Text Entry')"
-                              @click="showQuickTextEntrySheet = true">
+                              @click="showQuickTextEntrySheet = true"
+                              v-if="centerButtonAction !== 'keyboard'">
                     <template #media>
                         <f7-icon f7="keyboard"></f7-icon>
                     </template>
@@ -135,6 +141,7 @@ import {
 } from '@/lib/overview_layout.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { parseBanglaVoiceTransaction } from '@/lib/local/voiceParser.ts';
+import { centerButtonAction } from '@/lib/quick_action.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
@@ -179,6 +186,34 @@ const layout = computed<MobileOverviewLayout>(() => {
 });
 
 const hasTransactionAddMenuItems = computed<boolean>(() => true);
+
+const centerButtonIcon = computed<string>(() => {
+    if (centerButtonAction.value === 'mic') {
+        return 'mic_fill';
+    } else if (centerButtonAction.value === 'keyboard') {
+        return 'keyboard';
+    }
+    return 'plus_square';
+});
+
+const centerButtonAriaLabel = computed<string>(() => {
+    if (centerButtonAction.value === 'mic') {
+        return tt('Speech Recognition');
+    } else if (centerButtonAction.value === 'keyboard') {
+        return tt('Quick Text Entry');
+    }
+    return tt('Add Transaction');
+});
+
+function onCenterButtonClick(): void {
+    if (centerButtonAction.value === 'mic') {
+        showSpeechRecognitionSheet.value = true;
+    } else if (centerButtonAction.value === 'keyboard') {
+        showQuickTextEntrySheet.value = true;
+    } else {
+        props.f7router.navigate('/transaction/add');
+    }
+}
 
 function openTransactionTemplatePopover(): void {
     if (hasTransactionAddMenuItems.value) {

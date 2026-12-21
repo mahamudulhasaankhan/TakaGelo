@@ -44,6 +44,9 @@
 
         <f7-list strong inset dividers class="margin-vertical" v-if="!loading && noAvailableAccount">
             <f7-list-item :title="tt('No available account')"></f7-list-item>
+            <f7-list-button @click="props.f7router.navigate('/account/preset')">
+                {{ tt('Add Preset Accounts (bKash, Nagad, Bank...)') }}
+            </f7-list-button>
         </f7-list>
 
         <div :key="accountCategory.type"
@@ -174,6 +177,7 @@
 
         <f7-actions close-by-outside-click close-on-escape :opened="showMoreActionSheet" @actions:closed="showMoreActionSheet = false">
             <f7-actions-group>
+                <f7-actions-button @click="props.f7router.navigate('/account/preset')">{{ tt('Preset Accounts') }}</f7-actions-button>
                 <f7-actions-button :class="{ 'disabled': maxCategoryAccountCount < 2 }" @click="setSortable()">{{ tt('Sort') }}</f7-actions-button>
                 <f7-actions-button v-if="!showHidden" @click="showHidden = true">{{ tt('Show Hidden Accounts') }}</f7-actions-button>
                 <f7-actions-button v-if="showHidden" @click="showHidden = false">{{ tt('Hide Hidden Accounts') }}</f7-actions-button>
