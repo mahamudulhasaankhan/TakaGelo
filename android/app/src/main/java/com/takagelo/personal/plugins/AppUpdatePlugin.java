@@ -94,7 +94,7 @@ public class AppUpdatePlugin extends Plugin {
 
     @PluginMethod
     public void getDownloadProgress(PluginCall call) {
-        long downloadId = call.getLong("downloadId", -1);
+        int downloadId = call.getInt("downloadId", -1);
 
         if (downloadId < 0) {
             call.reject("No download ID provided");
