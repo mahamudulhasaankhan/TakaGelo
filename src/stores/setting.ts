@@ -169,6 +169,11 @@ export const useSettingsStore = defineStore('settings', () => {
         updateUserApplicationCloudSettingValue('autoUpdateExchangeRatesData', value);
     }
 
+    function setAutoUpdateApp(value: boolean): void {
+        updateApplicationSettingsValue('autoUpdateApp', value);
+        appSettings.value.autoUpdateApp = value;
+    }
+
     function setShowAccountBalance(value: boolean): void {
         updateApplicationSettingsValue('showAccountBalance', value);
         appSettings.value.showAccountBalance = value;
@@ -651,6 +656,7 @@ export const useSettingsStore = defineStore('settings', () => {
         setFontSize,
         setTimeZone,
         setAutoUpdateExchangeRatesData,
+        setAutoUpdateApp,
         setShowAccountBalance,
         setAccountCategoryOrders,
         setChartColors,

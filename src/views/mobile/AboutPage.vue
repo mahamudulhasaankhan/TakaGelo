@@ -13,9 +13,41 @@
         <f7-block-title class="margin-top">{{ tt('global.app.title') }}</f7-block-title>
         <f7-block class="about-page-tagline">{{ tt('global.app.tagline') }}</f7-block>
         <f7-list strong inset dividers>
+            <!-- Auto Update On / Off toggle at the top -->
+            <f7-list-item :title="tt('Auto Update')" link="#" @click="toggleAutoUpdate">
+                <template #after>
+                    <f7-toggle :checked="autoUpdateEnabled" @toggle:change="toggleAutoUpdate"></f7-toggle>
+                </template>
+            </f7-list-item>
+
             <f7-list-item :title="tt('Version')" :after="clientVersion" @click="showVersion"></f7-list-item>
-            <f7-list-item :title="tt('App Update')" :after="tt('Check for Update')" link="#" @click="checkForUpdate"></f7-list-item>
-            <f7-list-item v-if="hasUpdateAvailable" :title="tt('Update Available')" :after="serverDisplayVersion" link="#" @click="showUpdateInfo"></f7-list-item>
+
+            <!-- Check for Update -->
+            <f7-list-item :title="tt('App Update')"
+                          :after="updateState.checking ? tt('Checking...') : (updateState.updateAvailable ? tt('Update Available') : tt('Check for Update'))"
+                          link="#"
+                          @click="handleCheckForUpdate"></f7-list-item>
+
+            <!-- Download APK (shown when an update is available and not yet downloaded) -->
+            <f7-list-item v-if="updateState.updateAvailable && !updateState.downloaded"
+                          :title="tt('Download APK')"
+                          :after="updateState.latestVersion"
+                          link="#"
+                          @click="handleOpenDownload"></f7-list-item>
+
+            <!-- Install Update (shown after download completed) -->
+            <f7-list-item v-if="updateState.downloaded && !updateState.installed"
+                          :title="tt('Install Update')"
+                          :after="updateState.latestVersion"
+                          link="#"
+                          @click="handleInstallUpdate"></f7-list-item>
+
+            <!-- Restart App (shown after install completed) -->
+            <f7-list-item v-if="updateState.installed"
+                          :title="tt('Restart App')"
+                          link="#"
+                          @click="handleRestartApp"></f7-list-item>
+
             <f7-list-item :title="tt('Update Logs')" link="#" @click="showUpdateLog"></f7-list-item>
             <f7-list-item :title="tt('Build Time')" :after="clientBuildTime" v-if="clientBuildTime"></f7-list-item>
             <f7-list-item :title="tt('Official Website')" link="#" @click="openExternalUrl('https://github.com/mahamudulhasaankhan/TakaGelo')"></f7-list-item>
@@ -99,12 +131,15 @@ import { ref, computed } from 'vue';
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isiOSHomeScreenMode, showLoading, hideLoading } from '@/lib/ui/mobile.ts';
 import { useAboutPageBase } from '@/views/base/AboutPageBase.ts';
+import { useSettingsStore } from '@/stores/setting.ts';
 
 import { isWebAuthnCompletelySupported } from '@/lib/webauthn.ts';
 import { getStringifiedServerSetting } from '@/lib/server_settings.ts';
+import { checkForUpdate as checkAppUpdate, openDownloadUrl, restartApp, getDefaultUpdateState, type UpdateState } from '@/lib/appUpdate.ts';
 
 const { tt } = useI18n();
 const { showAlert, showToast, openExternalUrl } = useI18nUIComponents();
+const settingsStore = useSettingsStore();
 const {
     clientVersion,
     clientVersionMatchServerVersion,
@@ -125,8 +160,14 @@ const versionClickCount = ref<number>(0);
 const diagnosisInformation = ref<string>('');
 const showDiagnosisInformationSheet = ref<boolean>(false);
 
-const hasUpdateAvailable = computed<boolean>(() => !clientVersionMatchServerVersion.value && !!serverDisplayVersion.value);
 const forceShowRefreshBrowserCacheMenu = computed<boolean>(() => versionClickCount.value >= 5);
+
+const autoUpdateEnabled = computed<boolean>({
+    get: () => settingsStore.appSettings.autoUpdateApp,
+    set: (value) => settingsStore.setAutoUpdateApp(value),
+});
+
+const updateState = ref<UpdateState>(getDefaultUpdateState());
 
 function updateDiagnosisInformation(supportsWebAuthn: boolean, hasClipboardPermission: boolean, hasGeolocationPermission: boolean): void {
     diagnosisInformation.value =
@@ -205,26 +246,81 @@ function showVersion(): void {
     }
 }
 
-function showUpdateInfo(): void {
-    showAlert(`${tt('Frontend Version')}: ${clientVersion}<br/>` +
-              `${tt('Backend Version')}: ${serverDisplayVersion.value}`);
+async function toggleAutoUpdate(): Promise<void> {
+    autoUpdateEnabled.value = !autoUpdateEnabled.value;
+    settingsStore.setAutoUpdateApp(autoUpdateEnabled.value);
+    showToast(autoUpdateEnabled.value ? tt('Auto Update On') : tt('Auto Update Off'));
 }
 
-function checkForUpdate(): void {
-    if (hasUpdateAvailable.value) {
-        showAlert(`${tt('Update Available')}: ${serverDisplayVersion.value}<br/><br/>` +
-                  `${tt('Tap Update Logs to see details')}`);
+async function handleCheckForUpdate(): Promise<void> {
+    updateState.value = { ...updateState.value, checking: true, checkingError: null };
+
+    const info = await checkAppUpdate();
+
+    updateState.value = {
+        ...updateState.value,
+        checking: false,
+        updateAvailable: info.available,
+        latestVersion: info.latestVersion,
+        currentVersion: info.currentVersion,
+        downloadUrl: info.downloadUrl,
+        releaseNotes: info.releaseNotes,
+        checkingError: info.error,
+    };
+
+    if (info.error) {
+        showAlert(`${tt('Update check skipped')}<br/>${info.error}`);
+    } else if (info.available) {
+        showAlert(`${tt('Update Available')}: ${info.latestVersion}<br/><br/>` +
+                  `${tt('Tap Download APK to install it')}`);
     } else {
         showAlert(`${tt('No updates available')}<br/>` +
-                  `${tt('Current Version')}: ${clientVersion}`);
+                  `${tt('Current Version')}: ${info.currentVersion}`);
     }
 }
 
+async function handleOpenDownload(): Promise<void> {
+    const downloadUrl = updateState.value.downloadUrl;
+
+    if (!downloadUrl) {
+        showAlert(`${tt('No download URL available')}`);
+        return;
+    }
+
+    try {
+        await openDownloadUrl(downloadUrl);
+        updateState.value = { ...updateState.value, downloaded: true };
+    } catch (error) {
+        updateState.value = {
+            ...updateState.value,
+            downloadError: error instanceof Error ? error.message : String(error),
+        };
+        showAlert(`${tt('Download failed')}<br/>${updateState.value.downloadError}`);
+    }
+}
+
+async function handleInstallUpdate(): Promise<void> {
+    updateState.value = {
+        ...updateState.value,
+        installed: true,
+    };
+    showToast(tt('APK installed'));
+}
+
+async function handleRestartApp(): Promise<void> {
+    await restartApp();
+}
+
 function showUpdateLog(): void {
-    showAlert(`${tt('Update Logs')}<br/><br/>` +
-              `v1.1.1 - App Update এবং Update Logs ফিচার যোগ করা<br/>` +
-              `v1.1.0 - নতুন ফিচার এবং উন্নতির সাথে মjor রিলিজ<br/>` +
-              `v1.0.0 - প্রথম স্টেবল রিলিজ`);
+    const notes = updateState.value.releaseNotes;
+
+    if (notes && notes.trim().length > 0) {
+        showAlert(`${tt('Update Logs')} (v${updateState.value.latestVersion})<br/><br/>` +
+                  notes.replace(/\n/g, '<br/>'));
+    } else {
+        showAlert(`${tt('Update Logs')}<br/><br/>` +
+                  `${tt('No release notes available')}`);
+    }
 }
 
 function onDiagnosisInformationCopied(): void {

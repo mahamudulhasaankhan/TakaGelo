@@ -41,6 +41,7 @@ export interface ApplicationSettings extends BaseApplicationSetting {
     fontSize: number;
     timeZone: string;
     autoUpdateExchangeRatesData: boolean;
+    autoUpdateApp: boolean;
     showAccountBalance: boolean;
     accountCategoryOrders: string;
     chartColors: string;
@@ -217,6 +218,7 @@ export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
     fontSize: 1,
     timeZone: '',
     autoUpdateExchangeRatesData: true,
+    autoUpdateApp: false,
     showAccountBalance: true,
     accountCategoryOrders: '',
     chartColors: '',
