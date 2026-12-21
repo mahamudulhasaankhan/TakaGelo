@@ -27,6 +27,7 @@ export interface UpdateState {
     checkingError: string | null;
     downloadError: string | null;
     downloaded: boolean;
+    installed: boolean;
     installError: string | null;
 }
 
@@ -65,6 +66,7 @@ export function getDefaultUpdateState(): UpdateState {
         checkingError: null,
         downloadError: null,
         downloaded: false,
+        installed: false,
         installError: null,
     };
 }
