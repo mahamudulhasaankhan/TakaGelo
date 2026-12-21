@@ -13,23 +13,30 @@
         <f7-page-content class="margin-top">
             <div class="padding-horizontal padding-bottom speech-recognition-sheet-content">
                 <div v-if="error" class="color-red text-align-center margin-bottom">{{ error }}</div>
+                <div v-if="!ready" class="color-orange text-align-center margin-bottom">
+                    Voice input is not supported in this browser (use Chrome/Edge or the Android app).
+                </div>
                 <f7-list strong inset class="no-margin">
-                    <f7-list-item>
-                        <div class="transcript-text" v-if="transcript">{{ transcript }}</div>
-                        <div v-else class="color-gray text-align-center">{{ tt('speechRecognition.speakNow') }}</div>
-                    </f7-list-item>
+                    <f7-list-input
+                        type="textarea"
+                        autocomplete="off"
+                        clear-button
+                        :placeholder="tt('speechRecognition.speakNow')"
+                        :value="transcript"
+                        @input="onTranscriptInput"
+                        @input:clear="transcript = ''"
+                    ></f7-list-input>
                 </f7-list>
                 <div v-if="listening" class="text-align-center margin-top">
                     <i class="icon f7-icons color-red">mic_fill</i> <span>{{ tt('speechRecognition.listening') }}</span>
                 </div>
+                <div class="margin-top">
+                    <f7-button fill large round :disabled="!transcript.trim()" @click="confirm">
+                        {{ tt('Confirm') }}
+                    </f7-button>
+                </div>
             </div>
         </f7-page-content>
-        <f7-toolbar class="toolbar-with-swipe-handler">
-            <div class="left"></div>
-            <div class="right">
-                <f7-button round fill :class="{ disabled: !transcript }" :aria-label="tt('Confirm')" @click="confirm">{{ tt('Confirm') }}</f7-button>
-            </div>
-        </f7-toolbar>
     </f7-sheet>
 </template>
 
@@ -77,9 +84,17 @@ async function toggleListening(): Promise<void> {
     }
 }
 
+function onTranscriptInput(event: Event): void {
+    const target = event.target as HTMLTextAreaElement | HTMLInputElement | null;
+    if (target) {
+        transcript.value = target.value;
+    }
+}
+
 function confirm(): void {
-    if (!transcript.value) return;
-    emit('text:confirm', transcript.value);
+    const trimmed = transcript.value.trim();
+    if (!trimmed) return;
+    emit('text:confirm', trimmed);
     emit('update:show', false);
 }
 

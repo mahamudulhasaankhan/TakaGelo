@@ -102,12 +102,12 @@ const speechService: SpeechService = {
             webRec = new Ctor();
             webRec.lang = lang;
             webRec.continuous = false;
-            webRec.interimResults = false;
+            webRec.interimResults = true;
             webRec.onstart = () => setState('listening');
             webRec.onresult = (ev: any) => {
                 const t = Array.from(ev.results).map((r: any) => r[0].transcript).join('');
-                const f = ev.results[ev.results.length - 1].isFinal;
-                resultCb?.({ text: t, isFinal: f });
+                const last = ev.results[ev.results.length - 1];
+                resultCb?.({ text: t, isFinal: Boolean(last?.isFinal) });
             };
             webRec.onerror = (ev: any) => {
                 const m = ev.error || 'Unknown error';

@@ -2,6 +2,10 @@
     <f7-page ptr @ptr:refresh="reload" @page:afterin="onPageAfterIn">
         <f7-navbar>
             <f7-nav-title :title="tt('global.app.title')"></f7-nav-title>
+            <f7-nav-right>
+                <f7-link icon-f7="keyboard" :aria-label="tt('Quick Text Entry')" @click="showQuickTextEntrySheet = true"></f7-link>
+                <f7-link icon-f7="mic_fill" :aria-label="tt('Speech Recognition')" @click="showSpeechRecognitionSheet = true" v-if="isTransactionFromSpeechRecognitionEnabled()"></f7-link>
+            </f7-nav-right>
         </f7-navbar>
 
         <overview-dashboard :layout="layout" :loading="loading" @navigate="onNavigate" />
@@ -19,7 +23,8 @@
             <f7-link id="homepage-add-button" class="link dragenabled"
                      href="/transaction/add"
                      :aria-label="tt('Add Transaction')"
-                     @taphold="openTransactionTemplatePopover">
+                     @taphold="openTransactionTemplatePopover"
+                     @contextmenu.prevent="openTransactionTemplatePopover">
                 <f7-icon f7="plus_square" class="ebk-tarbar-big-icon" aria-hidden="true"></f7-icon>
             </f7-link>
             <f7-link class="link" href="/statistic/transaction" :aria-label="tt('Statistics')">
@@ -59,6 +64,13 @@
                         <f7-icon f7="mic_fill"></f7-icon>
                     </template>
                 </f7-list-item>
+                <f7-list-item key="QuickTextEntry" link="#" no-chevron popover-close
+                              :title="tt('Quick Text Entry')"
+                              @click="showQuickTextEntrySheet = true">
+                    <template #media>
+                        <f7-icon f7="keyboard"></f7-icon>
+                    </template>
+                </f7-list-item>
                 <f7-list-item popover-close :key="template.id" :title="template.name"
                               :link="'/transaction/add?templateId=' + template.id"
                               v-for="template in allNormalTransactionTemplates">
@@ -76,12 +88,16 @@
         <speech-recognition-sheet ref="speechRecognitionSheet"
                                   v-model:show="showSpeechRecognitionSheet"
                                   @text:confirm="onSpeechRecognitionConfirm"/>
+
+        <quick-text-entry-sheet v-model:show="showQuickTextEntrySheet"
+                                @text:confirm="onSpeechRecognitionConfirm"/>
     </f7-page>
 </template>
 
 <script setup lang="ts">
 import AIImageRecognitionSheet, { type AIImageRecognitionResult } from '@/components/mobile/AIImageRecognitionSheet.vue';
 import SpeechRecognitionSheet from '@/components/mobile/SpeechRecognitionSheet.vue';
+import QuickTextEntrySheet from '@/components/mobile/QuickTextEntrySheet.vue';
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
 import { ref, computed, useTemplateRef } from 'vue';
@@ -149,6 +165,7 @@ const loading = ref<boolean>(true);
 const showTransactionTemplatePopover = ref<boolean>(false);
 const showAIReceiptImageRecognitionSheet = ref<boolean>(false);
 const showSpeechRecognitionSheet = ref<boolean>(false);
+const showQuickTextEntrySheet = ref<boolean>(false);
 
 const allNormalTransactionTemplates = computed<TransactionTemplate[]>(() => transactionTemplatesStore.allVisibleNormalTemplates);
 
@@ -161,7 +178,7 @@ const layout = computed<MobileOverviewLayout>(() => {
     }
 });
 
-const hasTransactionAddMenuItems = computed<boolean>(() => isTransactionFromAITextRecognitionEnabled() || isTransactionFromAIImageRecognitionEnabled() || isTransactionFromSpeechRecognitionEnabled() || (allNormalTransactionTemplates.value && allNormalTransactionTemplates.value.length > 0));
+const hasTransactionAddMenuItems = computed<boolean>(() => true);
 
 function openTransactionTemplatePopover(): void {
     if (hasTransactionAddMenuItems.value) {
