@@ -109,7 +109,6 @@ const {
     clientVersion,
     clientVersionMatchServerVersion,
     serverDisplayVersion,
-    hasUpdateAvailable,
     clientBuildTime,
     exchangeRatesData,
     isUserCustomExchangeRates,
@@ -126,6 +125,7 @@ const versionClickCount = ref<number>(0);
 const diagnosisInformation = ref<string>('');
 const showDiagnosisInformationSheet = ref<boolean>(false);
 
+const hasUpdateAvailable = computed<boolean>(() => !clientVersionMatchServerVersion.value && !!serverDisplayVersion.value);
 const forceShowRefreshBrowserCacheMenu = computed<boolean>(() => versionClickCount.value >= 5);
 
 function updateDiagnosisInformation(supportsWebAuthn: boolean, hasClipboardPermission: boolean, hasGeolocationPermission: boolean): void {

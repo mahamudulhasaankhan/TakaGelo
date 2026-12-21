@@ -24,8 +24,8 @@ export const GOOGLE_PROFILE_SCOPE = 'https://www.googleapis.com/auth/userinfo.em
 export const DAILY_BACKUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export const DEFAULT_GOOGLE_CLIENT_ID: string =
-    (typeof import.meta !== 'undefined' && import.meta.env && typeof import.meta.env.VITE_GOOGLE_CLIENT_ID === 'string')
-        ? import.meta.env.VITE_GOOGLE_CLIENT_ID.trim()
+    (typeof import.meta !== 'undefined' && import.meta.env && typeof import.meta.env['VITE_GOOGLE_CLIENT_ID'] === 'string')
+        ? import.meta.env['VITE_GOOGLE_CLIENT_ID'].trim()
         : '';
 
 export function getGoogleClientId(): string {
