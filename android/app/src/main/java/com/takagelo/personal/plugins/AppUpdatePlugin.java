@@ -1,18 +1,14 @@
 package com.takagelo.personal.plugins;
 
 import android.app.DownloadManager;
-import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Environment;
-import android.webkit.URLUtil;
 
 import androidx.core.content.FileProvider;
 
-import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -23,8 +19,6 @@ import java.io.File;
 
 @CapacitorPlugin(name = "AppUpdate")
 public class AppUpdatePlugin extends Plugin {
-
-    private static final String CHANNEL_ID = "takagelo_update";
 
     @PluginMethod
     public void downloadAPK(PluginCall call) {
@@ -43,7 +37,11 @@ public class AppUpdatePlugin extends Plugin {
         }
 
         try {
-            File outputFile = new File(context.getFilesDir(), fileName);
+            File outputDir = context.getExternalFilesDir(null);
+            if (outputDir == null) {
+                outputDir = context.getFilesDir();
+            }
+            File outputFile = new File(outputDir, fileName);
             Uri apkUri = FileProvider.getUriForFile(
                 context,
                 context.getPackageName() + ".fileprovider",
@@ -54,7 +52,7 @@ public class AppUpdatePlugin extends Plugin {
             request.setTitle("TakaGelo Update");
             request.setDescription("Downloading APK...");
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            request.setDestinationUri(apkUri);
+            request.setDestinationInExternalFilesDir(context, null, fileName);
             request.allowScanningByMediaScanner();
             request.setMimeType("application/vnd.android.package-archive");
 
@@ -148,7 +146,7 @@ public class AppUpdatePlugin extends Plugin {
         }
 
         try {
-            Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+            Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
             intent.setData(Uri.parse("package:" + context.getPackageName()));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
