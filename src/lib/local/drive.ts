@@ -1,18 +1,108 @@
-// Google Drive sync for the local store.
+// Google Drive backup & sync for the local store.
 //
-// The whole encrypted snapshot lives in the Drive `appDataFolder` of the
-// signed-in user (scope `drive.appdata`, ~1GB free, invisible in Drive UI).
-// Sync = download (if any) -> per-record merge -> upload merged snapshot.
-// This is intentionally simple because the target is a single user.
+// Uses the `drive.file` scope so TakaGelo creates a visible folder
+// (`TakaGelo Backup`) in the signed-in user's Google Drive and keeps ONE
+// single backup file (`takagelo-backup.json`) inside it.
+// Sync = download (if any) -> per-record merge -> update the same file.
+// Passphrase encryption is optional (used when provided; plain JSON by default
+// for effortless one-tap backups like standard mobile apps).
 
 import { Capacitor } from '@capacitor/core';
 
 import { decryptJson, encryptJson } from './crypto.ts';
 import type { LocalSnapshot, LocalStore } from './store.ts';
 
-export const DRIVE_SYNC_FILE_NAME = 'takagelo-sync.json.enc';
+export const DRIVE_BACKUP_FOLDER_NAME = 'TakaGelo Backup';
+export const DRIVE_SYNC_FILE_NAME = 'takagelo-backup.json';
 export const GOOGLE_CLIENT_ID_STORAGE_KEY = 'takagelo_google_client_id';
-export const DRIVE_SYNC_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+export const DRIVE_CONNECTED_EMAIL_KEY = 'takagelo_drive_email';
+export const DRIVE_AUTO_BACKUP_KEY = 'takagelo_drive_auto_backup';
+export const DRIVE_ACCESS_TOKEN_KEY = 'takagelo_drive_access_token';
+export const DRIVE_ACCESS_TOKEN_EXPIRY_KEY = 'takagelo_drive_access_token_expiry';
+export const DRIVE_SYNC_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export const GOOGLE_PROFILE_SCOPE = 'https://www.googleapis.com/auth/userinfo.email';
+export const DAILY_BACKUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+export const DEFAULT_GOOGLE_CLIENT_ID: string =
+    (typeof import.meta !== 'undefined' && import.meta.env && typeof import.meta.env.VITE_GOOGLE_CLIENT_ID === 'string')
+        ? import.meta.env.VITE_GOOGLE_CLIENT_ID.trim()
+        : '';
+
+export function getGoogleClientId(): string {
+    try {
+        const override = localStorage.getItem(GOOGLE_CLIENT_ID_STORAGE_KEY);
+        if (override && override.trim()) {
+            return override.trim();
+        }
+    } catch {
+        // storage unavailable
+    }
+
+    return DEFAULT_GOOGLE_CLIENT_ID;
+}
+
+export interface DriveConnectionState {
+    readonly email: string;
+    readonly autoBackupEnabled: boolean;
+    readonly accessToken: string;
+    readonly tokenValid: boolean;
+}
+
+export function getDriveConnectionState(): DriveConnectionState {
+    try {
+        const email = localStorage.getItem(DRIVE_CONNECTED_EMAIL_KEY) ?? '';
+        const autoBackupRaw = localStorage.getItem(DRIVE_AUTO_BACKUP_KEY);
+        const autoBackupEnabled = autoBackupRaw === null ? true : autoBackupRaw === '1';
+        const accessToken = localStorage.getItem(DRIVE_ACCESS_TOKEN_KEY) ?? '';
+        const expiry = Number(localStorage.getItem(DRIVE_ACCESS_TOKEN_EXPIRY_KEY) ?? '0');
+        const tokenValid = Boolean(accessToken) && expiry > Date.now() + 60_000;
+
+        return { email, autoBackupEnabled, accessToken, tokenValid };
+    } catch {
+        return { email: '', autoBackupEnabled: true, accessToken: '', tokenValid: false };
+    }
+}
+
+export function setDriveAutoBackupEnabled(enabled: boolean): void {
+    try {
+        localStorage.setItem(DRIVE_AUTO_BACKUP_KEY, enabled ? '1' : '0');
+    } catch {
+        // ignore storage errors
+    }
+}
+
+export function saveDriveSession(accessToken: string, email: string, expiresInSeconds: number = 3500): void {
+    try {
+        localStorage.setItem(DRIVE_ACCESS_TOKEN_KEY, accessToken);
+        localStorage.setItem(DRIVE_ACCESS_TOKEN_EXPIRY_KEY, String(Date.now() + expiresInSeconds * 1000));
+        if (email) {
+            localStorage.setItem(DRIVE_CONNECTED_EMAIL_KEY, email);
+        }
+        if (localStorage.getItem(DRIVE_AUTO_BACKUP_KEY) === null) {
+            localStorage.setItem(DRIVE_AUTO_BACKUP_KEY, '1');
+        }
+    } catch {
+        // ignore storage errors
+    }
+}
+
+export function disconnectGoogleDrive(): void {
+    try {
+        localStorage.removeItem(DRIVE_CONNECTED_EMAIL_KEY);
+        localStorage.removeItem(DRIVE_ACCESS_TOKEN_KEY);
+        localStorage.removeItem(DRIVE_ACCESS_TOKEN_EXPIRY_KEY);
+    } catch {
+        // ignore storage errors
+    }
+}
+
+export function shouldRunDailyBackup(lastSyncAt: number | undefined, now: number = Date.now()): boolean {
+    if (!lastSyncAt) {
+        return true;
+    }
+
+    return now - lastSyncAt >= DAILY_BACKUP_INTERVAL_MS;
+}
 
 declare global {
     interface Window {
@@ -22,9 +112,9 @@ declare global {
                     initTokenClient: (config: {
                         client_id: string;
                         scope: string;
-                        callback: (response: { access_token?: string; error?: string }) => void;
+                        callback: (response: { access_token?: string; expires_in?: number; error?: string }) => void;
                         error_callback?: (error: { type?: string }) => void;
-                    }) => { requestAccessToken: () => void };
+                    }) => { requestAccessToken: (overrideConfig?: { prompt?: string }) => void };
                 };
             };
         };
@@ -52,13 +142,45 @@ function loadGoogleIdentityScript(): Promise<void> {
     return googleScriptPromise;
 }
 
+export async function fetchGoogleUserEmail(accessToken: string): Promise<string> {
+    try {
+        const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+            headers: {
+                Authorization: `Bearer ${accessToken}`
+            }
+        });
+
+        if (!response.ok) {
+            return '';
+        }
+
+        const data = await response.json() as { email?: string };
+        return data.email ?? '';
+    } catch {
+        return '';
+    }
+}
+
+export interface GoogleDriveAuthResult {
+    readonly accessToken: string;
+    readonly expiresIn: number;
+}
+
 /**
- * Ask Google for a Drive `appDataFolder` access token.
+ * Ask Google for a Drive `drive.file` access token + user email.
  * On native Android this uses Credential Manager via the social-login
- * plugin (GIS popups are blocked inside WebViews); on web it falls back
- * to the Google Identity Services token flow.
+ * plugin; on web it uses Google Identity Services.
  */
-export async function requestGoogleDriveAccessToken(clientId: string): Promise<string> {
+export async function requestGoogleDriveAccessToken(clientId: string = getGoogleClientId()): Promise<string> {
+    const result = await requestGoogleDriveAuth(clientId);
+    return result.accessToken;
+}
+
+export async function requestGoogleDriveAuth(clientId: string = getGoogleClientId(), prompt?: string): Promise<GoogleDriveAuthResult> {
+    if (!clientId) {
+        throw new Error('Google Drive backup is not configured yet (missing VITE_GOOGLE_CLIENT_ID in .env)');
+    }
+
     if (Capacitor.isNativePlatform()) {
         const { SocialLogin } = await import('@capgo/capacitor-social-login');
         await SocialLogin.initialize({
@@ -69,7 +191,7 @@ export async function requestGoogleDriveAccessToken(clientId: string): Promise<s
         const response = await SocialLogin.login({
             provider: 'google',
             options: {
-                scopes: [DRIVE_SYNC_SCOPE]
+                scopes: [DRIVE_SYNC_SCOPE, GOOGLE_PROFILE_SCOPE]
             }
         });
 
@@ -77,7 +199,10 @@ export async function requestGoogleDriveAccessToken(clientId: string): Promise<s
             throw new Error('Google sign-in did not return a Drive access token. Make sure the Android OAuth client (package + SHA-1) exists in Google Cloud Console.');
         }
 
-        return response.result.accessToken.token;
+        return {
+            accessToken: response.result.accessToken.token,
+            expiresIn: 3500
+        };
     }
 
     await loadGoogleIdentityScript();
@@ -85,10 +210,13 @@ export async function requestGoogleDriveAccessToken(clientId: string): Promise<s
     return new Promise((resolve, reject) => {
         const client = window.google?.accounts.oauth2.initTokenClient({
             client_id: clientId,
-            scope: DRIVE_SYNC_SCOPE,
+            scope: `${DRIVE_SYNC_SCOPE} ${GOOGLE_PROFILE_SCOPE}`,
             callback: (response) => {
                 if (response.access_token) {
-                    resolve(response.access_token);
+                    resolve({
+                        accessToken: response.access_token,
+                        expiresIn: response.expires_in ?? 3500
+                    });
                 } else {
                     reject(new Error(response.error ?? 'Google sign-in was cancelled'));
                 }
@@ -101,7 +229,7 @@ export async function requestGoogleDriveAccessToken(clientId: string): Promise<s
             return;
         }
 
-        client.requestAccessToken();
+        client.requestAccessToken(prompt ? { prompt } : undefined);
     });
 }
 
@@ -113,6 +241,7 @@ export interface DriveSyncFileClient {
 
 export class DriveRestClient implements DriveSyncFileClient {
     private readonly accessToken: string;
+    private folderId: string | null = null;
 
     public constructor(accessToken: string) {
         this.accessToken = accessToken;
@@ -134,15 +263,52 @@ export class DriveRestClient implements DriveSyncFileClient {
         return response;
     }
 
-    public async findSyncFile(): Promise<{ readonly id: string } | null> {
+    private async findOrCreateBackupFolder(): Promise<string> {
+        if (this.folderId !== null) {
+            return this.folderId;
+        }
+
         const query = encodeURIComponent(
-            `name = '${DRIVE_SYNC_FILE_NAME}' and trashed = false`
+            `mimeType = 'application/vnd.google-apps.folder' and name = '${DRIVE_BACKUP_FOLDER_NAME}' and trashed = false`
+        );
+        const searchResponse = await this.authorizedFetch(
+            `https://www.googleapis.com/drive/v3/files?spaces=drive&q=${query}&fields=files(id,name)`
+        );
+        const searchData = await searchResponse.json() as { files?: { id: string }[] };
+        const existing = searchData.files?.[0];
+
+        if (existing) {
+            this.folderId = existing.id;
+            return existing.id;
+        }
+
+        const createResponse = await this.authorizedFetch(
+            'https://www.googleapis.com/drive/v3/files?fields=id',
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json; charset=UTF-8'
+                },
+                body: JSON.stringify({
+                    name: DRIVE_BACKUP_FOLDER_NAME,
+                    mimeType: 'application/vnd.google-apps.folder'
+                })
+            }
+        );
+        const created = await createResponse.json() as { id: string };
+        this.folderId = created.id;
+        return created.id;
+    }
+
+    public async findSyncFile(): Promise<{ readonly id: string } | null> {
+        const folderId = await this.findOrCreateBackupFolder();
+        const query = encodeURIComponent(
+            `name = '${DRIVE_SYNC_FILE_NAME}' and '${folderId}' in parents and trashed = false`
         );
         const response = await this.authorizedFetch(
-            `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${query}&fields=files(id,name,modifiedTime)`
+            `https://www.googleapis.com/drive/v3/files?spaces=drive&q=${query}&fields=files(id,name,modifiedTime)`
         );
         const data = await response.json() as { files?: { id: string }[] };
-
         const firstFile = data.files?.[0];
 
         if (!firstFile) {
@@ -165,7 +331,7 @@ export class DriveRestClient implements DriveSyncFileClient {
         const metadata = existingFileId === null
             ? {
                 name: DRIVE_SYNC_FILE_NAME,
-                parents: ['appDataFolder']
+                parents: [await this.findOrCreateBackupFolder()]
             }
             : {
                 name: DRIVE_SYNC_FILE_NAME
@@ -176,7 +342,7 @@ export class DriveRestClient implements DriveSyncFileClient {
             '',
             JSON.stringify(metadata),
             `--${boundary}`,
-            'Content-Type: text/plain; charset=UTF-8',
+            'Content-Type: application/json; charset=UTF-8',
             '',
             content,
             `--${boundary}--`,
@@ -198,7 +364,7 @@ export class DriveRestClient implements DriveSyncFileClient {
 
 export interface DriveSyncOptions {
     readonly accessToken: string;
-    readonly passphrase: string;
+    readonly passphrase?: string;
     readonly client?: DriveSyncFileClient;
 }
 
@@ -210,13 +376,11 @@ export interface DriveSyncResult {
 
 /**
  * Download the remote snapshot (if any), merge it into the local store,
- * then upload the merged result when anything changed on either side.
+ * then update the same single backup file inside `TakaGelo Backup/`.
+ * When `passphrase` is provided, the backup content is encrypted;
+ * otherwise it is stored as plain JSON inside the user's private Drive folder.
  */
 export async function syncWithDrive(store: LocalStore, options: DriveSyncOptions): Promise<DriveSyncResult> {
-    if (!options.passphrase) {
-        throw new Error('A sync passphrase is required');
-    }
-
     const client = options.client ?? new DriveRestClient(options.accessToken);
     const remoteFile = await client.findSyncFile();
     let mergedRecords = 0;
@@ -224,16 +388,21 @@ export async function syncWithDrive(store: LocalStore, options: DriveSyncOptions
 
     if (remoteFile !== null) {
         hadRemote = true;
-        const encrypted = await client.downloadFile(remoteFile.id);
-        const remoteSnapshot = await decryptJson<LocalSnapshot>(encrypted, options.passphrase);
+        const raw = await client.downloadFile(remoteFile.id);
+        const remoteSnapshot = options.passphrase
+            ? await decryptJson<LocalSnapshot>(raw, options.passphrase)
+            : JSON.parse(raw) as LocalSnapshot;
         mergedRecords = await store.mergeSnapshot(remoteSnapshot);
     }
 
     const shouldUpload = !hadRemote || mergedRecords > 0 || store.isDirty();
 
     if (shouldUpload) {
-        const encrypted = await encryptJson(store.exportSnapshot(), options.passphrase);
-        await client.uploadSyncFile(remoteFile?.id ?? null, encrypted);
+        const snapshot = store.exportSnapshot();
+        const payload = options.passphrase
+            ? await encryptJson(snapshot, options.passphrase)
+            : JSON.stringify(snapshot);
+        await client.uploadSyncFile(remoteFile?.id ?? null, payload);
     }
 
     await store.markSynced();
@@ -243,4 +412,29 @@ export async function syncWithDrive(store: LocalStore, options: DriveSyncOptions
         uploaded: shouldUpload,
         lastSyncAt: store.getLastSyncAt() ?? Date.now()
     };
+}
+
+/**
+ * Run a silent daily backup on app startup when the user is connected,
+ * auto-backup is enabled, a valid token is cached, and 24 hours have passed.
+ */
+export async function runDailyAutoBackupIfNeeded(store: LocalStore): Promise<void> {
+    try {
+        await store.ready();
+        const state = getDriveConnectionState();
+
+        if (!state.email || !state.autoBackupEnabled || !state.tokenValid) {
+            return;
+        }
+
+        if (!shouldRunDailyBackup(store.getLastSyncAt())) {
+            return;
+        }
+
+        await syncWithDrive(store, {
+            accessToken: state.accessToken
+        });
+    } catch {
+        // Silent background task — never interrupt app startup
+    }
 }

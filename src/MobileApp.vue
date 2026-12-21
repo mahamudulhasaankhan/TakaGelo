@@ -31,6 +31,8 @@ import { isProduction } from '@/lib/version.ts';
 import { getTheme, isEnableSwipeBack, isEnableAnimate } from '@/lib/settings.ts';
 import { initMapProvider } from '@/lib/map/index.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
+import { getLocalStore } from '@/lib/local/adapter.ts';
+import { runDailyAutoBackupIfNeeded } from '@/lib/local/drive.ts';
 import { updateMapCacheExpiration, updateTransactionPictureCacheExpiration } from '@/lib/cache.ts';
 import { setExpenseAndIncomeAmountColor } from '@/lib/ui/common.ts';
 import { isiOSHomeScreenMode, isModalShowing, setAppFontSize, useI18nUIComponents } from '@/lib/ui/mobile.ts';
@@ -201,6 +203,7 @@ function initNativeShell(): void {
 onMounted(() => {
     initNativeShell();
     setAppFontSize(settingsStore.appSettings.fontSize);
+    void runDailyAutoBackupIfNeeded(getLocalStore());
 
     f7ready((f7) => {
         environmentsStore.framework7DarkMode = f7.darkMode;

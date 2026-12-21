@@ -135,6 +135,7 @@ export default defineConfig(() => {
 
     const options: UserConfig = {
         root: SRC_DIR,
+        envDir: resolve(__dirname, './'),
         publicDir: PUBLIC_DIR,
         base: './',
         define: {
@@ -194,7 +195,7 @@ export default defineConfig(() => {
                 manifest: {
                     name: 'TakaGelo',
                     short_name: 'TakaGelo',
-                    description: 'An open source, powerful, self-hosted personal finance app that is easy to use.',
+                    description: 'TakaGelo — Voice Expense Manager: an open source, powerful, self-hosted personal finance app that is easy to use.',
                     theme_color: '#C67E48',
                     background_color: '#F6F7F8',
                     start_url: './',
