@@ -31,7 +31,7 @@ import { isProduction } from '@/lib/version.ts';
 import { getTheme, isEnableSwipeBack, isEnableAnimate } from '@/lib/settings.ts';
 import { initMapProvider } from '@/lib/map/index.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
-import { getLocalStore } from '@/lib/local/adapter.ts';
+import { getLocalStore, isLocalModeEnabled } from '@/lib/local/adapter.ts';
 import { runDailyAutoBackupIfNeeded } from '@/lib/local/drive.ts';
 import { updateMapCacheExpiration, updateTransactionPictureCacheExpiration } from '@/lib/cache.ts';
 import { setExpenseAndIncomeAmountColor } from '@/lib/ui/common.ts';
@@ -319,5 +319,15 @@ if (isUserLogined()) {
             logger.error('failed to refresh token', error);
         });
     }
+} else if (isLocalModeEnabled()) {
+    // Offline app with no login screen: create the local profile automatically
+    // on first launch (the local adapter answers authorize.json on-device).
+    rootStore.authorize({ loginName: 'user', password: '' }).then(authResponse => {
+        if (authResponse.user) {
+            setExpenseAndIncomeAmountColor(authResponse.user.expenseAmountColor, authResponse.user.incomeAmountColor);
+        }
+    }).catch(error => {
+        logger.error('failed to create local profile', error);
+    });
 }
 </script>

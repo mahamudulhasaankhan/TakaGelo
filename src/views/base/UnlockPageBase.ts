@@ -4,7 +4,6 @@ import { useI18n } from '@/locales/helpers.ts';
 
 import { useRootStore } from '@/stores/index.ts';
 import { useSettingsStore } from '@/stores/setting.ts';
-import { useUserStore } from '@/stores/user.ts';
 import { useTokensStore } from '@/stores/token.ts';
 import { useTransactionsStore } from '@/stores/transaction.ts';
 import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
@@ -18,11 +17,10 @@ import { setExpenseAndIncomeAmountColor } from '@/lib/ui/common.ts';
 import logger from '@/lib/logger.ts';
 
 export function useUnlockPageBase() {
-    const { setLanguage, initLocale } = useI18n();
+    const { setLanguage } = useI18n();
 
     const rootStore = useRootStore();
     const settingsStore = useSettingsStore();
-    const userStore = useUserStore();
     const tokensStore = useTokensStore();
     const transactionsStore = useTransactionsStore();
     const exchangeRatesStore = useExchangeRatesStore();
@@ -81,17 +79,6 @@ export function useUnlockPageBase() {
         });
     }
 
-    function doRelogin(): Promise<void> {
-        rootStore.forceLogout();
-        settingsStore.clearAppSettings();
-
-        return initLocale(userStore.currentUserLanguage, settingsStore.appSettings.timeZone).then(localeDefaultSettings => {
-            settingsStore.updateLocalizedDefaultSettings(localeDefaultSettings);
-        }).finally(() => {
-            setExpenseAndIncomeAmountColor(userStore.currentUserExpenseAmountColor, userStore.currentUserIncomeAmountColor);
-        });
-    }
-
     return {
         // constants
         version,
@@ -101,7 +88,6 @@ export function useUnlockPageBase() {
         isWebAuthnAvailable,
         // methods
         isPinCodeValid,
-        doAfterUnlocked,
-        doRelogin
+        doAfterUnlocked
     };
 }

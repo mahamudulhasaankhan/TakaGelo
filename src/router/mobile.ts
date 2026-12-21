@@ -3,8 +3,6 @@ import type { Router } from 'framework7/types';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 
 import HomePage from '@/views/mobile/HomePage.vue';
-import LoginPage from '@/views/mobile/LoginPage.vue';
-import SignUpPage from '@/views/mobile/SignupPage.vue';
 import UnlockPage from '@/views/mobile/UnlockPage.vue';
 
 import TransactionListPage from '@/views/mobile/transactions/ListPage.vue';
@@ -39,8 +37,6 @@ import AboutPage from '@/views/mobile/AboutPage.vue';
 
 import UserProfilePage from '@/views/mobile/users/UserProfilePage.vue';
 import DataManagementPage from '@/views/mobile/users/DataManagementPage.vue';
-import TwoFactorAuthPage from '@/views/mobile/users/TwoFactorAuthPage.vue';
-import SessionListPage from '@/views/mobile/users/SessionListPage.vue';
 
 import CategoryAllPage from '@/views/mobile/categories/AllPage.vue';
 import CategoryListPage from '@/views/mobile/categories/ListPage.vue';
@@ -61,17 +57,13 @@ function asyncResolve(component: unknown): (ctx: Router.RouteCallbackCtx) => voi
     } as unknown as (ctx: Router.RouteCallbackCtx) => void;
 }
 
+// Offline-first app: there is no login gate. The local profile is created
+// automatically on first launch (see MobileApp.vue), so before that finishes
+// (or when no Application Lock is set) pages open directly. Only when a
+// local profile exists AND Application Lock is enabled without an unlocked
+// session do we show the PIN lock screen.
 function checkLogin({ router, resolve, reject }: { router: Router.Router, resolve: () => void, reject: () => void }): void {
-    if (!isUserLogined()) {
-        reject();
-        router.navigate('/login', {
-            clearPreviousHistory: true,
-            browserHistory: false
-        });
-        return;
-    }
-
-    if (!isUserUnlocked()) {
+    if (isUserLogined() && !isUserUnlocked()) {
         reject();
         router.navigate('/unlock', {
             clearPreviousHistory: true,
@@ -84,38 +76,7 @@ function checkLogin({ router, resolve, reject }: { router: Router.Router, resolv
 }
 
 function checkLocked({ router, resolve, reject }: { router: Router.Router, resolve: () => void, reject: () => void }): void {
-    if (!isUserLogined()) {
-        reject();
-        router.navigate('/login', {
-            clearPreviousHistory: true,
-            browserHistory: false
-        });
-        return;
-    }
-
-    if (isUserUnlocked()) {
-        reject();
-        router.navigate('/', {
-            clearPreviousHistory: true,
-            browserHistory: false
-        });
-        return;
-    }
-
-    resolve();
-}
-
-function checkNotLogin({ router, resolve, reject }: { router: Router.Router, resolve: () => void, reject: () => void }): void {
-    if (isUserLogined() && !isUserUnlocked()) {
-        reject();
-        router.navigate('/unlock', {
-            clearPreviousHistory: true,
-            browserHistory: false
-        });
-        return;
-    }
-
-    if (isUserLogined()) {
+    if (!isUserLogined() || isUserUnlocked()) {
         reject();
         router.navigate('/', {
             clearPreviousHistory: true,
@@ -132,22 +93,6 @@ const routes: Router.RouteParameters[] = [
         path: '/',
         async: asyncResolve(HomePage),
         beforeEnter: [checkLogin],
-        options: {
-            animate: false,
-        }
-    },
-    {
-        path: '/login',
-        async: asyncResolve(LoginPage),
-        beforeEnter: [checkNotLogin],
-        options: {
-            animate: false,
-        }
-    },
-    {
-        path: '/signup',
-        async: asyncResolve(SignUpPage),
-        beforeEnter: [checkNotLogin],
         options: {
             animate: false,
         }
@@ -308,16 +253,6 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/user/data/management',
         async: asyncResolve(DataManagementPage),
-        beforeEnter: [checkLogin]
-    },
-    {
-        path: '/user/2fa',
-        async: asyncResolve(TwoFactorAuthPage),
-        beforeEnter: [checkLogin]
-    },
-    {
-        path: '/user/sessions',
-        async: asyncResolve(SessionListPage),
         beforeEnter: [checkLogin]
     },
     {

@@ -10,9 +10,6 @@
             <f7-list-item :title="tt('Transaction Templates')" link="/template/list"></f7-list-item>
             <f7-list-item :title="tt('Scheduled Transactions')" link="/schedule/list" v-if="isUserScheduledTransactionEnabled()"></f7-list-item>
             <f7-list-item :title="tt('Data Management')" link="/user/data/management"></f7-list-item>
-            <f7-list-item :title="tt('Two-Factor Authentication')" link="/user/2fa"></f7-list-item>
-            <f7-list-item :title="tt('Device & Sessions')" link="/user/sessions"></f7-list-item>
-            <f7-list-button :class="{ 'disabled': logouting }" @click="logout">{{ tt('Log Out') }}</f7-list-button>
         </f7-list>
 
         <f7-block-title>{{ tt('Application') }}</f7-block-title>
@@ -103,10 +100,8 @@ import { ref, computed } from 'vue';
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
-import { useI18nUIComponents, showLoading, hideLoading } from '@/lib/ui/mobile.ts';
 import { useAppSettingPageBase } from '@/views/base/settings/AppSettingsPageBase.ts';
 
-import { useRootStore } from '@/stores/index.ts';
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
@@ -115,24 +110,20 @@ import { findNameByValue } from '@/lib/common.ts';
 import { parseDateTimeFromUnixTime } from '@/lib/datetime.ts';
 import { getClientDisplayVersion } from '@/lib/version.ts';
 import { isUserScheduledTransactionEnabled } from '@/lib/server_settings.ts';
-import { setExpenseAndIncomeAmountColor } from '@/lib/ui/common.ts';
 
-const props = defineProps<{
+defineProps<{
     f7router: Router.Router;
 }>();
 
-const { tt, formatDateTimeToLongDate, initLocale } = useI18n();
-const { showToast, showConfirm } = useI18nUIComponents();
+const { tt, formatDateTimeToLongDate } = useI18n();
 const { allThemes, allTimezones, timeZone } = useAppSettingPageBase();
 
-const rootStore = useRootStore();
 const settingsStore = useSettingsStore();
 const userStore = useUserStore();
 const exchangeRatesStore = useExchangeRatesStore();
 
 const version = `${getClientDisplayVersion()}`;
 
-const logouting = ref<boolean>(false);
 const showThemePopup = ref<boolean>(false);
 const showTimezonePopup = ref<boolean>(false);
 
@@ -188,32 +179,4 @@ const exchangeRatesLastUpdateDate = computed<string>(() => {
     const exchangeRatesLastUpdateTime = parseDateTimeFromUnixTime(exchangeRatesStore.exchangeRatesLastUpdateTime);
     return formatDateTimeToLongDate(exchangeRatesLastUpdateTime);
 });
-
-function logout(): void {
-    showConfirm('Are you sure you want to log out?', () => {
-        logouting.value = true;
-        showLoading(() => logouting.value);
-
-        rootStore.logout().then(() => {
-            settingsStore.clearAppSettings();
-
-            initLocale(userStore.currentUserLanguage, settingsStore.appSettings.timeZone).then(localeDefaultSettings => {
-                settingsStore.updateLocalizedDefaultSettings(localeDefaultSettings);
-            }).finally(() => {
-                logouting.value = false;
-                hideLoading();
-
-                setExpenseAndIncomeAmountColor(userStore.currentUserExpenseAmountColor, userStore.currentUserIncomeAmountColor);
-                props.f7router.navigate('/');
-            });
-        }).catch(error => {
-            logouting.value = false;
-            hideLoading();
-
-            if (!error.processed) {
-                showToast(error.message || error);
-            }
-        });
-    });
-}
 </script>

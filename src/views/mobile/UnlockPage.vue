@@ -22,12 +22,6 @@
             <f7-list-button class="login-page-secondary-action margin-top margin-horizontal" :class="{ 'disabled': unlocking }" v-if="isWebAuthnAvailable"
                             :text="tt('Unlock with WebAuthn')" @click="unlockByWebAuthn"></f7-list-button>
 
-            <f7-list-item class="block-footer margin-bottom-half">
-                <div class="width-100 align-content-center">
-                    <f7-link :text="tt('Re-login')" @click="relogin"></f7-link>
-                </div>
-            </f7-list-item>
-
             <f7-block-footer class="padding-bottom">
             </f7-block-footer>
         </f7-list>
@@ -86,8 +80,8 @@ const props = defineProps<{
 }>();
 
 const { tt } = useI18n();
-const { showToast, showConfirm, openExternalUrl } = useI18nUIComponents();
-const { version, pinCode, isWebAuthnAvailable, isPinCodeValid, doAfterUnlocked, doRelogin } = useUnlockPageBase();
+const { showToast, openExternalUrl } = useI18nUIComponents();
+const { version, pinCode, isWebAuthnAvailable, isPinCodeValid, doAfterUnlocked } = useUnlockPageBase();
 
 const settingsStore = useSettingsStore();
 const userStore = useUserStore();
@@ -209,21 +203,5 @@ function unlockByPin(pinCode: string): void {
         logger.error('failed to unlock with pin code', ex);
         showToast('Incorrect PIN code');
     }
-}
-
-function relogin(): void {
-    const router = props.f7router;
-
-    showConfirm('Are you sure you want to re-login?', () => {
-        doRelogin().then(() => {
-            router.navigate('/login', {
-                clearPreviousHistory: true
-            });
-        }).catch(error => {
-            if (!error.processed) {
-                showToast(error.message || error);
-            }
-        });
-    });
 }
 </script>
