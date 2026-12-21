@@ -51,6 +51,14 @@
                         <f7-icon f7="wand_stars"></f7-icon>
                     </template>
                 </f7-list-item>
+                <f7-list-item key="SpeechRecognition" link="#" no-chevron popover-close
+                              :title="tt('Speech Recognition')"
+                              @click="showSpeechRecognitionSheet = true"
+                              v-if="isTransactionFromSpeechRecognitionEnabled()">
+                    <template #media>
+                        <f7-icon f7="mic_fill"></f7-icon>
+                    </template>
+                </f7-list-item>
                 <f7-list-item popover-close :key="template.id" :title="template.name"
                               :link="'/transaction/add?templateId=' + template.id"
                               v-for="template in allNormalTransactionTemplates">
@@ -64,11 +72,16 @@
         <a-i-image-recognition-sheet ref="aiImageRecognitionSheet"
                                      v-model:show="showAIReceiptImageRecognitionSheet"
                                      @recognition:change="onReceiptRecognitionChanged"/>
+
+        <speech-recognition-sheet ref="speechRecognitionSheet"
+                                  v-model:show="showSpeechRecognitionSheet"
+                                  @text:confirm="onSpeechRecognitionConfirm"/>
     </f7-page>
 </template>
 
 <script setup lang="ts">
 import AIImageRecognitionSheet, { type AIImageRecognitionResult } from '@/components/mobile/AIImageRecognitionSheet.vue';
+import SpeechRecognitionSheet from '@/components/mobile/SpeechRecognitionSheet.vue';
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
 import { ref, computed, useTemplateRef } from 'vue';
@@ -108,11 +121,13 @@ import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
-    isTransactionFromAIImageRecognitionEnabled
+    isTransactionFromAIImageRecognitionEnabled,
+    isTransactionFromSpeechRecognitionEnabled
 } from '@/lib/server_settings.ts';
 import logger from '@/lib/logger.ts';
 
 type AIImageRecognitionSheetType = InstanceType<typeof AIImageRecognitionSheet>;
+
 
 const props = defineProps<{
     f7router: Router.Router;
@@ -132,6 +147,7 @@ const aiImageRecognitionSheet = useTemplateRef<AIImageRecognitionSheetType>('aiI
 const loading = ref<boolean>(true);
 const showTransactionTemplatePopover = ref<boolean>(false);
 const showAIReceiptImageRecognitionSheet = ref<boolean>(false);
+const showSpeechRecognitionSheet = ref<boolean>(false);
 
 const allNormalTransactionTemplates = computed<TransactionTemplate[]>(() => transactionTemplatesStore.allVisibleNormalTemplates);
 
@@ -144,7 +160,7 @@ const layout = computed<MobileOverviewLayout>(() => {
     }
 });
 
-const hasTransactionAddMenuItems = computed<boolean>(() => isTransactionFromAITextRecognitionEnabled() || isTransactionFromAIImageRecognitionEnabled() || (allNormalTransactionTemplates.value && allNormalTransactionTemplates.value.length > 0));
+const hasTransactionAddMenuItems = computed<boolean>(() => isTransactionFromAITextRecognitionEnabled() || isTransactionFromAIImageRecognitionEnabled() || isTransactionFromSpeechRecognitionEnabled() || (allNormalTransactionTemplates.value && allNormalTransactionTemplates.value.length > 0));
 
 function openTransactionTemplatePopover(): void {
     if (hasTransactionAddMenuItems.value) {
@@ -342,6 +358,10 @@ function onReceiptRecognitionChanged(result: AIImageRecognitionResult): void {
     });
 }
 
+function onSpeechRecognitionConfirm(text: string): void {
+    props.f7router.navigate(`/transaction/add?comment=${encodeURIComponent(text)}`);
+}
+
 function onNavigate(type: MobileOverviewWidgetNavigationType, path?: string): void {
     if (type === MobileOverviewWidgetNavigationType.Url && path) {
         props.f7router.navigate(path);
@@ -349,6 +369,8 @@ function onNavigate(type: MobileOverviewWidgetNavigationType, path?: string): vo
         addByRecognizingClipboardText();
     } else if (type === MobileOverviewWidgetNavigationType.AIImageRecognition) {
         showAIReceiptImageRecognitionSheet.value = true;
+    } else if (type === MobileOverviewWidgetNavigationType.SpeechRecognition) {
+        showSpeechRecognitionSheet.value = true;
     }
 }
 

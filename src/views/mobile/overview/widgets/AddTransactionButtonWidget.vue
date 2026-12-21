@@ -39,6 +39,14 @@
                     <f7-icon f7="wand_stars"></f7-icon>
                 </template>
             </f7-list-item>
+            <f7-list-item key="SpeechRecognition" link="#" no-chevron popover-close
+                          :title="tt('Speech Recognition')"
+                          @click="emit('navigate', MobileOverviewWidgetNavigationType.SpeechRecognition)"
+                          v-if="isTransactionFromSpeechRecognitionEnabled() && finalDefaultAction !== AddTransactionButtonDefaultAction.SpeechRecognition">
+                <template #media>
+                    <f7-icon f7="mic_fill"></f7-icon>
+                </template>
+            </f7-list-item>
             <f7-list-item popover-close link="#" :key="template.id" :title="template.name"
                           @click="emit('navigate', MobileOverviewWidgetNavigationType.Url, '/transaction/add?templateId=' + template.id)"
                           v-for="template in finalTransactionTemplates">
@@ -68,7 +76,8 @@ import type { TransactionTemplate } from '@/models/transaction_template.ts';
 import { getContrastTextColor } from '@/lib/color.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
-    isTransactionFromAIImageRecognitionEnabled
+    isTransactionFromAIImageRecognitionEnabled,
+    isTransactionFromSpeechRecognitionEnabled
 } from '@/lib/server_settings.ts';
 
 const props = defineProps<{
@@ -100,6 +109,8 @@ const finalDefaultAction = computed<AddTransactionButtonDefaultAction>(() => {
         return AddTransactionButtonDefaultAction.AIClipboardTextRecognition;
     } else if (props.defaultAction === AddTransactionButtonDefaultAction.AIImageRecognition && isTransactionFromAIImageRecognitionEnabled()) {
         return AddTransactionButtonDefaultAction.AIImageRecognition;
+    } else if (props.defaultAction === AddTransactionButtonDefaultAction.SpeechRecognition && isTransactionFromSpeechRecognitionEnabled()) {
+        return AddTransactionButtonDefaultAction.SpeechRecognition;
     }
 
     return AddTransactionButtonDefaultAction.AddTransaction;
@@ -108,6 +119,8 @@ const finalDefaultAction = computed<AddTransactionButtonDefaultAction>(() => {
 const finalDefaultActionIcon = computed<string>(() => {
     if (finalDefaultAction.value === AddTransactionButtonDefaultAction.AIClipboardTextRecognition || finalDefaultAction.value === AddTransactionButtonDefaultAction.AIImageRecognition) {
         return 'wand_stars';
+    } else if (finalDefaultAction.value === AddTransactionButtonDefaultAction.SpeechRecognition) {
+        return 'mic_fill';
     }
 
     return 'plus';
@@ -124,6 +137,8 @@ const finalDefaultActionText = computed<string>(() => {
         return tt('AI Clipboard Text Recognition');
     } else if (finalDefaultAction.value === AddTransactionButtonDefaultAction.AIImageRecognition) {
         return tt('AI Image Recognition');
+    } else if (finalDefaultAction.value === AddTransactionButtonDefaultAction.SpeechRecognition) {
+        return tt('Speech Recognition');
     }
 
     return tt('Add Transaction');
@@ -144,6 +159,8 @@ function executeDefaultAction(): void {
         emit('navigate', MobileOverviewWidgetNavigationType.AIClipboardTextRecognition);
     } else if (finalDefaultAction.value === AddTransactionButtonDefaultAction.AIImageRecognition) {
         emit('navigate', MobileOverviewWidgetNavigationType.AIImageRecognition);
+    } else if (finalDefaultAction.value === AddTransactionButtonDefaultAction.SpeechRecognition) {
+        emit('navigate', MobileOverviewWidgetNavigationType.SpeechRecognition);
     } else {
         emit('navigate', MobileOverviewWidgetNavigationType.Url, '/transaction/add');
     }
@@ -166,7 +183,7 @@ const buttonStyle = computed<Record<string, string>>((): Record<string, string> 
     };
 });
 
-const hasTransactionAddMenuItems = computed<boolean>(() => isTransactionFromAITextRecognitionEnabled() || isTransactionFromAIImageRecognitionEnabled() || (allNormalTransactionTemplates.value && allNormalTransactionTemplates.value.length > 0));
+const hasTransactionAddMenuItems = computed<boolean>(() => isTransactionFromAITextRecognitionEnabled() || isTransactionFromAIImageRecognitionEnabled() || isTransactionFromSpeechRecognitionEnabled() || (allNormalTransactionTemplates.value && allNormalTransactionTemplates.value.length > 0));
 </script>
 
 <style>

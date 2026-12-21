@@ -3114,5 +3114,14 @@
     "Numeric Overflow": "Numeric Overflow",
     "Invalid Number": "Invalid Number",
     "Invalid date range": "Invalid date range",
-    "Click to close": "Click to close"
+    "Click to close": "Click to close",
+    "speechRecognition": {
+        "bengaliBD": "বাংলা (BD)",
+        "speakNow": "বলুন...",
+        "listening": "শ্রবণ করা হচ্ছে...",
+        "start": "শ্রবণ শুরু করুন",
+        "startFailed": "শ্রবণ শুরু করতে সমস্যা হয়েছে",
+        "permissionDenied": "মাইক্রোফোন অনুমতি দেওয়া হয়নি"
+    },
+    "Speech Recognition": "স্পিচ রিকগনিশন"
 }

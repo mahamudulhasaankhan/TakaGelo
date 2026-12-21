@@ -5,8 +5,6 @@ export const UTC_TIMEZONE: TimezoneInfo = {
     timezoneName: 'Etc/GMT'
 };
 
-// Reference: https://github.com/nodatime/nodatime/blob/main/data/cldr/windowsZones-45.xml
-// Reference: https://github.com/mattjohnsonpint/TimeZoneNames/blob/main/src/TimeZoneNames.DataBuilder/data/windows-displaynames.json
 export const ALL_TIMEZONES: TimezoneInfo[] = [
     // UTC-12:00
     {

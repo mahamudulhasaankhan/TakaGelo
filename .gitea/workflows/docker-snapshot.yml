@@ -17,7 +17,7 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ secrets.DOCKER_REPO }}/mayswind/TakaGelo
+            ${{ secrets.DOCKER_REPO }}/mahamudulhasaankhan/TakaGelo
           tags: |
             type=raw,value=SNAPSHOT-{{date 'YYYYMMDD'}}
             type=raw,value=latest-snapshot

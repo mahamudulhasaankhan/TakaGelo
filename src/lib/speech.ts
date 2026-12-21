@@ -1,0 +1,137 @@
+import { Capacitor } from '@capacitor/core';
+import { SpeechRecognition } from '@capacitor-community/speech-recognition';
+
+export type SpeechResult = { text: string; isFinal: boolean };
+export type SpeechState = 'idle' | 'listening' | 'stopped' | 'error';
+export const BENGALI_BD = 'bn-BD';
+
+interface SpeechService {
+    isSupported: () => boolean;
+    checkPermissions: () => Promise<boolean>;
+    requestPermissions: () => Promise<boolean>;
+    start: (lang: string) => Promise<void>;
+    stop: () => Promise<void>;
+    onResult: (cb: (r: SpeechResult) => void) => void;
+    onState: (cb: (s: SpeechState) => void) => void;
+    onError: (cb: (e: string) => void) => void;
+    removeAll: () => Promise<void>;
+}
+
+let webRec: any = null;
+let resultCb: ((r: SpeechResult) => void) | null = null;
+let stateCb: ((s: SpeechState) => void) | null = null;
+let errorCb: ((e: string) => void) | null = null;
+let listening = false;
+
+function setState(s: SpeechState): void {
+    listening = s === 'listening';
+    stateCb?.(s);
+}
+
+function webSupported(): boolean {
+    return typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+}
+
+const speechService: SpeechService = {
+    isSupported(): boolean {
+        return Capacitor.isNativePlatform() || webSupported();
+    },
+
+    async checkPermissions(): Promise<boolean> {
+        if (Capacitor.isNativePlatform()) {
+            try {
+                const st = await SpeechRecognition.checkPermissions();
+                return st.speechRecognition === 'granted';
+            } catch (e) {
+                errorCb?.(String(e));
+                return false;
+            }
+        }
+        return webSupported();
+    },
+
+    async requestPermissions(): Promise<boolean> {
+        if (Capacitor.isNativePlatform()) {
+            try {
+                const st = await SpeechRecognition.requestPermissions();
+                return st.speechRecognition === 'granted';
+            } catch (e) {
+                errorCb?.(String(e));
+                return false;
+            }
+        }
+        return webSupported();
+    },
+
+    async start(lang: string): Promise<void> {
+        if (listening) return;
+        if (Capacitor.isNativePlatform()) {
+            try {
+                const av = await SpeechRecognition.available();
+                if (!av.available) throw new Error('Not available on this device');
+                await SpeechRecognition.addListener('listeningState', (d: { status: 'started' | 'stopped' }) => {
+                    setState(d.status === 'started' ? 'listening' : 'stopped');
+                });
+                await SpeechRecognition.start({ language: lang, maxResults: 5, partialResults: false });
+                setState('listening');
+            } catch (e: any) {
+                setState('error');
+                errorCb?.(e.message || String(e));
+                throw e;
+            }
+        } else {
+            if (!webSupported()) {
+                const err = 'Web Speech API not supported';
+                setState('error');
+                errorCb?.(err);
+                throw new Error(err);
+            }
+            const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+            webRec = new Ctor();
+            webRec.lang = lang;
+            webRec.continuous = false;
+            webRec.interimResults = false;
+            webRec.onstart = () => setState('listening');
+            webRec.onresult = (ev: any) => {
+                const t = Array.from(ev.results).map((r: any) => r[0].transcript).join('');
+                const f = ev.results[ev.results.length - 1].isFinal;
+                resultCb?.({ text: t, isFinal: f });
+            };
+            webRec.onerror = (ev: any) => {
+                const m = ev.error || 'Unknown error';
+                setState('error');
+                errorCb?.(m);
+            };
+            webRec.onend = () => { setState('stopped'); webRec = null; };
+            try { webRec.start(); } catch (e: any) {
+                setState('error');
+                errorCb?.(e.message || String(e));
+                throw e;
+            }
+        }
+    },
+
+    async stop(): Promise<void> {
+        if (Capacitor.isNativePlatform()) {
+            try { await SpeechRecognition.stop(); } catch { /* ignore */ }
+        } else if (webRec) {
+            try { webRec.stop(); } catch { /* ignore */ }
+            webRec = null;
+        }
+        setState('stopped');
+    },
+
+    onResult(cb: (r: SpeechResult) => void): void { resultCb = cb; },
+    onState(cb: (s: SpeechState) => void): void { stateCb = cb; },
+    onError(cb: (e: string) => void): void { errorCb = cb; },
+    async removeAll(): Promise<void> {
+        webRec = null;
+        resultCb = null;
+        stateCb = null;
+        errorCb = null;
+        setState('idle');
+    },
+};
+
+export { speechService };
+export default speechService;

@@ -71,6 +71,10 @@ export function isTransactionFromAIImageRecognitionEnabled(): boolean {
     return getServerSetting('llmir') === 1;
 }
 
+export function isTransactionFromSpeechRecognitionEnabled(): boolean {
+    return getServerSetting('llmsr') === 1;
+}
+
 export function isInsightsExplorerCodingAssistantEnabled(): boolean {
     return getServerSetting('llmec') === 1;
 }

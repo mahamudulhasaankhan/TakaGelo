@@ -7,7 +7,7 @@ body:
       label: Before You Submit
       description: Please check whether the following items have been completed.
       options:
-        - label: I've already checked this bug hasn't been raised in [issues](https://github.com/mayswind/TakaGelo/issues)
+        - label: I've already checked this bug hasn't been raised in [issues](https://github.com/mahamudulhasaankhan/TakaGelo/issues)
           required: true
 
   - type: textarea
@@ -49,18 +49,6 @@ body:
     attributes:
       label: Database
       description: The database system you are using, e.g. "MariaDB v11.7.2"
-
-  - type: dropdown
-    id: reproduce-on-demo-site
-    attributes:
-      label: Can you reproduce this bug on the TakaGelo demo site?
-      description: |
-        TakaGelo demo site: https://TakaGelo-demo.mayswind.net/
-      options:
-        - "No"
-        - "Yes"
-    validations:
-      required: true
 
   - type: textarea
     id: additional-context

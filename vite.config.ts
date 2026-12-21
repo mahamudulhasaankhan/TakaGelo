@@ -10,7 +10,6 @@ import { minify } from 'terser';
 import git from 'git-rev-sync';
 
 import packageFile from './package.json';
-import contributorsFile from './contributors.json';
 import thirdPartyLicenseFile from './third-party-dependencies.json';
 
 const SRC_DIR = resolve(__dirname, './src');
@@ -143,7 +142,6 @@ export default defineConfig(() => {
             __TAKAGELO_VERSION__: JSON.stringify(packageFile.version),
             __TAKAGELO_BUILD_UNIX_TIME__: JSON.stringify(buildUnixTime),
             __TAKAGELO_BUILD_COMMIT_HASH__: JSON.stringify(git.short()),
-            __TAKAGELO_CONTRIBUTORS__: JSON.stringify(contributorsFile),
             __TAKAGELO_LICENSE__: JSON.stringify(licenseContent),
             __TAKAGELO_THIRD_PARTY_LICENSES__: JSON.stringify(thirdPartyLicenseFile)
         },

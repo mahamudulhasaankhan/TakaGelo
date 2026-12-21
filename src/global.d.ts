@@ -6,13 +6,7 @@ declare const __TAKAGELO_VERSION__: string;
 declare const __TAKAGELO_BUILD_UNIX_TIME__: string;
 declare const __TAKAGELO_BUILD_COMMIT_HASH__: string;
 declare const __TAKAGELO_LICENSE__: string;
-declare const __TAKAGELO_CONTRIBUTORS__: ContributorInfo;
 declare const __TAKAGELO_THIRD_PARTY_LICENSES__: LicenseInfo[];
-
-declare interface ContributorInfo {
-    code: string[];
-    translators: Record<string, string[]>;
-}
 
 declare interface LicenseInfo {
     name: string;

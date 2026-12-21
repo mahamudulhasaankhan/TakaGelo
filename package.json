@@ -4,12 +4,12 @@
   "private": true,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mayswind/TakaGelo.git"
+    "url": "git+https://github.com/mahamudulhasaankhan/TakaGelo.git"
   },
-  "author": "MaysWind <i@mayswind.net>",
+  "author": "Mahamudul Hassan <mahamudulhassank@gmail.com>",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/mayswind/TakaGelo/issues"
+    "url": "https://github.com/mahamudulhasaankhan/TakaGelo/issues"
   },
   "scripts": {
     "serve": "cross-env NODE_ENV=development vite",

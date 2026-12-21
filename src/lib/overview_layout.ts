@@ -45,7 +45,8 @@ import {
 
 import {
     isTransactionFromAITextRecognitionEnabled,
-    isTransactionFromAIImageRecognitionEnabled
+    isTransactionFromAIImageRecognitionEnabled,
+    isTransactionFromSpeechRecognitionEnabled
 } from '@/lib/server_settings.ts';
 
 function normalizeOverviewWidgetSettings(definition: OverviewWidgetDefinitionBase, settings: unknown): Record<string, OverviewWidgetSettingValue> {
@@ -188,7 +189,8 @@ export function getOverviewDataRequirements(layout: OverviewLayoutBase, definiti
 export function getOverviewWidgetSettingContext(): OverviewWidgetSettingContext {
     return {
         aiTextRecognitionEnabled: isTransactionFromAITextRecognitionEnabled(),
-        aiImageRecognitionEnabled: isTransactionFromAIImageRecognitionEnabled()
+        aiImageRecognitionEnabled: isTransactionFromAIImageRecognitionEnabled(),
+        speechRecognitionEnabled: isTransactionFromSpeechRecognitionEnabled()
     };
 }
 

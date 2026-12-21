@@ -1278,6 +1278,11 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
                         name: 'AI Image Recognition',
                         value: AddTransactionButtonDefaultAction.AIImageRecognition,
                         disabled: (settings, context) => !context.aiImageRecognitionEnabled
+                    },
+                    {
+                        name: 'Speech Recognition',
+                        value: AddTransactionButtonDefaultAction.SpeechRecognition,
+                        disabled: (settings, context) => !context.speechRecognitionEnabled
                     }
                 ]
             },

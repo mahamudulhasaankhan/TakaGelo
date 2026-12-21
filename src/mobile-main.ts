@@ -83,6 +83,7 @@ import ScheduleFrequencySheet from '@/components/mobile/ScheduleFrequencySheet.v
 import AccountBalanceTrendsBarChart from '@/components/mobile/AccountBalanceTrendsBarChart.vue';
 import AITextRecognitionSheet from '@/components/mobile/AITextRecognitionSheet.vue';
 import AIImageRecognitionSheet from '@/components/mobile/AIImageRecognitionSheet.vue';
+import SpeechRecognitionSheet from '@/components/mobile/SpeechRecognitionSheet.vue';
 
 import TextareaAutoSize from '@/directives/mobile/textareaAutoSize.ts';
 
@@ -182,6 +183,7 @@ app.component('ScheduleFrequencySheet', ScheduleFrequencySheet);
 app.component('AccountBalanceTrendsBarChart', AccountBalanceTrendsBarChart);
 app.component('AITextRecognitionSheet', AITextRecognitionSheet);
 app.component('AIImageRecognitionSheet', AIImageRecognitionSheet);
+app.component('SpeechRecognitionSheet', SpeechRecognitionSheet);
 
 app.directive('TextareaAutoSize', TextareaAutoSize);
 

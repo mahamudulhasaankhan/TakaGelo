@@ -1,8 +1,6 @@
 import type { CurrencyInfo } from '@/core/currency.ts';
 
 // ISO 4217
-// Reference: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
-// Reference: https://github.com/unicode-org/cldr/blob/main/common/supplemental/supplementalData.xml
 export const ALL_CURRENCIES: Record<string, CurrencyInfo> = {
     'AED': { // UAE Dirham
         code: 'AED',

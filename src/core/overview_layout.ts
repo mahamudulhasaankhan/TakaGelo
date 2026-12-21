@@ -120,6 +120,7 @@ export type OverviewWidgetSettingItem = OverviewWidgetItemCountSelectSettingItem
 export interface OverviewWidgetSettingContext {
     aiTextRecognitionEnabled: boolean;
     aiImageRecognitionEnabled: boolean;
+    speechRecognitionEnabled: boolean;
 }
 
 export interface OverviewRecentTransactionsQuery {
@@ -198,12 +199,14 @@ export interface MobileOverviewWidgetLayout extends OverviewWidgetLayoutBase {
 export enum MobileOverviewWidgetNavigationType {
     Url = 'url',
     AIClipboardTextRecognition = 'ai-clipboard-text-recognition',
-    AIImageRecognition = 'ai-image-recognition'
+    AIImageRecognition = 'ai-image-recognition',
+    SpeechRecognition = 'speech-recognition'
 }
 
 export enum AddTransactionButtonDefaultAction {
     AddTransaction = 'add-transaction',
     AddTransactionFromTemplate = 'add-transaction-from-template',
     AIClipboardTextRecognition = 'ai-clipboard-text-recognition',
-    AIImageRecognition = 'ai-image-recognition'
+    AIImageRecognition = 'ai-image-recognition',
+    SpeechRecognition = 'speech-recognition'
 }
