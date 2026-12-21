@@ -34,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { speechService, BENGALI_BD } from '@/lib/speech.ts';
 import { useI18n } from '@/locales/helpers.ts';
 import logger from '@/lib/logger.ts';
@@ -55,9 +55,7 @@ const error = ref<string>('');
 const listening = ref<boolean>(false);
 const ready = ref<boolean>(false);
 
-function micIcon(): string {
-    return listening.value ? 'stop_fill' : 'mic_fill';
-}
+const micIcon = computed<string>(() => listening.value ? 'stop_fill' : 'mic_fill');
 
 async function toggleListening(): Promise<void> {
     error.value = '';

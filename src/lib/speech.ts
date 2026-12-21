@@ -69,11 +69,23 @@ const speechService: SpeechService = {
             try {
                 const av = await SpeechRecognition.available();
                 if (!av.available) throw new Error('Not available on this device');
+                await SpeechRecognition.removeAllListeners();
                 await SpeechRecognition.addListener('listeningState', (d: { status: 'started' | 'stopped' }) => {
                     setState(d.status === 'started' ? 'listening' : 'stopped');
                 });
-                await SpeechRecognition.start({ language: lang, maxResults: 5, partialResults: false });
+                await SpeechRecognition.addListener('partialResults', (d: { matches?: string[] }) => {
+                    const text = d.matches?.[0]?.trim();
+                    if (text) {
+                        resultCb?.({ text, isFinal: false });
+                    }
+                });
                 setState('listening');
+                const result = await SpeechRecognition.start({ language: lang, maxResults: 5, partialResults: true, popup: false });
+                const finalText = result?.matches?.[0]?.trim();
+                if (finalText) {
+                    resultCb?.({ text: finalText, isFinal: true });
+                }
+                setState('stopped');
             } catch (e: any) {
                 setState('error');
                 errorCb?.(e.message || String(e));
@@ -125,6 +137,9 @@ const speechService: SpeechService = {
     onState(cb: (s: SpeechState) => void): void { stateCb = cb; },
     onError(cb: (e: string) => void): void { errorCb = cb; },
     async removeAll(): Promise<void> {
+        if (Capacitor.isNativePlatform()) {
+            try { await SpeechRecognition.removeAllListeners(); } catch { /* ignore */ }
+        }
         webRec = null;
         resultCb = null;
         stateCb = null;
