@@ -27,7 +27,7 @@ class TagsActivity : Activity() {
         tagDao = TagDao(DbHelper(this))
 
         val root = Ui.screenRoot(this)
-        root.addView(Ui.title(this, "Tags"))
+        Ui.installTopBar(this, "Tags")
         root.addView(Ui.label(this, "New tag name"))
         val tagName = Ui.field(this, "e.g. office")
         root.addView(tagName)

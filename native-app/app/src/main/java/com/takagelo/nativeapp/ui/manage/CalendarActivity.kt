@@ -40,7 +40,7 @@ class CalendarActivity : Activity() {
         categoryDao = CategoryDao(helper)
 
         val root = Ui.screenRoot(this)
-        root.addView(Ui.title(this, "Calendar"))
+        Ui.installTopBar(this, "Calendar")
 
         val navRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val prev = Button(this).apply {

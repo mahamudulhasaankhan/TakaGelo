@@ -67,6 +67,7 @@ class TransactionListActivity : Activity() {
         Ui.apply(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_transaction_list)
+        Ui.installTopBar(this, "Transactions")
 
         val helper = DbHelper(this)
         accountDao = AccountDao(helper)

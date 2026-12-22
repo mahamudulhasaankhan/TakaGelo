@@ -19,7 +19,7 @@ class SettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         val prefs = Ui.prefs(this)
         val root = Ui.screenRoot(this)
-        root.addView(Ui.title(this, "Settings"))
+        Ui.installTopBar(this, "Settings")
 
         val darkSwitch = Switch(this).apply {
             text = "Dark mode"

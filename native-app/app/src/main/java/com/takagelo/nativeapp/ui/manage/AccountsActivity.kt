@@ -34,7 +34,7 @@ class AccountsActivity : Activity() {
         transactionDao = TransactionDao(helper)
 
         val root = Ui.screenRoot(this)
-        root.addView(Ui.title(this, "Accounts"))
+        Ui.installTopBar(this, "Accounts")
         root.addView(Ui.label(this, "Name"))
         val nameInput = Ui.field(this, "e.g. bKash")
         root.addView(nameInput)

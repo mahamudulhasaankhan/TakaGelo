@@ -51,7 +51,7 @@ class TemplatesActivity : Activity() {
         processDueSchedules()
 
         val root = Ui.screenRoot(this)
-        root.addView(Ui.title(this, "Templates & schedules"))
+        Ui.installTopBar(this, "Templates")
         root.addView(Ui.bodyText(
             this,
             "Create them from Add transaction → Save as template / Save as schedule " +

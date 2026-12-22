@@ -61,7 +61,7 @@ class DataActivity : Activity() {
         templateDao = TemplateDao(helper)
 
         val root = Ui.screenRoot(this)
-        root.addView(Ui.title(this, "Data"))
+        Ui.installTopBar(this, "Data & backup")
         root.addView(Ui.bodyText(this, "Export/import and encrypted backup. Backup files contain your data — keep the passphrase safe."))
         root.addView(Ui.button(this, "Export transactions (CSV)") {
             createDocument("takagelo-export.csv", "text/csv", REQUEST_EXPORT_CSV)

@@ -53,41 +53,28 @@ class MainActivity : Activity() {
             return
         }
         setContentView(R.layout.activity_main)
+        Ui.installTopBar(this, "TakaGelo", showBack = false)
 
         val helper = DbHelper(this)
         accountDao = AccountDao(helper)
         transactionDao = TransactionDao(helper)
         seedIfEmpty(accountDao, CategoryDao(helper))
 
-        findViewById<Button>(R.id.btnTransactions).setOnClickListener {
+        // Bottom tabbar, same 5 slots as the web app (center + = add).
+        findViewById<LinearLayout>(R.id.tabDetails).setOnClickListener {
             startActivity(Intent(this, TransactionListActivity::class.java))
         }
-        findViewById<Button>(R.id.btnAddTransaction).setOnClickListener {
-            startActivity(Intent(this, TransactionEditActivity::class.java))
-        }
-        findViewById<Button>(R.id.btnAccounts).setOnClickListener {
+        findViewById<LinearLayout>(R.id.tabAccounts).setOnClickListener {
             startActivity(Intent(this, AccountsActivity::class.java))
         }
-        findViewById<Button>(R.id.btnCategories).setOnClickListener {
-            startActivity(Intent(this, CategoriesActivity::class.java))
+        findViewById<LinearLayout>(R.id.tabAdd).setOnClickListener {
+            startActivity(Intent(this, TransactionEditActivity::class.java))
         }
-        findViewById<Button>(R.id.btnTags).setOnClickListener {
-            startActivity(Intent(this, TagsActivity::class.java))
-        }
-        findViewById<Button>(R.id.btnTemplates).setOnClickListener {
-            startActivity(Intent(this, TemplatesActivity::class.java))
-        }
-        findViewById<Button>(R.id.btnSettings).setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        }
-        findViewById<Button>(R.id.btnStatistics).setOnClickListener {
+        findViewById<LinearLayout>(R.id.tabStatistics).setOnClickListener {
             startActivity(Intent(this, StatisticsActivity::class.java))
         }
-        findViewById<Button>(R.id.btnVoice).setOnClickListener {
-            startActivity(Intent(this, VoiceActivity::class.java))
-        }
-        findViewById<Button>(R.id.btnCalendar).setOnClickListener {
-            startActivity(Intent(this, CalendarActivity::class.java))
+        findViewById<LinearLayout>(R.id.tabSettings).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
     }
 
@@ -129,15 +116,27 @@ class MainActivity : Activity() {
 
         val list = findViewById<LinearLayout>(R.id.accountList)
         list.removeAllViews()
-        for (account in accounts.filter { it.parentId == "0" }) {
+        val rootAccounts = accounts.filter { it.parentId == "0" }
+        rootAccounts.forEachIndexed { index, account ->
             val balance = BalanceCalculator.displayBalance(account, accounts, transactions)
             val row = TextView(this).apply {
-                text = "${account.name}  —  ${fmt(balance, account.currency)}"
+                text = "${account.name}  —  ${fmt(balance, account.currency)}   ›"
                 textSize = 16f
                 setPadding(0, 12, 0, 12)
                 gravity = Gravity.START
+                setOnClickListener {
+                    startActivity(Intent(this@MainActivity, AccountsActivity::class.java))
+                }
             }
             list.addView(row)
+            if (index < rootAccounts.size - 1) {
+                list.addView(android.view.View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, 1,
+                    )
+                    setBackgroundColor(android.graphics.Color.parseColor("#EEEEEE"))
+                })
+            }
         }
         if (list.childCount == 0) {
             list.addView(TextView(this).apply {

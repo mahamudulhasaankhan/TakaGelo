@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="#F6F7F8">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -14,6 +15,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Add transaction"
+            android:visibility="gone"
             android:textSize="22sp"
             android:textStyle="bold" />
 
@@ -26,6 +28,10 @@
 
             <RadioButton
                 android:id="@+id/typeExpense"
+                android:background="@drawable/segmented_radio"
+                android:button="@null"
+                android:gravity="center"
+                android:textColor="@color/segmented_text"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -33,6 +39,10 @@
 
             <RadioButton
                 android:id="@+id/typeIncome"
+                android:background="@drawable/segmented_radio"
+                android:button="@null"
+                android:gravity="center"
+                android:textColor="@color/segmented_text"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -40,6 +50,10 @@
 
             <RadioButton
                 android:id="@+id/typeTransfer"
+                android:background="@drawable/segmented_radio"
+                android:button="@null"
+                android:gravity="center"
+                android:textColor="@color/segmented_text"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -57,6 +71,7 @@
             android:id="@+id/amountInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/input_bg"
             android:hint="0.00"
             android:inputType="numberDecimal"
             android:textSize="22sp" />
@@ -142,6 +157,7 @@
             android:id="@+id/commentInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/input_bg"
             android:hint="Optional note"
             android:inputType="textMultiLine"
             android:minLines="2" />
@@ -265,14 +281,18 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Save" />
+            android:background="@drawable/button_primary"
+            android:text="Save"
+            android:textColor="#FFFFFF" />
 
         <Button
             android:id="@+id/deleteButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:background="@drawable/button_danger"
             android:text="Delete"
+            android:textColor="#FFFFFF"
             android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

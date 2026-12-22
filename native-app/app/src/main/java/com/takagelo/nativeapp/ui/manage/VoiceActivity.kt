@@ -47,7 +47,7 @@ class VoiceActivity : Activity() {
         categoryDao = CategoryDao(helper)
 
         val root = Ui.screenRoot(this)
-        root.addView(Ui.title(this, "Voice transaction"))
+        Ui.installTopBar(this, "Voice input")
         root.addView(Ui.bodyText(this, "Say e.g. “bikash theke 500 taka pathalam” or “bazar theke dui sho taka khoroch”."))
         root.addView(Ui.button(this, "🎤 Tap to speak") { startListening() })
 

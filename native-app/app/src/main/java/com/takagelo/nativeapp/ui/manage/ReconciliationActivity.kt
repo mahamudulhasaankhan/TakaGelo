@@ -44,7 +44,7 @@ class ReconciliationActivity : Activity() {
         transactionDao = TransactionDao(helper)
 
         val root = Ui.screenRoot(this)
-        root.addView(Ui.title(this, "Reconciliation statement"))
+        Ui.installTopBar(this, "Reconciliation")
         root.addView(Ui.label(this, "Account"))
         val accounts = accountDao.allActive().filter { it.visible }
         accountIds = accounts.map { it.id }

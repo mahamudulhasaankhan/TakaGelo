@@ -49,7 +49,7 @@ class StatisticsActivity : Activity() {
         transactionDao = TransactionDao(helper)
 
         val root = Ui.screenRoot(this)
-        root.addView(Ui.title(this, "Statistics"))
+        Ui.installTopBar(this, "Statistics")
 
         root.addView(Ui.label(this, "Period"))
         periodSpinner = Ui.spinner(this, listOf("This month", "Last 3 months", "Last 12 months", "This year"))

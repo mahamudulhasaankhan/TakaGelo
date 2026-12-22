@@ -52,6 +52,9 @@ object Ui {
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(activity, 16), dp(activity, 16), dp(activity, 16), dp(activity, 16))
+            setBackgroundColor(
+                android.graphics.Color.parseColor(if (isDark(activity)) "#121212" else "#F6F7F8")
+            )
         }
         val scroll = ScrollView(activity).apply { addView(root) }
         activity.setContentView(scroll)
@@ -89,13 +92,83 @@ object Ui {
         )
     }
 
+    /** Copper primary button, matching the web app's #C67E48 theme. */
     fun button(activity: Activity, text: String, onClick: () -> Unit): Button = Button(activity).apply {
         this.text = text
+        isAllCaps = false
+        textSize = 16f
+        setTextColor(android.graphics.Color.WHITE)
+        background = activity.getDrawable(R.drawable.button_primary)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = dp(activity, 10) }
         setOnClickListener { onClick() }
+    }
+
+    /**
+     * Framework7-style top navbar (white bar, copper back chevron, centered
+     * dark title on light / light title on dark), matching the web app.
+     * Wraps the current content view so it stays fixed above scrolling content.
+     * Pass [showBack] = false on Home (no back button there, like the web app).
+     */
+    fun installTopBar(activity: Activity, title: String, showBack: Boolean = true) {
+        val parent = activity.findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
+        val child = parent.getChildAt(0) ?: return
+        parent.removeView(child)
+        val dark = isDark(activity)
+        val barBg = if (dark) android.graphics.Color.parseColor("#1E1E1E") else android.graphics.Color.WHITE
+        val titleColor = if (dark) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#212121")
+        val bar = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setBackgroundColor(barBg)
+            setPadding(dp(activity, 8), dp(activity, 10), dp(activity, 8), dp(activity, 10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        if (showBack) {
+            val back = TextView(activity).apply {
+                text = "‹"
+                textSize = 28f
+                setTextColor(android.graphics.Color.parseColor("#C67E48"))
+                setPadding(dp(activity, 8), 0, dp(activity, 8), 0)
+                setOnClickListener { activity.finish() }
+            }
+            bar.addView(back)
+        } else {
+            bar.addView(TextView(activity).apply { text = "  " })
+        }
+        bar.addView(TextView(activity).apply {
+            this.text = title
+            textSize = 18f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(titleColor)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        // 1dp bottom divider, like Framework7 navbar border.
+        val divider = android.view.View(activity).apply {
+            setBackgroundColor(android.graphics.Color.parseColor(if (dark) "#3A3A3A" else "#E4E4E4"))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 1),
+            )
+        }
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        }
+        child.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f,
+        )
+        root.addView(bar)
+        root.addView(divider)
+        root.addView(child)
+        parent.addView(root)
     }
 
     fun bodyText(activity: Activity, text: String, size: Float = 16f): TextView = TextView(activity).apply {

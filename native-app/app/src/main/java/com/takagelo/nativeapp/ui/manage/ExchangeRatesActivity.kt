@@ -20,7 +20,7 @@ class ExchangeRatesActivity : Activity() {
         Ui.apply(this)
         super.onCreate(savedInstanceState)
         val root = Ui.screenRoot(this)
-        root.addView(Ui.title(this, "Exchange rates"))
+        Ui.installTopBar(this, "Exchange rates")
         val defaultCurrency = Ui.defaultCurrency(this)
         root.addView(Ui.bodyText(this, "Rates convert to $defaultCurrency in Statistics. Example: USD rate 120 → 1 USD = 120 $defaultCurrency."))
 

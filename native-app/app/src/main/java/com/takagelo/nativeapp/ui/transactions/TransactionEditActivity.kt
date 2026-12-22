@@ -78,6 +78,10 @@ class TransactionEditActivity : Activity() {
         Ui.apply(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_transaction_edit)
+        Ui.installTopBar(
+            this,
+            if (intent.getStringExtra("tx_id") != null) "Edit transaction" else "Add transaction",
+        )
 
         val helper = DbHelper(this)
         accountDao = AccountDao(helper)
