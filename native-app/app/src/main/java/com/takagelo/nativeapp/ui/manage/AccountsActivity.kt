@@ -5,11 +5,13 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
+import android.widget.AdapterView
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import android.view.View
 import com.takagelo.nativeapp.data.AccountDao
 import com.takagelo.nativeapp.data.DbHelper
 import com.takagelo.nativeapp.data.TransactionDao
@@ -17,6 +19,9 @@ import com.takagelo.nativeapp.data.newId
 import com.takagelo.nativeapp.domain.BalanceCalculator
 import com.takagelo.nativeapp.domain.Money
 import com.takagelo.nativeapp.domain.model.Account
+import com.takagelo.nativeapp.domain.model.AccountKind
+import com.takagelo.framework.TkList
+import com.takagelo.framework.TkSwitch
 import com.takagelo.framework.Ui
 
 /** Accounts: add, hide/show, reorder (up/down), delete, open reconciliation. */
@@ -53,6 +58,45 @@ class AccountsActivity : Activity() {
         val balanceInput = Ui.field(this, "0.00", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
         root.addView(balanceInput)
 
+        // ---------- Color picker ----------
+        root.addView(Ui.label(this, "Color"))
+        val colorLabels = listOf("Blue", "Green", "Red", "Orange", "Purple", "Teal", "Pink")
+        val colorValues = listOf(0xFF1565C0, 0xFF2E7D32, 0xFFC62828, 0xFFE65100, 0xFF6A1B9A, 0xFF009688, 0xFFAD1457)
+        val colorSpinner = Ui.spinner(this, colorLabels)
+        root.addView(colorSpinner)
+
+        // ---------- Credit card fields (shown only for Credit card kind) ----------
+        root.addView(Ui.label(this, "Credit card statement date (day of month, blank = none)"))
+        val ccStatementInput = Ui.field(this, "e.g. 5", InputType.TYPE_CLASS_NUMBER)
+        ccStatementInput.visibility = View.GONE
+        root.addView(ccStatementInput)
+
+        root.addView(Ui.label(this, "Credit card limit (blank = none)"))
+        val ccLimitInput = Ui.field(this, "0.00", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+        ccLimitInput.visibility = View.GONE
+        root.addView(ccLimitInput)
+
+        // ---------- Hidden toggle ----------
+        val hiddenSwitch = TkSwitch(this).apply {
+            text = "Hidden account"
+            isChecked = false
+            setPadding(0, Ui.dp(this@AccountsActivity, 6), 0, Ui.dp(this@AccountsActivity, 6))
+            setOnCheckedChangeListener { _, checked ->
+                // visible = !checked
+            }
+        }
+        root.addView(TkList.row(this, "Hidden account", "Hide from account list", media = hiddenSwitch, chevron = false))
+
+        // Show/hide credit card fields based on kind selection
+        kindSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                val isCreditCard = kindValues[pos] == AccountKind.CREDIT_CARD
+                ccStatementInput.visibility = if (isCreditCard) View.VISIBLE else View.GONE
+                ccLimitInput.visibility = if (isCreditCard) View.VISIBLE else View.GONE
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+
         root.addView(Ui.button(this, "Add account") {
             val name = nameInput.text.toString().trim()
             if (name.isEmpty()) { toast("Enter a name"); return@button }
@@ -65,12 +109,18 @@ class AccountsActivity : Activity() {
                 0 -> "0"
                 else -> accounts.getOrNull(pos - 1)?.id ?: "0"
             }
+            val ccStatementText = ccStatementInput.text.toString().trim()
+            val ccLimitText = ccLimitInput.text.toString().trim()
             accountDao.insert(
                 Account(
                     id = newId(), name = name, parentId = parentId,
                     category = kindValues[kindSpinner.selectedItemPosition],
                     currency = currency, initialBalanceMinor = initial,
                     balanceTime = System.currentTimeMillis(),
+                    color = colorValues[colorSpinner.selectedItemPosition],
+                    visible = !hiddenSwitch.isChecked,
+                    creditCardStatementDate = if (ccStatementText.isEmpty()) null else ccStatementText.toIntOrNull(),
+                    creditCardLimitMinor = if (ccLimitText.isEmpty()) null else Money.parse(ccLimitText),
                     displayOrder = (accountDao.allActive().maxOfOrNull { it.displayOrder } ?: 0) + 1,
                 )
             )
