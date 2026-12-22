@@ -131,6 +131,26 @@ class SettingsActivity : Activity() {
         }
         root.addView(currencySpinner)
 
+        root.addView(Ui.label(this, "Language (ভাষা)"))
+        val langs = listOf("English", "বাংলা")
+        val langSpinner = Ui.spinner(this, langs)
+        langSpinner.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = Ui.dp(this@SettingsActivity, 4); bottomMargin = Ui.dp(this@SettingsActivity, 12) }
+        val currentLang = prefs.getString("app_lang", "en")
+        langSpinner.setSelection(if (currentLang == "bn") 1 else 0)
+        langSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                val lang = if (pos == 0) "en" else "bn"
+                prefs.edit().putString("app_lang", lang).apply()
+                applyLanguage(lang)
+                recreate()
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(langSpinner)
+
         root.addView(divider(this))
 
         // ---------- Manage ----------
@@ -147,9 +167,18 @@ class SettingsActivity : Activity() {
         root.addView(TkList.row(this, "Exchange rates") { startActivity(Intent(this, ExchangeRatesActivity::class.java)) })
         root.addView(TkList.row(this, "Data & backup") { startActivity(Intent(this, DataActivity::class.java)) })
         root.addView(TkList.row(this, "Google Drive Sync") { startActivity(Intent(this, DriveSyncActivity::class.java)) })
+        root.addView(TkList.row(this, "About") { startActivity(Intent(this, AboutActivity::class.java)) })
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    private fun applyLanguage(lang: String) {
+        val locale = java.util.Locale(lang)
+        java.util.Locale.setDefault(locale)
+        val config = resources.configuration
+        config.setLocale(locale)
+        resources.updateConfiguration(config, resources.displayMetrics)
+    }
 
     private fun sectionTitle(context: android.content.Context, text: String): android.widget.TextView =
         Ui.label(context, text).apply {

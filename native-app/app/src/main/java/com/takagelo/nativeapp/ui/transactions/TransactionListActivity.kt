@@ -484,7 +484,7 @@ class TransactionListActivity : Activity() {
             val view = convertView ?: LayoutInflater.from(this@TransactionListActivity)
                 .inflate(R.layout.row_transaction, parent, false)
             val tx = shown[position]
-            view.setBackgroundColor(if (tx.id in selectedIds) TkTheme.selectedRowBg(context) else android.graphics.Color.TRANSPARENT)
+            view.setBackgroundColor(if (tx.id in selectedIds) TkTheme.selectedRowBg(this@TransactionListActivity) else android.graphics.Color.TRANSPARENT)
 
             val accounts = accountDao.allActive().associateBy { it.id }
             val categories = categoryDao.allActive().associateBy { it.id }

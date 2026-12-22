@@ -63,6 +63,7 @@ class MainActivity : Activity() {
         accountDao = AccountDao(helper)
         transactionDao = TransactionDao(helper)
         seedIfEmpty(accountDao, CategoryDao(helper))
+        com.takagelo.nativeapp.ui.manage.DriveSyncActivity.runDailyAutoBackupIfNeeded(this, helper)
 
         // Bottom tabbar, same 5 slots as the web app (center + = add).
         findViewById<LinearLayout>(R.id.tabDetails).setOnClickListener {

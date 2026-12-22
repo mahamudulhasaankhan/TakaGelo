@@ -119,23 +119,6 @@ class DriveSyncActivity : Activity() {
             }
         })
 
-        // ----- অটো-ব্যাকআপ (স্টার্টআপে ২৪ ঘণ্টা পর সাইলেন্ট রান) -----
-        val token = DriveOAuth.getAccessToken(this)
-        if (token != null && DriveCrypto.hasPassphrase(this)) {
-            val lastSync = DriveOAuth.getLastSyncAt(this)
-            val now = System.currentTimeMillis()
-            val twentyFourHours = 24L * 60 * 60 * 1000
-            if (now - lastSync >= twentyFourHours) {
-                Thread {
-                    try {
-                        performBackup(token, silent = true)
-                    } catch (e: Exception) {
-                        // সাইলেন্ট ফেইল — ইউজারকে ব্যাহত করি না
-                    }
-                }.start()
-            }
-        }
-
         root.addView(Ui.button(this, "ব্যাকআপ এখনই") {
             val tok = DriveOAuth.getAccessToken(this) ?: run {
                 Toast.makeText(this@DriveSyncActivity, "প্রথমে সাইন ইন করুন", Toast.LENGTH_SHORT).show()
@@ -206,43 +189,7 @@ class DriveSyncActivity : Activity() {
      * এভাবেই ডেটা লস হয় না।
      */
     private fun performBackup(token: String, silent: Boolean) {
-        val plainJson = DriveBackup.exportSnapshot(dbHelper.writableDatabase)
-        val passphrase = if (DriveCrypto.hasPassphrase(this@DriveSyncActivity)) {
-            DriveCrypto.getSavedPassphrase(this@DriveSyncActivity)
-        } else null
-        val encryptedBytes = DriveCrypto.encrypt(plainJson, passphrase)
-        val content = if (passphrase != null) {
-            android.util.Base64.encodeToString(encryptedBytes, android.util.Base64.DEFAULT)
-        } else plainJson
-
-        // রিমোটের সাথে মার্জ করার জন্য আগে রিমোট ডাউনলোড চেষ্টা করি
-        val folderId = DriveClient.findOrCreateBackupFolder(token)
-        val existingFileId = DriveClient.findSyncFile(token, folderId)
-        var mergedContent = content
-        if (existingFileId != null) {
-            try {
-                val remoteContent = DriveClient.downloadFile(token, existingFileId)
-                val remotePass = if (passphrase != null) passphrase else null
-                val remoteDecrypted = if (remotePass != null) {
-                    val bytes = android.util.Base64.decode(remoteContent, android.util.Base64.DEFAULT)
-                    DriveCrypto.decrypt(bytes, remotePass)
-                } else remoteContent
-                val localJson = plainJson
-                val mergedJson = DriveSyncLogic.mergeSnapshots(localJson, remoteDecrypted)
-                mergedContent = if (passphrase != null) {
-                    android.util.Base64.encodeToString(
-                        DriveCrypto.encrypt(mergedJson, passphrase),
-                        android.util.Base64.DEFAULT
-                    )
-                } else mergedJson
-            } catch (e: Exception) {
-                // রিমোট ডাউনলোড Falলে শুধু লোকাল আপলোড করি
-            }
-        }
-
-        DriveClient.uploadSyncFile(token, existingFileId, folderId, mergedContent)
-        DriveOAuth.markSynced(this@DriveSyncActivity)
-
+        performSyncBackup(this@DriveSyncActivity, dbHelper, token)
         if (!silent) {
             runOnUiThread {
                 Toast.makeText(this@DriveSyncActivity, "ব্যাকআপ আপলোড করা হয়েছে", Toast.LENGTH_SHORT).show()
@@ -263,8 +210,66 @@ class DriveSyncActivity : Activity() {
     }
 
     companion object {
+        private const val DAILY_BACKUP_INTERVAL_MS = 24L * 60 * 60 * 1000
+
         fun start(activity: Activity) {
             activity.startActivity(Intent(activity, DriveSyncActivity::class.java))
+        }
+
+        /**
+         * রিমোট ডাউনলোড → লোকালের সাথে মার্জ → আপলোড (পাসফ্রেজ থাকলে এনক্রিপ্টেড, না থাকলে প্লেইন JSON)।
+         * অবশ্যই ব্যাকগ্রাউন্ড থ্রেড থেকে কল করতে হবে।
+         */
+        fun performSyncBackup(context: android.content.Context, dbHelper: DbHelper, token: String) {
+            val plainJson = DriveBackup.exportSnapshot(dbHelper.writableDatabase)
+            val passphrase = if (DriveCrypto.hasPassphrase(context)) {
+                DriveCrypto.getSavedPassphrase(context)
+            } else null
+            val content = if (passphrase != null) {
+                android.util.Base64.encodeToString(
+                    DriveCrypto.encrypt(plainJson, passphrase),
+                    android.util.Base64.DEFAULT
+                )
+            } else plainJson
+
+            val folderId = DriveClient.findOrCreateBackupFolder(token)
+            val existingFileId = DriveClient.findSyncFile(token, folderId)
+            var mergedContent = content
+            if (existingFileId != null) {
+                try {
+                    val remoteContent = DriveClient.downloadFile(token, existingFileId)
+                    val remoteDecrypted = if (passphrase != null) {
+                        val bytes = android.util.Base64.decode(remoteContent, android.util.Base64.DEFAULT)
+                        DriveCrypto.decrypt(bytes, passphrase)
+                    } else remoteContent
+                    val mergedJson = DriveSyncLogic.mergeSnapshots(plainJson, remoteDecrypted)
+                    mergedContent = if (passphrase != null) {
+                        android.util.Base64.encodeToString(
+                            DriveCrypto.encrypt(mergedJson, passphrase),
+                            android.util.Base64.DEFAULT
+                        )
+                    } else mergedJson
+                } catch (_: Exception) {
+                    // রিমোট ডাউনলোড ব্যর্থ হলে শুধু লোকাল আপলোড করা হবে
+                }
+            }
+
+            DriveClient.uploadSyncFile(token, existingFileId, folderId, mergedContent)
+            DriveOAuth.markSynced(context)
+        }
+
+        /** অ্যাপ স্টার্টআপে ২৪ ঘণ্টা পর সাইলেন্ট অটো-ব্যাকআপ চালায় (পাসফ্রেজ থাকুক বা না থাকুক)। */
+        fun runDailyAutoBackupIfNeeded(context: android.content.Context, dbHelper: DbHelper) {
+            val token = DriveOAuth.getAccessToken(context) ?: return
+            val lastSync = DriveOAuth.getLastSyncAt(context)
+            if (System.currentTimeMillis() - lastSync < DAILY_BACKUP_INTERVAL_MS) return
+            Thread {
+                try {
+                    performSyncBackup(context.applicationContext, dbHelper, token)
+                } catch (_: Exception) {
+                    // Silent background task — never interrupt app startup
+                }
+            }.start()
         }
     }
 }
