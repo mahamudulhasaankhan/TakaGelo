@@ -3,12 +3,12 @@ package com.takagelo.nativeapp.ui.manage
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.text.InputType
 import android.widget.AdapterView
 import android.widget.Spinner
-import android.widget.Switch
 import android.widget.Toast
-import android.text.InputType
 import com.takagelo.framework.LabeledInput
+import com.takagelo.framework.TkList
 import com.takagelo.framework.TkSwitch
 import com.takagelo.framework.Ui
 import com.takagelo.nativeapp.ui.lock.PinLock
@@ -23,27 +23,59 @@ class SettingsActivity : Activity() {
         val root = Ui.screenRoot(this)
         Ui.installTopBar(this, "Settings")
 
+        // ---------- Appearance ----------
+        root.addView(sectionTitle(this, "Appearance"))
+
         val darkSwitch = TkSwitch(this).apply {
             text = "Dark mode"
             isChecked = prefs.getBoolean("dark", false)
-            setPadding(0, Ui.dp(this@SettingsActivity, 16), 0, Ui.dp(this@SettingsActivity, 8))
+            setPadding(0, Ui.dp(this@SettingsActivity, 6), 0, Ui.dp(this@SettingsActivity, 6))
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean("dark", checked).apply()
                 recreate()
             }
         }
-        root.addView(darkSwitch)
+        root.addView(TkList.row(this, "Dark mode", "", media = darkSwitch, chevron = false))
 
         val hideSwitch = TkSwitch(this).apply {
             text = "Hide amounts"
             isChecked = prefs.getBoolean("hide_amounts", false)
-            setPadding(0, Ui.dp(this@SettingsActivity, 8), 0, Ui.dp(this@SettingsActivity, 8))
+            setPadding(0, Ui.dp(this@SettingsActivity, 6), 0, Ui.dp(this@SettingsActivity, 6))
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean("hide_amounts", checked).apply()
                 toast(if (checked) "Amounts hidden" else "Amounts visible")
             }
         }
-        root.addView(hideSwitch)
+        root.addView(TkList.row(this, "Hide amounts", "", media = hideSwitch, chevron = false))
+
+        root.addView(Ui.label(this, "Font size"))
+        val fontSpinner: Spinner = Ui.spinner(this, listOf("Small", "Normal", "Large"))
+        fontSpinner.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = Ui.dp(this@SettingsActivity, 4); bottomMargin = Ui.dp(this@SettingsActivity, 12) }
+        val currentScale = prefs.getFloat("font_scale", 1.0f)
+        fontSpinner.setSelection(when {
+            currentScale < 0.95f -> 0
+            currentScale > 1.05f -> 2
+            else -> 1
+        })
+        fontSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                val scale = listOf(0.85f, 1.0f, 1.15f)[pos]
+                if (prefs.getFloat("font_scale", 1.0f) != scale) {
+                    prefs.edit().putFloat("font_scale", scale).apply()
+                    recreate()
+                }
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(fontSpinner)
+
+        root.addView(divider(this))
+
+        // ---------- PIN / Security ----------
+        root.addView(sectionTitle(this, "Security"))
 
         root.addView(Ui.label(this, "App lock PIN (6 digits)"))
         root.addView(Ui.bodyText(this, if (PinLock.isEnabled(this)) "PIN is ON — app asks for it on launch." else "PIN is OFF."))
@@ -80,30 +112,18 @@ class SettingsActivity : Activity() {
             recreate()
         })
 
-        root.addView(Ui.label(this, "Font size"))
-        val fontSpinner: Spinner = Ui.spinner(this, listOf("Small", "Normal", "Large"))
-        root.addView(fontSpinner)
-        val currentScale = prefs.getFloat("font_scale", 1.0f)
-        fontSpinner.setSelection(when {
-            currentScale < 0.95f -> 0
-            currentScale > 1.05f -> 2
-            else -> 1
-        })
-        fontSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
-                val scale = listOf(0.85f, 1.0f, 1.15f)[pos]
-                if (prefs.getFloat("font_scale", 1.0f) != scale) {
-                    prefs.edit().putFloat("font_scale", scale).apply()
-                    recreate()
-                }
-            }
-            override fun onNothingSelected(p: AdapterView<*>?) {}
-        }
+        root.addView(divider(this))
+
+        // ---------- Data ----------
+        root.addView(sectionTitle(this, "Data"))
 
         root.addView(Ui.label(this, "Default currency (new accounts)"))
         val currencies = listOf("BDT", "USD", "EUR", "GBP", "INR")
         val currencySpinner = Ui.spinner(this, currencies)
-        root.addView(currencySpinner)
+        currencySpinner.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = Ui.dp(this@SettingsActivity, 4); bottomMargin = Ui.dp(this@SettingsActivity, 12) }
         currencySpinner.setSelection(currencies.indexOf(Ui.defaultCurrency(this)).coerceAtLeast(0))
         currencySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
@@ -111,8 +131,13 @@ class SettingsActivity : Activity() {
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
+        root.addView(currencySpinner)
 
-        root.addView(Ui.label(this, "Manage"))
+        root.addView(divider(this))
+
+        // ---------- Manage ----------
+        root.addView(sectionTitle(this, "Manage"))
+
         root.addView(Ui.button(this, "Accounts") { startActivity(Intent(this, AccountsActivity::class.java)) })
         root.addView(Ui.button(this, "Categories") { startActivity(Intent(this, CategoriesActivity::class.java)) })
         root.addView(Ui.button(this, "Tags") { startActivity(Intent(this, TagsActivity::class.java)) })
@@ -123,7 +148,20 @@ class SettingsActivity : Activity() {
         root.addView(Ui.button(this, "Voice input") { startActivity(Intent(this, VoiceActivity::class.java)) })
         root.addView(Ui.button(this, "Exchange rates") { startActivity(Intent(this, ExchangeRatesActivity::class.java)) })
         root.addView(Ui.button(this, "Data & backup") { startActivity(Intent(this, DataActivity::class.java)) })
+        root.addView(Ui.button(this, "Google Drive Sync") { startActivity(Intent(this, DriveSyncActivity::class.java)) })
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    private fun sectionTitle(context: android.content.Context, text: String): android.widget.TextView =
+        Ui.label(context, text).apply {
+            setPadding(0, Ui.dp(context, 16), 0, Ui.dp(context, 6))
+        }
+
+    private fun divider(context: android.content.Context): android.view.View =
+        TkList.divider(context).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 1,
+            ).apply { topMargin = Ui.dp(context, 8); bottomMargin = Ui.dp(context, 8) }
+        }
 }
