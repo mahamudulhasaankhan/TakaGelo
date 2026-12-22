@@ -13,55 +13,14 @@
         <f7-block-title class="margin-top">{{ tt('global.app.title') }}</f7-block-title>
         <f7-block class="about-page-tagline">{{ tt('global.app.tagline') }}</f7-block>
         <f7-list strong inset dividers>
-            <!-- Auto Update On / Off toggle at the top -->
-            <f7-list-item :title="tt('Auto Update')" link="#" @click="toggleAutoUpdate">
-                <template #after>
-                    <f7-toggle :checked="autoUpdateEnabled" @toggle:change="toggleAutoUpdate"></f7-toggle>
-                </template>
-            </f7-list-item>
-
             <f7-list-item :title="tt('Version')" :after="clientVersion" @click="showVersion"></f7-list-item>
 
-            <!-- Check for Update -->
+            <!-- Single System Update-style App Update entry -->
             <f7-list-item :title="tt('App Update')"
-                          :after="updateState.checking ? tt('Checking...') : (updateState.updateAvailable ? tt('Update Available') : tt('Check for Update'))"
+                          :after="updateRowStatus"
                           link="#"
-                          @click="handleCheckForUpdate"></f7-list-item>
+                          @click="openAppUpdatePopup"></f7-list-item>
 
-            <!-- Download APK (shown when an update is available and not yet downloaded) -->
-            <f7-list-item v-if="updateState.updateAvailable && !updateState.downloaded"
-                          :title="tt('Download APK')"
-                          :after="updateState.latestVersion"
-                          link="#"
-                          @click="handleDownloadAPK"></f7-list-item>
-
-            <!-- Download progress (shown while downloading) -->
-            <f7-list-item v-if="updateState.downloading">
-                <template #title>
-                    <div class="download-progress-row">
-                        <span>{{ tt('Downloading...') }}</span>
-                        <span class="download-progress-percent">{{ updateState.downloadProgress }}%</span>
-                    </div>
-                </template>
-                <template #after>
-                    <f7-progressbar :progress="updateState.downloadProgress"></f7-progressbar>
-                </template>
-            </f7-list-item>
-
-            <!-- Install Update (shown after download completed) -->
-            <f7-list-item v-if="updateState.downloaded && !updateState.installed"
-                          :title="tt('Install Update')"
-                          :after="updateState.latestVersion"
-                          link="#"
-                          @click="handleInstallUpdate"></f7-list-item>
-
-            <!-- Restart App (shown after install completed) -->
-            <f7-list-item v-if="updateState.installed"
-                          :title="tt('Restart App')"
-                          link="#"
-                          @click="handleRestartApp"></f7-list-item>
-
-            <f7-list-item :title="tt('Update Logs')" link="#" @click="showUpdateLog"></f7-list-item>
             <f7-list-item :title="tt('Build Time')" :after="clientBuildTime" v-if="clientBuildTime"></f7-list-item>
             <f7-list-item :title="tt('Official Website')" link="#" @click="openExternalUrl('https://github.com/mahamudulhasaankhan/TakaGelo')"></f7-list-item>
             <f7-list-item :title="tt('Report Issue')" link="#" @click="openExternalUrl('https://github.com/mahamudulhasaankhan/TakaGelo/issues')"></f7-list-item>
@@ -81,6 +40,63 @@
                           @click="openExternalUrl(mapProviderWebsite)" v-if="mapProviderWebsite"></f7-list-item>
             <f7-list-item :title="tt('Provider')" :after="mapProviderName" v-if="!mapProviderWebsite"></f7-list-item>
         </f7-list>
+
+        <f7-popup push swipe-to-close class="app-update-popup"
+                  :opened="showAppUpdatePopup"
+                  @popup:closed="showAppUpdatePopup = false">
+            <f7-page>
+                <f7-navbar>
+                    <div class="swipe-handler"></div>
+                    <f7-nav-title :title="tt('App Update')"></f7-nav-title>
+                    <f7-nav-right>
+                        <f7-link popup-close>{{ tt('Close') }}</f7-link>
+                    </f7-nav-right>
+                </f7-navbar>
+
+                <f7-block strong inset class="app-update-hero text-align-center">
+                    <f7-icon f7="arrow_down_circle_fill" size="48" color="blue" v-if="updateState.updateAvailable || updateState.downloaded"></f7-icon>
+                    <f7-icon f7="checkmark_circle_fill" size="48" color="green" v-else></f7-icon>
+
+                    <div class="app-update-title margin-top-half">{{ updateHeroTitle }}</div>
+                    <div class="app-update-subtitle">{{ updateHeroSubtitle }}</div>
+
+                    <div class="app-update-progress margin-top" v-if="updateState.downloading">
+                        <f7-progressbar :progress="updateState.downloadProgress"></f7-progressbar>
+                        <div class="app-update-progress-text margin-top-half">
+                            {{ tt('Downloading...') }} {{ updateState.downloadProgress }}%
+                        </div>
+                    </div>
+
+                    <div class="app-update-error margin-top-half" v-if="updateErrorMessage">
+                        {{ updateErrorMessage }}
+                    </div>
+
+                    <f7-button fill large round class="margin-top"
+                               :disabled="isUpdateActionDisabled"
+                               @click="handlePrimaryUpdateAction">
+                        {{ updateActionButtonText }}
+                    </f7-button>
+                </f7-block>
+
+                <f7-block-title>{{ tt('Settings') }}</f7-block-title>
+                <f7-list strong inset dividers>
+                    <f7-list-item :title="tt('Auto Update')">
+                        <template #after>
+                            <f7-toggle :checked="autoUpdateEnabled" @toggle:change="setAutoUpdate"></f7-toggle>
+                        </template>
+                    </f7-list-item>
+                </f7-list>
+
+                <template v-if="updateState.releaseNotes && updateState.releaseNotes.trim().length > 0">
+                    <f7-block-title>{{ tt('Update Logs') }} (v{{ updateState.latestVersion }})</f7-block-title>
+                    <f7-block strong inset class="app-update-notes">
+                        <div :key="idx" v-for="(line, idx) in updateState.releaseNotes.split('\n')">
+                            {{ line || '\u00A0' }}
+                        </div>
+                    </f7-block>
+                </template>
+            </f7-page>
+        </f7-popup>
 
         <f7-popup push swipe-to-close class="license-popup">
             <f7-page>
@@ -181,6 +197,51 @@ const autoUpdateEnabled = computed<boolean>({
 });
 
 const updateState = ref<UpdateState>(getDefaultUpdateState());
+const downloadedFilePath = ref<string>('');
+const showAppUpdatePopup = ref<boolean>(false);
+
+const updateRowStatus = computed<string>(() => {
+    if (updateState.value.checking) return tt('Checking...');
+    if (updateState.value.downloading) return `${updateState.value.downloadProgress}%`;
+    if (updateState.value.installing) return tt('Installing...');
+    if (updateState.value.installed) return tt('Restart App');
+    if (updateState.value.downloaded) return tt('Install Now');
+    if (updateState.value.updateAvailable) return `v${updateState.value.latestVersion}`;
+    return clientVersion;
+});
+
+const updateHeroTitle = computed<string>(() => {
+    if (updateState.value.checking) return tt('Checking...');
+    if (updateState.value.installed) return tt('Restart App');
+    if (updateState.value.installing) return tt('Installing...');
+    if (updateState.value.downloaded) return tt('Ready to install');
+    if (updateState.value.downloading) return tt('Downloading...');
+    if (updateState.value.updateAvailable) return `${tt('Update Available')}: v${updateState.value.latestVersion}`;
+    if (updateState.value.currentVersion) return tt('No updates available');
+    return tt('App Update');
+});
+
+const updateHeroSubtitle = computed<string>(() => {
+    return `${tt('Current Version')}: ${clientVersion}`;
+});
+
+const updateActionButtonText = computed<string>(() => {
+    if (updateState.value.checking) return tt('Checking...');
+    if (updateState.value.downloading) return `${tt('Downloading...')} ${updateState.value.downloadProgress}%`;
+    if (updateState.value.installing) return tt('Installing...');
+    if (updateState.value.installed) return tt('Restart App');
+    if (updateState.value.downloaded) return tt('Install Now');
+    if (updateState.value.updateAvailable) return tt('Download Update');
+    return tt('Check for Update');
+});
+
+const isUpdateActionDisabled = computed<boolean>(() => {
+    return updateState.value.checking || updateState.value.downloading || updateState.value.installing;
+});
+
+const updateErrorMessage = computed<string | null>(() => {
+    return updateState.value.installError || updateState.value.downloadError || updateState.value.checkingError || null;
+});
 
 function updateDiagnosisInformation(supportsWebAuthn: boolean, hasClipboardPermission: boolean, hasGeolocationPermission: boolean): void {
     diagnosisInformation.value =
@@ -246,27 +307,43 @@ function showDiagnosisInformation(): void {
 }
 
 function showVersion(): void {
-    let versionMessage = `${tt('Frontend Version')}: ${clientVersion}`;
-
-    if (serverDisplayVersion.value) {
-        versionMessage += `<br/>${tt('Backend Version')}: ${serverDisplayVersion.value}`;
-    }
-
     versionClickCount.value++;
 
-    if (serverDisplayVersion.value && serverDisplayVersion.value !== 'unknown' && serverDisplayVersion.value !== clientVersion) {
-        showAlert(versionMessage);
+    if (!clientVersionMatchServerVersion.value && serverDisplayVersion.value && serverDisplayVersion.value !== 'unknown') {
+        showAlert(`${tt('Frontend Version')}: ${clientVersion}<br/>` +
+                  `${tt('Backend Version')}: ${serverDisplayVersion.value}`);
     }
 }
 
-async function toggleAutoUpdate(): Promise<void> {
-    autoUpdateEnabled.value = !autoUpdateEnabled.value;
-    settingsStore.setAutoUpdateApp(autoUpdateEnabled.value);
-    showToast(autoUpdateEnabled.value ? tt('Auto Update On') : tt('Auto Update Off'));
+function openAppUpdatePopup(): void {
+    showAppUpdatePopup.value = true;
+}
+
+function setAutoUpdate(value: boolean): void {
+    autoUpdateEnabled.value = value;
+    showToast(value ? tt('Auto Update On') : tt('Auto Update Off'));
+}
+
+async function handlePrimaryUpdateAction(): Promise<void> {
+    if (updateState.value.installed) {
+        await handleRestartApp();
+    } else if (updateState.value.downloaded) {
+        await handleInstallUpdate();
+    } else if (updateState.value.updateAvailable) {
+        await handleDownloadAPK();
+    } else {
+        await handleCheckForUpdate();
+    }
 }
 
 async function handleCheckForUpdate(): Promise<void> {
-    updateState.value = { ...updateState.value, checking: true, checkingError: null };
+    updateState.value = {
+        ...updateState.value,
+        checking: true,
+        checkingError: null,
+        downloadError: null,
+        installError: null,
+    };
 
     const info = await checkAppUpdate();
 
@@ -281,14 +358,8 @@ async function handleCheckForUpdate(): Promise<void> {
         checkingError: info.error,
     };
 
-    if (info.error) {
-        showAlert(`${tt('Update check skipped')}<br/>${info.error}`);
-    } else if (info.available) {
-        showAlert(`${tt('Update Available')}: ${info.latestVersion}<br/><br/>` +
-                  `${tt('Tap Download APK to install it')}`);
-    } else {
-        showAlert(`${tt('No updates available')}<br/>` +
-                  `${tt('Current Version')}: ${info.currentVersion}`);
+    if (!info.error && !info.available) {
+        showToast(tt('No updates available'));
     }
 }
 
@@ -318,9 +389,11 @@ async function handleDownloadAPK(): Promise<void> {
     };
 
     try {
-        await downloadAPK(downloadUrl, (percent) => {
+        const result = await downloadAPK(downloadUrl, (percent) => {
             updateState.value = { ...updateState.value, downloadProgress: percent };
         });
+
+        downloadedFilePath.value = result.path;
 
         updateState.value = {
             ...updateState.value,
@@ -347,7 +420,7 @@ async function handleInstallUpdate(): Promise<void> {
     };
 
     try {
-        await installAPK('TakaGelo.apk');
+        await installAPK(downloadedFilePath.value || 'TakaGelo.apk');
 
         updateState.value = {
             ...updateState.value,
@@ -370,18 +443,6 @@ async function handleRestartApp(): Promise<void> {
     await restartApp();
 }
 
-function showUpdateLog(): void {
-    const notes = updateState.value.releaseNotes;
-
-    if (notes && notes.trim().length > 0) {
-        showAlert(`${tt('Update Logs')} (v${updateState.value.latestVersion})<br/><br/>` +
-                  notes.replace(/\n/g, '<br/>'));
-    } else {
-        showAlert(`${tt('Update Logs')}<br/><br/>` +
-                  `${tt('No release notes available')}`);
-    }
-}
-
 function onDiagnosisInformationCopied(): void {
     showToast('Data copied');
 }
@@ -396,16 +457,40 @@ init();
     color: var(--f7-block-footer-text-color);
 }
 
-.download-progress-row {
-    display: flex;
-    justify-content: space-between;
-    width: 100%;
-}
+.app-update-popup {
+    --f7-navbar-height: 60px;
 
-.download-progress-percent {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--f7-theme-dark-color);
+    .app-update-hero {
+        padding-top: 24px;
+        padding-bottom: 24px;
+    }
+
+    .app-update-title {
+        font-size: 20px;
+        font-weight: 600;
+    }
+
+    .app-update-subtitle {
+        margin-top: 4px;
+        font-size: 14px;
+        color: var(--f7-block-footer-text-color);
+    }
+
+    .app-update-progress-text {
+        font-size: 13px;
+        color: var(--f7-block-footer-text-color);
+    }
+
+    .app-update-error {
+        font-size: 13px;
+        color: var(--f7-color-red);
+    }
+
+    .app-update-notes {
+        font-size: 14px;
+        line-height: 1.5;
+        word-break: break-word;
+    }
 }
 
 .license-popup {

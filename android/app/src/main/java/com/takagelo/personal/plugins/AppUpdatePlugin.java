@@ -51,6 +51,10 @@ public class AppUpdatePlugin extends Plugin {
                 outputDir = context.getFilesDir();
             }
             File outputFile = new File(outputDir, fileName);
+            // Delete any stale APK so DownloadManager does not rename the new file to TakaGelo-1.apk
+            if (outputFile.exists()) {
+                outputFile.delete();
+            }
             Uri apkUri = FileProvider.getUriForFile(
                 context,
                 context.getPackageName() + ".fileprovider",
@@ -167,8 +171,15 @@ public class AppUpdatePlugin extends Plugin {
 
         try {
             File apkFile = new File(filePath);
+            if (!apkFile.exists() && !apkFile.isAbsolute()) {
+                File outputDir = context.getExternalFilesDir(null);
+                if (outputDir == null) {
+                    outputDir = context.getFilesDir();
+                }
+                apkFile = new File(outputDir, filePath);
+            }
             if (!apkFile.exists()) {
-                call.reject("APK file not found: " + filePath);
+                call.reject("APK file not found: " + apkFile.getAbsolutePath());
                 return;
             }
 

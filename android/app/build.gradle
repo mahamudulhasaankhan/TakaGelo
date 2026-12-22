@@ -1,4 +1,13 @@
+import groovy.json.JsonSlurper
+
 apply plugin: 'com.android.application'
+
+def packageJson = new JsonSlurper().parse(file('../../package.json'))
+def appVersionName = packageJson.version?.toString() ?: '1.0.0'
+def versionParts = appVersionName.split('\\.').collect { it.isInteger() ? it.toInteger() : 0 }
+def appVersionCode = (versionParts.size() > 0 ? versionParts[0] : 0) * 10000 +
+                     (versionParts.size() > 1 ? versionParts[1] : 0) * 100 +
+                     (versionParts.size() > 2 ? versionParts[2] : 0)
 
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
@@ -13,8 +22,8 @@ android {
     defaultConfig {
         applicationId "com.takagelo.personal"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Personal sideload build: most modern phones are arm64, so ship only that ABI
         ndk {
