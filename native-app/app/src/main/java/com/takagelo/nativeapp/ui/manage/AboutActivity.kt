@@ -20,7 +20,7 @@ class AboutActivity : Activity() {
         val root = Ui.screenRoot(this)
 
         val versionName = try {
-            packageManager.getPackageInfo(packageName, 0).versionName
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "0.1.4"
         } catch (e: PackageManager.NameNotFoundException) {
             "0.1.4"
         }

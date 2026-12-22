@@ -37,7 +37,7 @@ class TkSearchBar @JvmOverloads constructor(
         val icon = TextView(context).apply {
             text = "⌕"
             textSize = 20f
-            setTextColor(TkTheme.TEXT_SECONDARY)
+            setTextColor(TkTheme.textSecondary(context))
             setPadding(Ui.dp(context, 10), 0, Ui.dp(context, 4), 0)
         }
         addView(icon)

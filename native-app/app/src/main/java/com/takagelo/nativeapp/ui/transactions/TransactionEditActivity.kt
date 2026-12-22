@@ -40,6 +40,8 @@ import com.takagelo.nativeapp.domain.model.Transaction
 import com.takagelo.nativeapp.domain.model.TxType
 import com.takagelo.framework.Ui
 import com.takagelo.nativeapp.ui.widget.AmountKeypad
+import com.takagelo.nativeapp.ui.widget.CategoryTreePickerSheet
+import com.takagelo.nativeapp.ui.widget.MapLocationPicker
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -190,6 +192,23 @@ class TransactionEditActivity : Activity() {
         spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels)
             .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         spinner.setSelection(0)
+        // Long-press opens the 2-level CategoryTreePickerSheet
+        spinner.setOnLongClickListener {
+            val items = cats.map {
+                CategoryTreePickerSheet.CategoryItem(
+                    id = it.id,
+                    name = it.name,
+                    parentId = it.parentId,
+                    level = if (it.parentId == "0") 0 else 1,
+                )
+            }
+            val currentId = categoryIds.getOrNull(spinner.selectedItemPosition)
+            CategoryTreePickerSheet.show(this, items, currentId) { pickedId ->
+                val idx = categoryIds.indexOf(pickedId)
+                if (idx >= 0) spinner.setSelection(idx)
+            }
+            true
+        }
     }
 
     private fun setupAccountSpinners() {
@@ -265,6 +284,13 @@ class TransactionEditActivity : Activity() {
     private fun setupLocationButtons() {
         updateLocationLabel()
         findViewById<Button>(R.id.locationButton).setOnClickListener {
+            MapLocationPicker.show(this) { lat, lon ->
+                latitude = lat
+                longitude = lon
+                updateLocationLabel()
+            }
+        }
+        findViewById<Button>(R.id.locationButton).setOnLongClickListener {
             val granted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (!granted) {
@@ -275,6 +301,7 @@ class TransactionEditActivity : Activity() {
             } else {
                 fetchLocation()
             }
+            true
         }
         findViewById<Button>(R.id.clearLocationButton).setOnClickListener {
             latitude = null
@@ -441,7 +468,7 @@ class TransactionEditActivity : Activity() {
     )
 
     private fun readForm(): FormData? {
-        val amountText = findViewById<AmountKeypad>(R.id.amountInput).text
+        val amountText = findViewById<AmountKeypad>(R.id.amountInput).getText()
         val amountMinor = Money.parse(amountText)
         if (amountMinor == null || amountMinor <= 0) {
             toast("Enter a valid amount greater than 0")

@@ -35,6 +35,7 @@ import com.takagelo.nativeapp.domain.model.Transaction
 import com.takagelo.nativeapp.domain.model.TxType
 import com.takagelo.framework.TkChip
 import com.takagelo.framework.TkSearchBar
+import com.takagelo.framework.TkList
 import com.takagelo.framework.TkSheet
 import com.takagelo.framework.TkTheme
 import com.takagelo.framework.Ui
@@ -257,35 +258,37 @@ class TransactionListActivity : Activity() {
 
     /** Filter transactions in a TkSheet bottom sheet (instead of all filters open at top). */
     private fun showFilterSheet() {
-        val panel = LinearLayout(this).apply {
+        val ctx = this@TransactionListActivity
+        val allTags = tagDao.tags().filter { !it.hidden }
+        val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16))
-            setBackgroundColor(TkTheme.cardBg(this))
+            setPadding(Ui.dp(ctx, 16), Ui.dp(ctx, 16), Ui.dp(ctx, 16), Ui.dp(ctx, 16))
+            setBackgroundColor(TkTheme.cardBg(ctx))
         }
 
-        panel.addView(TextView(this).apply {
+        panel.addView(TextView(ctx).apply {
             text = "Filter transactions"
             textSize = 16f
             setTypeface(android.graphics.Typeface.DEFAULT_BOLD)
-            setTextColor(TkTheme.textPrimary(this))
-            setPadding(0, 0, 0, Ui.dp(this, 12))
+            setTextColor(TkTheme.textPrimary(ctx))
+            setPadding(0, 0, 0, Ui.dp(ctx, 12))
         })
 
         // ----- TYPE -----
-        panel.addView(TextView(this).apply {
+        panel.addView(TextView(ctx).apply {
             text = "TYPE"
             textSize = 12f
-            setTextColor(TkTheme.textSecondary(this))
-            setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4))
+            setTextColor(TkTheme.textSecondary(ctx))
+            setPadding(0, Ui.dp(ctx, 8), 0, Ui.dp(ctx, 4))
         })
-        val typeGroup = RadioGroup(this)
+        val typeGroup = RadioGroup(ctx)
         val typeLabels = listOf("All types", "Expense", "Income", "Transfer")
         for ((i, label) in typeLabels.withIndex()) {
-            val rb = RadioButton(this).apply {
+            val rb = RadioButton(ctx).apply {
                 text = label
                 textSize = 15f
-                setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6))
-                setTextColor(TkTheme.textPrimary(this))
+                setPadding(0, Ui.dp(ctx, 6), 0, Ui.dp(ctx, 6))
+                setTextColor(TkTheme.textPrimary(ctx))
                 isChecked = when (i) {
                     0 -> typeFilter == null
                     1 -> typeFilter == TxType.EXPENSE
@@ -299,28 +302,28 @@ class TransactionListActivity : Activity() {
         panel.addView(typeGroup)
 
         // ----- ACCOUNT -----
-        panel.addView(TextView(this).apply {
+        panel.addView(TextView(ctx).apply {
             text = "ACCOUNT"
             textSize = 12f
-            setTextColor(TkTheme.textSecondary(this))
-            setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4))
+            setTextColor(TkTheme.textSecondary(ctx))
+            setPadding(0, Ui.dp(ctx, 12), 0, Ui.dp(ctx, 4))
         })
-        val accountGroup = RadioGroup(this)
+        val accountGroup = RadioGroup(ctx)
         val accounts = accountDao.allActive().filter { it.visible }
-        val accountAllRb = RadioButton(this).apply {
+        val accountAllRb = RadioButton(ctx).apply {
             text = "All accounts"
             textSize = 15f
-            setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6))
-            setTextColor(TkTheme.textPrimary(this))
+            setPadding(0, Ui.dp(ctx, 6), 0, Ui.dp(ctx, 6))
+            setTextColor(TkTheme.textPrimary(ctx))
             isChecked = accountFilterId == null
         }
         accountGroup.addView(accountAllRb)
         for (a in accounts) {
-            val rb = RadioButton(this).apply {
+            val rb = RadioButton(ctx).apply {
                 text = a.name
                 textSize = 15f
-                setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6))
-                setTextColor(TkTheme.textPrimary(this))
+                setPadding(0, Ui.dp(ctx, 6), 0, Ui.dp(ctx, 6))
+                setTextColor(TkTheme.textPrimary(ctx))
                 isChecked = accountFilterId == a.id
             }
             accountGroup.addView(rb)
@@ -328,27 +331,27 @@ class TransactionListActivity : Activity() {
         panel.addView(accountGroup)
 
         // ----- TAG -----
-        panel.addView(TextView(this).apply {
+        panel.addView(TextView(ctx).apply {
             text = "TAG"
             textSize = 12f
-            setTextColor(TkTheme.textSecondary(this))
-            setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4))
+            setTextColor(TkTheme.textSecondary(ctx))
+            setPadding(0, Ui.dp(ctx, 12), 0, Ui.dp(ctx, 4))
         })
-        val tagGroup = RadioGroup(this)
-        val tagAllRb = RadioButton(this).apply {
+        val tagGroup = RadioGroup(ctx)
+        val tagAllRb = RadioButton(ctx).apply {
             text = "All tags"
             textSize = 15f
-            setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6))
-            setTextColor(TkTheme.textPrimary(this))
+            setPadding(0, Ui.dp(ctx, 6), 0, Ui.dp(ctx, 6))
+            setTextColor(TkTheme.textPrimary(ctx))
             isChecked = tagFilterId == null
         }
         tagGroup.addView(tagAllRb)
-        for (t in tags) {
-            val rb = RadioButton(this).apply {
+        for (t in allTags) {
+            val rb = RadioButton(ctx).apply {
                 text = t.name
                 textSize = 15f
-                setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6))
-                setTextColor(TkTheme.textPrimary(this))
+                setPadding(0, Ui.dp(ctx, 6), 0, Ui.dp(ctx, 6))
+                setTextColor(TkTheme.textPrimary(ctx))
                 isChecked = tagFilterId == t.id
             }
             tagGroup.addView(rb)
@@ -356,84 +359,84 @@ class TransactionListActivity : Activity() {
         panel.addView(tagGroup)
 
         // ----- AMOUNT RANGE -----
-        panel.addView(TextView(this).apply {
+        panel.addView(TextView(ctx).apply {
             text = "AMOUNT RANGE"
             textSize = 12f
-            setTextColor(TkTheme.textSecondary(this))
-            setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4))
+            setTextColor(TkTheme.textSecondary(ctx))
+            setPadding(0, Ui.dp(ctx, 12), 0, Ui.dp(ctx, 4))
         })
-        val amountRow = LinearLayout(this).apply {
+        val amountRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
         }
-        val minInput = EditText(this).apply {
+        val minInput = EditText(ctx).apply {
             hint = "Min"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
             setText(minMinor?.let { Money.format(it, "BDT") } ?: "")
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8))
-            background = context.getDrawable(R.drawable.input_bg)
+            setPadding(Ui.dp(ctx, 8), Ui.dp(ctx, 8), Ui.dp(ctx, 8), Ui.dp(ctx, 8))
+            background = ctx.getDrawable(com.takagelo.framework.R.drawable.input_bg)
             textSize = 14f
-            setTextColor(TkTheme.textPrimary(this))
+            setTextColor(TkTheme.textPrimary(ctx))
         }
-        val maxInput = EditText(this).apply {
+        val maxInput = EditText(ctx).apply {
             hint = "Max"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
             setText(maxMinor?.let { Money.format(it, "BDT") } ?: "")
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8))
-            background = context.getDrawable(R.drawable.input_bg)
+            setPadding(Ui.dp(ctx, 8), Ui.dp(ctx, 8), Ui.dp(ctx, 8), Ui.dp(ctx, 8))
+            background = ctx.getDrawable(com.takagelo.framework.R.drawable.input_bg)
             textSize = 14f
-            setTextColor(TkTheme.textPrimary(this))
+            setTextColor(TkTheme.textPrimary(ctx))
         }
         amountRow.addView(minInput)
         amountRow.addView(maxInput)
         panel.addView(amountRow)
 
         // ----- PICTURES ONLY -----
-        val picturesCheck = CheckBox(this).apply {
+        val picturesCheck = CheckBox(ctx).apply {
             text = "Pictures only"
             textSize = 15f
-            setTextColor(TkTheme.textPrimary(this))
+            setTextColor(TkTheme.textPrimary(ctx))
             isChecked = onlyPictures
-            setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8))
+            setPadding(0, Ui.dp(ctx, 8), 0, Ui.dp(ctx, 8))
         }
         panel.addView(picturesCheck)
 
         // Divider
-        panel.addView(TkList.divider(this))
+        panel.addView(TkList.divider(ctx))
 
         // ----- BUTTONS -----
-        val buttonRow = LinearLayout(this).apply {
+        val buttonRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.END
         }
-        val resetBtn = Button(this).apply {
+        val resetBtn = Button(ctx).apply {
             text = "Reset"
             textSize = 14f
-            setTextColor(TkTheme.textSecondary(this))
+            setTextColor(TkTheme.textSecondary(ctx))
             background = null
-            setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8))
+            setPadding(Ui.dp(ctx, 12), Ui.dp(ctx, 8), Ui.dp(ctx, 12), Ui.dp(ctx, 8))
         }
-        val cancelBtn = Button(this).apply {
+        val cancelBtn = Button(ctx).apply {
             text = "Cancel"
             textSize = 14f
-            setTextColor(TkTheme.textSecondary(this))
+            setTextColor(TkTheme.textSecondary(ctx))
             background = null
-            setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8))
+            setPadding(Ui.dp(ctx, 12), Ui.dp(ctx, 8), Ui.dp(ctx, 12), Ui.dp(ctx, 8))
         }
-        val applyBtn = Button(this).apply {
+        val applyBtn = Button(ctx).apply {
             text = "Apply"
             textSize = 14f
             setTextColor(android.graphics.Color.WHITE)
-            background = context.getDrawable(R.drawable.button_primary)
-            setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8))
+            background = ctx.getDrawable(com.takagelo.framework.R.drawable.button_primary)
+            setPadding(Ui.dp(ctx, 12), Ui.dp(ctx, 8), Ui.dp(ctx, 12), Ui.dp(ctx, 8))
         }
         buttonRow.addView(resetBtn)
         buttonRow.addView(cancelBtn)
         buttonRow.addView(applyBtn)
         panel.addView(buttonRow)
 
-        val dialog = TkSheet.show(this, panel)
+        val dialog = TkSheet.show(ctx, panel)
 
         fun selectedIndex(group: RadioGroup): Int {
             for (i in 0 until group.childCount) {
@@ -464,7 +467,7 @@ class TransactionListActivity : Activity() {
                 else -> null
             }
             accountFilterId = if (accountAllRb.isChecked) null else accounts[selectedIndex(accountGroup) - 1].id
-            tagFilterId = if (tagAllRb.isChecked) null else tags[selectedIndex(tagGroup) - 1].id
+            tagFilterId = if (tagAllRb.isChecked) null else allTags[selectedIndex(tagGroup) - 1].id
             minMinor = Money.parse(minInput.text.toString())
             maxMinor = Money.parse(maxInput.text.toString())
             onlyPictures = picturesCheck.isChecked

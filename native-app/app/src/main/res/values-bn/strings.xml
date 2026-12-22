@@ -155,7 +155,7 @@
     <string name="move_dest_label">গন্তব্য হিসাব</string>
     <string name="move_btn">সব স্থানান্তর করুন</string>
     <string name="move_confirm_title">স্থানান্তর নিশ্চিত করুন</string>
-    <string name="move_confirm_msg">%d টা লেনদেন '%s' থেকে '%s'-এ স্থানান্তর করতে চান?</string>
+    <string name="move_confirm_msg">%1$d টা লেনদেন \'%2$s\' থেকে \'%3$s\'-এ স্থানান্তর করতে চান?</string>
     <string name="move_btn_move">স্থানান্তর করুন</string>
     <string name="move_no_tx">স্থানান্তর করার জন্য কোনো লেনদেন নেই</string>
     <string name="move_done">%d টা স্থানান্তর করা হয়েছে</string>

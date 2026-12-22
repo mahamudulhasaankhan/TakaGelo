@@ -58,7 +58,7 @@ class AmountKeypad @JvmOverloads constructor(
 
         for (id in buttonIds) {
             findViewById<Button>(id).setOnClickListener {
-                val btnText = it.text.toString()
+                val btnText = (it as Button).text.toString()
                 when (btnText) {
                     "←" -> if (currentText.isNotEmpty()) currentText = currentText.dropLast(1)
                     "C" -> currentText = ""

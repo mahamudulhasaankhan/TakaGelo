@@ -19,6 +19,7 @@ import com.takagelo.framework.Ui
 import com.takagelo.nativeapp.ui.charts.HorizontalBarChartView
 import com.takagelo.nativeapp.ui.charts.PieChartView
 import com.takagelo.nativeapp.ui.charts.TrendLineChartView
+import com.takagelo.nativeapp.ui.widget.AssetTrendView
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -59,7 +60,7 @@ class StatisticsActivity : Activity() {
         groupSpinner = Ui.spinner(this, listOf("Category (expense)", "Category (income)", "Account (net)"))
         root.addView(groupSpinner)
         root.addView(Ui.label(this, "Chart"))
-        chartSegmented = SegmentedControl(this, listOf("Bars", "Pie", "Monthly trend")) { refresh() }
+        chartSegmented = SegmentedControl(this, listOf("Bars", "Pie", "Monthly trend", "Asset trend")) { refresh() }
         root.addView(chartSegmented)
 
         chartContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -75,6 +76,8 @@ class StatisticsActivity : Activity() {
         groupSpinner.onItemSelectedListener = listener
         refresh()
     }
+
+    private fun zone(): ZoneId = ZoneId.systemDefault()
 
     private fun periodRange(): Pair<Long, Long> {
         val now = System.currentTimeMillis()
@@ -119,6 +122,42 @@ class StatisticsActivity : Activity() {
         breakdown.removeAllViews()
 
         when (chartSegmented.selectedIndex) {
+            3 -> {
+                // Daily closing net balance across the selected period (converted to default currency)
+                val startDay = Instant.ofEpochMilli(start).atZone(zone()).toLocalDate()
+                val endDay = Instant.ofEpochMilli(end - 1).atZone(zone()).toLocalDate()
+                val dayValues = mutableListOf<Float>()
+                var day = startDay
+                val maxDays = 180
+                var count = 0
+                while (!day.isAfter(endDay) && count < maxDays) {
+                    val upTo = day.plusDays(1).atStartOfDay(zone()).toInstant().toEpochMilli() - 1
+                    var totalMinor = 0L
+                    for (acc in accounts) {
+                        val bal = com.takagelo.nativeapp.domain.BalanceCalculator.balanceAt(acc, transactions, upTo)
+                        totalMinor += convert(bal, acc.currency)
+                    }
+                    dayValues += (totalMinor / 100.0).toFloat()
+                    day = day.plusDays(1)
+                    count++
+                }
+                val assetChart = AssetTrendView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this@StatisticsActivity, 240),
+                    )
+                    setData(dayValues)
+                }
+                chartContainer.addView(assetChart)
+                if (dayValues.isEmpty()) {
+                    breakdown.addView(Ui.bodyText(this, "No asset data in this period"))
+                } else {
+                    val firstMinor = kotlin.math.round(dayValues.first() * 100.0).toLong()
+                    val lastMinor = kotlin.math.round(dayValues.last() * 100.0).toLong()
+                    breakdown.addView(Ui.bodyText(this, "Start balance: ${fmt(firstMinor)}"))
+                    breakdown.addView(Ui.bodyText(this, "End balance: ${fmt(lastMinor)}"))
+                    breakdown.addView(Ui.bodyText(this, "Change: ${fmt(lastMinor - firstMinor)}"))
+                }
+            }
             2 -> {
                 val points = StatisticsCalculator.monthlyTrend(transactions, accountsById, start, end, ::convert)
                 val chart = TrendLineChartView(this).apply {

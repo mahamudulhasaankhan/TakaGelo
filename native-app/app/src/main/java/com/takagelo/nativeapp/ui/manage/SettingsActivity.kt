@@ -157,9 +157,11 @@ class SettingsActivity : Activity() {
         langSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
                 val lang = if (pos == 0) "en" else "bn"
-                prefs.edit().putString("app_lang", lang).apply()
-                applyLanguage(lang)
-                recreate()
+                if (lang != prefs.getString("app_lang", "en")) {
+                    prefs.edit().putString("app_lang", lang).apply()
+                    applyLanguage(lang)
+                    recreate()
+                }
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
@@ -248,10 +250,62 @@ class SettingsActivity : Activity() {
         }
         root.addView(defaultFilterSpinner)
 
+        // Use transaction timezone
+        val txTzSwitch = TkSwitch(this).apply {
+            isChecked = prefs.getBoolean("use_tx_timezone", false)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("use_tx_timezone", checked).apply()
+            }
+        }
+        root.addView(TkList.row(this, "Use transaction timezone", "Group stats by tx timezone", media = txTzSwitch, chevron = false))
+
+        // Fiscal year start month
+        root.addView(Ui.label(this, "Fiscal year start month"))
+        val months = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+        val fiscalSpinner = Ui.spinner(this, months)
+        fiscalSpinner.setSelection((prefs.getInt("fiscal_year_start_month", 1) - 1).coerceIn(0, 11))
+        fiscalSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                prefs.edit().putInt("fiscal_year_start_month", pos + 1).apply()
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(fiscalSpinner)
+
+        // Chart color scheme
+        root.addView(Ui.label(this, "Chart color scheme"))
+        val schemes = listOf("Default", "Warm", "Cool", "Pastel")
+        val schemeKeys = listOf("default", "warm", "cool", "pastel")
+        val chartSchemeSpinner = Ui.spinner(this, schemes)
+        chartSchemeSpinner.setSelection(schemeKeys.indexOf(prefs.getString("chart_color_scheme", "default")).coerceAtLeast(0))
+        chartSchemeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                prefs.edit().putString("chart_color_scheme", schemeKeys[pos]).apply()
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(chartSchemeSpinner)
+
+        // Display order
+        root.addView(Ui.label(this, "Account/Category display order"))
+        val orderLabels = listOf("Custom order", "Name (A-Z)", "Highest balance")
+        val orderKeys = listOf("custom", "name", "balance")
+        val displayOrderSpinner = Ui.spinner(this, orderLabels)
+        displayOrderSpinner.setSelection(orderKeys.indexOf(prefs.getString("display_order", "custom")).coerceAtLeast(0))
+        displayOrderSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                prefs.edit().putString("display_order", orderKeys[pos]).apply()
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(displayOrderSpinner)
+
         root.addView(divider(this))
 
         // ---------- Manage ----------
         root.addView(sectionTitle(this, "Manage"))
+
+        root.addView(TkList.row(this, "Home Overview Layout", "Reorder & toggle widgets") { startActivity(Intent(this, LayoutEditorActivity::class.java)) })
 
         root.addView(TkList.row(this, "Accounts") { startActivity(Intent(this, AccountsActivity::class.java)) })
         root.addView(TkList.row(this, "Categories") { startActivity(Intent(this, CategoriesActivity::class.java)) })
@@ -280,7 +334,7 @@ class SettingsActivity : Activity() {
         resources.updateConfiguration(config, resources.displayMetrics)
     }
 
-    private fun sectionTitle(context: android.content.Context, text: String): android.widget.TextView =
+    private fun sectionTitle(context: Activity, text: String): android.widget.TextView =
         Ui.label(context, text).apply {
             setPadding(0, Ui.dp(context, 16), 0, Ui.dp(context, 6))
         }

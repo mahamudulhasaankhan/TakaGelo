@@ -236,7 +236,7 @@ object DriveBackup {
                         '\\' -> '\\'
                         '/' -> '/'
                         'b' -> '\b'
-                        'f' -> '\f'
+                        'f' -> '\u000C'
                         'n' -> '\n'
                         'r' -> '\r'
                         't' -> '\t'
@@ -271,7 +271,7 @@ object DriveBackup {
             while (pos < json.length && json[pos].isWhitespace()) pos++
         }
 
-        private fun peek(): Char = if (pos < json.length) json[pos] else 0
+        private fun peek(): Char = if (pos < json.length) json[pos] else '\u0000'
 
         private fun expect(c: Char) {
             skipWhitespace()

@@ -10,6 +10,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.takagelo.framework.TkTheme
 import com.takagelo.framework.Ui
 
 /**
@@ -38,7 +39,7 @@ object MapLocationPicker {
             text = "লোকেশন বেছে নিন"
             textSize = 18f
             setTypeface(android.graphics.Typeface.DEFAULT_BOLD)
-            setTextColor(TkTheme.TEXT_PRIMARY_LIGHT)
+            setTextColor(TkTheme.textPrimary(activity))
             setPadding(0, 0, 0, Ui.dp(activity, 16))
         })
 
@@ -56,7 +57,7 @@ object MapLocationPicker {
         root.addView(TextView(activity).apply {
             text = "ল্যাঙ্গিটিউড / লন্ডিটিউড লিখুন"
             textSize = 14f
-            setTextColor(TkTheme.TEXT_SECONDARY_LIGHT)
+            setTextColor(TkTheme.textSecondary(activity))
             setPadding(0, Ui.dp(activity, 12), 0, Ui.dp(activity, 4))
         })
 

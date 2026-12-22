@@ -67,7 +67,7 @@ object PinLock {
         if (!isEnabled(context) || sessionUnlocked) return false
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val lastActive = prefs.getLong(LAST_ACTIVE_KEY, 0)
-        if (lastActive == 0) return true // কখনো অ্যাক্টিভ নেই → লক
+        if (lastActive == 0L) return true // কখনো অ্যাক্টিভ নেই → লক
         val elapsed = System.currentTimeMillis() - lastActive
         return elapsed > AUTO_LOCK_MINUTES * 60 * 1000
     }

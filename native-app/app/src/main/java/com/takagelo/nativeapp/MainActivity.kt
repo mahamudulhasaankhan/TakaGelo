@@ -138,7 +138,7 @@ class MainActivity : Activity() {
         if (::accountDao.isInitialized) refresh()
         // অটো-লক টাইমআউট চেক
         if (PinLock.isEnabled(this) && PinLock.isAutoLocked(this)) {
-            sessionUnlocked = false
+            PinLock.sessionUnlocked = false
             startActivity(Intent(this, LockActivity::class.java))
             finish()
             return
@@ -159,6 +159,8 @@ class MainActivity : Activity() {
             if (hide) Money.masked(defaultCurrency) else Money.format(minor, defaultCurrency)
 
         val accounts = accountDao.allActive()
+        val categories = CategoryDao(DbHelper(this)).allActive()
+        val categoriesById = categories.associateBy { it.id }
         val transactions = transactionDao.allActive()
         val currencyOf = accounts.associate { it.id to it.currency }
         val now = System.currentTimeMillis()
@@ -212,12 +214,12 @@ class MainActivity : Activity() {
             amounts.addView(TextView(this).apply {
                 text = if (hide) Money.masked(defaultCurrency) else Money.format(income, defaultCurrency)
                 textSize = 13f
-                setTextColor(android.graphics.Color.parseColor("#2E7D32"))
+                setTextColor(com.takagelo.framework.TkTheme.INCOME)
             })
             amounts.addView(TextView(this).apply {
                 text = if (hide) Money.masked(defaultCurrency) else Money.format(expense, defaultCurrency)
                 textSize = 13f
-                setTextColor(android.graphics.Color.parseColor("#C62828"))
+                setTextColor(com.takagelo.framework.TkTheme.EXPENSE)
             })
             container.addView(
                 TkList.row(
@@ -235,6 +237,139 @@ class MainActivity : Activity() {
                 }
             )
             if (index < periods.size - 1) container.addView(TkList.divider(this))
+        }
+
+        // Additional configurable Home overview widgets (LayoutEditorActivity)
+        val extra = findViewById<LinearLayout>(R.id.extraWidgets)
+        extra.removeAllViews()
+        val layoutOrder = com.takagelo.nativeapp.ui.manage.LayoutEditorActivity.loadOrder(this)
+        val totalAsset = accounts.filter { it.visible && it.parentId == "0" }.sumOf { acc ->
+            convert(BalanceCalculator.displayBalance(acc, accounts, transactions), acc.currency)
+        }
+        val accountsById = accounts.associateBy { it.id }
+        val txDateFmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)
+
+        for (widgetId in layoutOrder) {
+            if (!com.takagelo.nativeapp.ui.manage.LayoutEditorActivity.isEnabled(this, widgetId)) continue
+            when (widgetId) {
+                com.takagelo.nativeapp.ui.manage.LayoutEditorActivity.W_ASSET_SUMMARY -> {
+                    val card = TkList.cardList(this)
+                    val valView = TextView(this).apply {
+                        text = fmt(totalAsset)
+                        textSize = 18f
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        setTextColor(com.takagelo.framework.TkTheme.textPrimary(this@MainActivity))
+                    }
+                    card.addView(TkList.row(this, "Total Net Asset", "${accounts.count { it.visible }} active accounts", after = valView, chevron = true) {
+                        startActivity(Intent(this@MainActivity, AccountsActivity::class.java))
+                    })
+                    extra.addView(card)
+                }
+                com.takagelo.nativeapp.ui.manage.LayoutEditorActivity.W_ACCOUNT_BALANCES -> {
+                    val visibleRoots = accounts.filter { it.visible && it.parentId == "0" }
+                    if (visibleRoots.isNotEmpty()) {
+                        extra.addView(TkList.blockTitle(this, "Accounts"))
+                        val card = TkList.cardList(this)
+                        visibleRoots.take(6).forEachIndexed { idx, acc ->
+                            val bal = BalanceCalculator.displayBalance(acc, accounts, transactions)
+                            val balView = TextView(this).apply {
+                                text = if (hide) Money.masked(acc.currency) else Money.format(bal, acc.currency)
+                                textSize = 14f
+                                setTextColor(com.takagelo.framework.TkTheme.textPrimary(this@MainActivity))
+                            }
+                            card.addView(TkList.row(this, acc.name, acc.currency, media = TkList.categoryIcon(this, acc.name, 34), after = balView, chevron = true) {
+                                startActivity(Intent(this@MainActivity, com.takagelo.nativeapp.ui.manage.ReconciliationActivity::class.java).putExtra("account_id", acc.id))
+                            })
+                            if (idx < minOf(visibleRoots.size, 6) - 1) card.addView(TkList.divider(this))
+                        }
+                        extra.addView(card)
+                    }
+                }
+                com.takagelo.nativeapp.ui.manage.LayoutEditorActivity.W_RECENT_TX -> {
+                    val recent = transactions.sortedByDescending { it.time }.take(5)
+                    if (recent.isNotEmpty()) {
+                        extra.addView(TkList.blockTitle(this, "Recent Transactions"))
+                        val card = TkList.cardList(this)
+                        recent.forEachIndexed { idx, tx ->
+                            val catName = categoriesById[tx.categoryId]?.name ?: when (tx.type) {
+                                TxType.INCOME -> "Income"
+                                TxType.TRANSFER -> "Transfer"
+                                TxType.MODIFY_BALANCE -> "Balance"
+                                else -> "Expense"
+                            }
+                            val acc = accountsById[tx.sourceAccountId]
+                            val cur = acc?.currency ?: defaultCurrency
+                            val dateStr = java.time.Instant.ofEpochMilli(tx.time).atZone(zone).toLocalDate().format(txDateFmt)
+                            val amtView = TextView(this).apply {
+                                text = if (hide) Money.masked(cur) else Money.format(tx.sourceAmountMinor, cur)
+                                textSize = 14f
+                                setTextColor(when (tx.type) {
+                                    TxType.INCOME -> com.takagelo.framework.TkTheme.INCOME
+                                    TxType.EXPENSE -> com.takagelo.framework.TkTheme.EXPENSE
+                                    else -> com.takagelo.framework.TkTheme.textPrimary(this@MainActivity)
+                                })
+                            }
+                            card.addView(TkList.row(this, catName, "${acc?.name ?: ""} · $dateStr", media = TkList.categoryIcon(this, catName, 34), after = amtView, chevron = true) {
+                                startActivity(Intent(this@MainActivity, TransactionEditActivity::class.java).putExtra("tx_id", tx.id))
+                            })
+                            if (idx < recent.size - 1) card.addView(TkList.divider(this))
+                        }
+                        extra.addView(card)
+                    }
+                }
+                com.takagelo.nativeapp.ui.manage.LayoutEditorActivity.W_CATEGORY_RANKING -> {
+                    val slices = com.takagelo.nativeapp.domain.StatisticsCalculator.byCategory(
+                        transactions, accountsById, categoriesById, monthRange.first, monthRange.second, TxType.EXPENSE, ::convert
+                    ).take(5)
+                    if (slices.isNotEmpty()) {
+                        extra.addView(TkList.blockTitle(this, "Top Expense Categories"))
+                        val card = TkList.cardList(this)
+                        val totalExp = slices.sumOf { kotlin.math.abs(it.amountMinor) }.coerceAtLeast(1L)
+                        slices.forEachIndexed { idx, slice ->
+                            val pct = (kotlin.math.abs(slice.amountMinor) * 100 / totalExp).toInt()
+                            val amtView = TextView(this).apply {
+                                text = "${fmt(slice.amountMinor)} ($pct%)"
+                                textSize = 13f
+                                setTextColor(com.takagelo.framework.TkTheme.EXPENSE)
+                            }
+                            card.addView(TkList.row(this, slice.label, media = TkList.categoryIcon(this, slice.label, 32), after = amtView, chevron = false))
+                            if (idx < slices.size - 1) card.addView(TkList.divider(this))
+                        }
+                        extra.addView(card)
+                    }
+                }
+                com.takagelo.nativeapp.ui.manage.LayoutEditorActivity.W_EXPENSE_PROGRESS -> {
+                    val card = TkList.cardList(this).apply {
+                        setPadding(Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 12), Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 12))
+                    }
+                    val pct = if (monthIncome > 0) ((monthExpense * 100) / monthIncome).toInt().coerceIn(0, 100) else 0
+                    card.addView(TextView(this).apply {
+                        text = "Monthly Expense / Income: $pct%"
+                        textSize = 14f
+                        setTextColor(com.takagelo.framework.TkTheme.textPrimary(this@MainActivity))
+                    })
+                    card.addView(com.takagelo.framework.TkProgressBar(this).apply {
+                        setProgress(pct)
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this@MainActivity, 10)).apply {
+                            topMargin = Ui.dp(this@MainActivity, 8)
+                        }
+                    })
+                    extra.addView(card)
+                }
+                com.takagelo.nativeapp.ui.manage.LayoutEditorActivity.W_UNRECONCILED -> {
+                    val unreconciled = accounts.filter { acc ->
+                        acc.visible && transactions.any { tx ->
+                            (tx.sourceAccountId == acc.id || tx.destinationAccountId == acc.id) &&
+                                tx.time > (acc.lastReconciledTime ?: 0L)
+                        }
+                    }
+                    val card = TkList.cardList(this)
+                    card.addView(TkList.row(this, "Unreconciled Accounts", "${unreconciled.size} accounts need review", chevron = true) {
+                        startActivity(Intent(this@MainActivity, AccountsActivity::class.java))
+                    })
+                    extra.addView(card)
+                }
+            }
         }
     }
 

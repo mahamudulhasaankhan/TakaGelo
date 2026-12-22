@@ -41,7 +41,7 @@ object TkSheet {
             panel.addView(TextView(activity).apply {
                 text = title
                 textSize = 13f
-                setTextColor(TkTheme.TEXT_SECONDARY)
+                setTextColor(TkTheme.textSecondary(activity))
                 setPadding(Ui.dp(activity, 20), Ui.dp(activity, 8), Ui.dp(activity, 20), Ui.dp(activity, 4))
             })
         }

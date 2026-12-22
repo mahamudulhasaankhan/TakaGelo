@@ -31,7 +31,7 @@ class LockActivity : Activity() {
                     Toast.makeText(this, "Biometric failed: $err", Toast.LENGTH_SHORT).show()
                 })
             })
-            root.addView(Ui.divider(this))
+            root.addView(com.takagelo.framework.TkList.divider(this))
         }
 
         val pinInput = Ui.field(

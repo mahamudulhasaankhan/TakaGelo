@@ -1,12 +1,12 @@
 package com.takagelo.nativeapp.ui.widget
 
 import android.app.Activity
-import android.view.View
-import android.view.ViewGroup
+import android.graphics.Color
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import com.takagelo.framework.TkList
+import com.takagelo.framework.TkSheet
+import com.takagelo.framework.TkTheme
 import com.takagelo.framework.Ui
 
 /**
@@ -47,17 +47,19 @@ object CategoryTreePickerSheet {
             text = "ক্যাটাগরি বেছে নিন"
             textSize = 18f
             setTypeface(android.graphics.Typeface.DEFAULT_BOLD)
-            setTextColor(TkTheme.TEXT_PRIMARY_LIGHT)
+            setTextColor(TkTheme.textPrimary(activity))
             setPadding(0, 0, 0, Ui.dp(activity, 16))
         })
+
+        var dialog: android.app.Dialog? = null
 
         // রুট ক্যাটাগরি
         if (rootCategories.isNotEmpty()) {
             panel.addView(TextView(activity).apply {
-                text = "মುಖ্য বিভাগ"
+                text = "মুখ্য বিভাগ"
                 textSize = 14f
                 setTypeface(android.graphics.Typeface.DEFAULT_BOLD)
-                setTextColor(TkTheme.TEXT_SECONDARY_LIGHT)
+                setTextColor(TkTheme.textSecondary(activity))
                 setPadding(0, Ui.dp(activity, 8), 0, Ui.dp(activity, 4))
             })
             for (cat in rootCategories) {
@@ -65,14 +67,15 @@ object CategoryTreePickerSheet {
                 val row = TkList.row(
                     context = activity,
                     title = cat.name,
-                    media = null,
+                    media = TkList.categoryIcon(activity, cat.name, 32),
                     chevron = false,
                     onClick = {
+                        dialog?.dismiss()
                         onSelect(cat.id)
                     }
                 )
                 if (selected) {
-                    row.setBackgroundColor(0xFFE3F2FD)
+                    row.setBackgroundColor(TkTheme.selectedRowBg(activity))
                 }
                 panel.addView(row)
             }
@@ -84,28 +87,29 @@ object CategoryTreePickerSheet {
                 text = "উপ-বিভাগ"
                 textSize = 14f
                 setTypeface(android.graphics.Typeface.DEFAULT_BOLD)
-                setTextColor(TkTheme.TEXT_SECONDARY_LIGHT)
+                setTextColor(TkTheme.textSecondary(activity))
                 setPadding(0, Ui.dp(activity, 16), 0, Ui.dp(activity, 4))
             })
             for (cat in subCategories) {
                 val selected = cat.id == selectedId
                 val row = TkList.row(
                     context = activity,
-                    title = "  ${cat.name}",
-                    media = null,
+                    title = "  ↳ ${cat.name}",
+                    media = TkList.categoryIcon(activity, cat.name, 28),
                     chevron = false,
                     onClick = {
+                        dialog?.dismiss()
                         onSelect(cat.id)
                     }
                 )
                 if (selected) {
-                    row.setBackgroundColor(0xFFE3F2FD)
+                    row.setBackgroundColor(TkTheme.selectedRowBg(activity))
                 }
                 panel.addView(row)
             }
         }
 
-        // ডismiss বাটন
+        // ডিসমিস বাটন
         val dismissBtn = android.widget.Button(activity).apply {
             text = "বন্ধ"
             textSize = 15f
@@ -115,7 +119,7 @@ object CategoryTreePickerSheet {
         }
         panel.addView(dismissBtn)
 
-        val dialog = com.takagelo.framework.TkSheet.show(activity, panel)
+        dialog = TkSheet.show(activity, panel)
 
         dismissBtn.setOnClickListener {
             dialog.dismiss()

@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.util.AttributeSet
 import android.view.View
 import com.takagelo.framework.TkTheme
+import kotlin.math.max
 
 /**
  * কাস্টম অ্যাসেট ট্রેন্ড چار্ট (লাইন গ্রাফ) — শুধুমাত্র Android Framework Canvas API।
@@ -36,7 +37,7 @@ class AssetTrendView @JvmOverloads constructor(
     }
 
     private val paintAxis = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = TkTheme.TEXT_SECONDARY
+        color = TkTheme.textSecondary(context)
         strokeWidth = 1f
         style = Paint.Style.STROKE
         textSize = 12f

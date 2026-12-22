@@ -123,8 +123,8 @@ object DriveOAuth {
         }
 
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val codeVerifier = prefs.getString(KEY_CODE_VERIFIER, "")
-        val clientId = prefs.getString(KEY_CLIENT_ID, "")
+        val codeVerifier = prefs.getString(KEY_CODE_VERIFIER, "").orEmpty()
+        val clientId = prefs.getString(KEY_CLIENT_ID, "").orEmpty()
         prefs.edit().remove(KEY_CODE_VERIFIER).apply()
 
         if (codeVerifier.isBlank() || clientId.isBlank()) {

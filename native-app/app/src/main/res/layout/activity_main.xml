@@ -97,6 +97,13 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
             </LinearLayout>
+
+            <!-- Additional configurable Home overview widgets (controlled by LayoutEditorActivity) -->
+            <LinearLayout
+                android:id="@+id/extraWidgets"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
         </LinearLayout>
     </ScrollView>
 

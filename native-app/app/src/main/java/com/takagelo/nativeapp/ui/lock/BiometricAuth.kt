@@ -72,13 +72,27 @@ class BiometricAuth private constructor(
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
-        val executor = Handler(Looper.getMainLooper())
-        val prompt = android.hardware.biometrics.BiometricPrompt(activity, executor,
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            onError("BiometricPrompt requires Android 9+")
+            return
+        }
+        val executor = activity.mainExecutor
+        val cancellation = android.os.CancellationSignal()
+        val prompt = android.hardware.biometrics.BiometricPrompt.Builder(activity)
+            .setTitle("Unlock TakaGelo")
+            .setSubtitle("Use your fingerprint or face to unlock")
+            .setNegativeButton("Cancel", executor) { _, _ -> onError("Cancelled") }
+            .build()
+        prompt.authenticate(
+            cancellation,
+            executor,
             object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(
                     result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult
                 ) {
                     super.onAuthenticationSucceeded(result)
+                    PinLock.sessionUnlocked = true
+                    PinLock.markActive(activity)
                     onSuccess()
                 }
 
@@ -91,13 +105,8 @@ class BiometricAuth private constructor(
                     super.onAuthenticationFailed()
                     onError("Authentication failed")
                 }
-            })
-        val promptInfo = android.hardware.biometrics.BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock TakaGelo")
-            .setSubtitle("Use your fingerprint or face to unlock")
-            .setNegativeButtonText("Cancel")
-            .build()
-        prompt.authenticate(promptInfo)
+            }
+        )
     }
 
     @Suppress("DEPRECATION")
@@ -112,9 +121,9 @@ class BiometricAuth private constructor(
                 onSuccess()
             }
 
-            override fun onAuthenticationError(errorCode: Int, errString: String) {
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                 super.onAuthenticationError(errorCode, errString)
-                onError(errString)
+                onError(errString.toString())
             }
 
             override fun onAuthenticationFailed() {
