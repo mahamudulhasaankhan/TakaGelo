@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -120,5 +121,26 @@ object TkList {
         setBackgroundResource(R.drawable.avatar_bg)
         gravity = Gravity.CENTER
         layoutParams = LinearLayout.LayoutParams(Ui.dp(context, sizeDp), Ui.dp(context, sizeDp))
+    }
+
+    /** Category icon based on category name (falls back to letter avatar). */
+    fun categoryIcon(context: Context, categoryName: String, sizeDp: Int = 40): View {
+        val iconRes = when (categoryName.lowercase()) {
+            "food", "khaba", "bazar" -> R.drawable.ic_category_food
+            "transport", "cng", "bus", "rickshaw" -> R.drawable.ic_category_transport
+            "income", "salary", "beton" -> R.drawable.ic_category_income
+            "shopping", "kina" -> R.drawable.ic_category_shopping
+            "health", "doctor", "oshudh" -> R.drawable.ic_category_health
+            "utilities", "bill", "recharge" -> R.drawable.ic_category_utilities
+            "rent", "basha" -> R.drawable.ic_category_rent
+            "education", "boi", "tuition" -> R.drawable.ic_category_education
+            else -> R.drawable.ic_category_other
+        }
+        return ImageView(context).apply {
+            setImageResource(iconRes)
+            setColorFilter(TkTheme.PRIMARY)
+            layoutParams = LinearLayout.LayoutParams(Ui.dp(context, sizeDp), Ui.dp(context, sizeDp))
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+        }
     }
 }

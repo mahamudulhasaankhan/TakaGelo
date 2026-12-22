@@ -517,8 +517,12 @@ class TransactionListActivity : Activity() {
 
             view.findViewById<TextView>(R.id.rowTitle).text = title
             view.findViewById<TextView>(R.id.rowSubtitle).text = subtitle
-            view.findViewById<TextView>(R.id.rowAvatar).text =
-                (categoryName?.firstOrNull() ?: typeName.firstOrNull() ?: '?').uppercaseChar().toString()
+            val avatarView = view.findViewById<TextView>(R.id.rowAvatar)
+            val iconView = TkList.categoryIcon(this@TransactionListActivity, categoryName ?: typeName)
+            avatarView.visibility = View.GONE
+            val parent = avatarView.parent as? ViewGroup
+            parent?.removeView(avatarView)
+            parent?.addView(iconView, 0)
             val commentView = view.findViewById<TextView>(R.id.rowComment)
             if (tx.comment.isNotBlank()) {
                 commentView.text = tx.comment

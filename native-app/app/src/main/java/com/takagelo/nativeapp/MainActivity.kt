@@ -10,6 +10,7 @@ import android.widget.TextView
 import com.takagelo.nativeapp.data.AccountDao
 import com.takagelo.nativeapp.data.CategoryDao
 import com.takagelo.nativeapp.data.DbHelper
+import com.takagelo.nativeapp.data.TemplateDao
 import com.takagelo.nativeapp.data.TransactionDao
 import com.takagelo.nativeapp.data.newId
 import com.takagelo.nativeapp.domain.BalanceCalculator
@@ -73,14 +74,29 @@ class MainActivity : Activity() {
         findViewById<LinearLayout>(R.id.tabAdd).setOnClickListener {
             startActivity(Intent(this, TransactionEditActivity::class.java))
         }
-        // Long-press the center + button: action popover (web app behavior).
+        // Long-press the center + button: action popover with dynamic Templates list (web app behavior).
         findViewById<LinearLayout>(R.id.tabAdd).setOnLongClickListener { anchor ->
-            TkPopover.showMenu(this, anchor, listOf(
-                "Add transaction" to { startActivity(Intent(this, TransactionEditActivity::class.java)) },
-                "Voice input" to { startActivity(Intent(this, VoiceActivity::class.java)) },
-                "Templates" to { startActivity(Intent(this, com.takagelo.nativeapp.ui.manage.TemplatesActivity::class.java)) },
-                "Calendar" to { startActivity(Intent(this, CalendarActivity::class.java)) },
-            ))
+            val helper = DbHelper(this)
+            val templateDao = TemplateDao(helper)
+            val normalTemplates = templateDao.allActive().filter { it.templateType == 1 }
+            val menuItems = mutableListOf<Pair<String, () -> Unit>>()
+            menuItems += "Add transaction" to { startActivity(Intent(this, TransactionEditActivity::class.java)) }
+            menuItems += "Voice input" to { startActivity(Intent(this, VoiceActivity::class.java)) }
+            if (normalTemplates.isNotEmpty()) {
+                menuItems += "Templates" to {}
+                for (t in normalTemplates) {
+                    menuItems += t.name to {
+                        startActivity(
+                            Intent(this, TransactionEditActivity::class.java)
+                                .putExtra("template_id", t.id)
+                        )
+                    }
+                }
+            } else {
+                menuItems += "Templates (none)" to { startActivity(Intent(this, com.takagelo.nativeapp.ui.manage.TemplatesActivity::class.java)) }
+            }
+            menuItems += "Calendar" to { startActivity(Intent(this, CalendarActivity::class.java)) }
+            TkPopover.showMenu(this, anchor, menuItems)
             true
         }
         val pullRefresh = findViewById<TkPullRefresh>(R.id.pullRefresh)
