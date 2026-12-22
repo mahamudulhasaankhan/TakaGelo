@@ -170,6 +170,7 @@ class SettingsActivity : Activity() {
         root.addView(TkList.row(this, "About") { startActivity(Intent(this, AboutActivity::class.java)) })
         root.addView(TkList.row(this, "Preset accounts") { startActivity(Intent(this, AccountPresetPage::class.java)) })
         root.addView(TkList.row(this, "Preset categories") { startActivity(Intent(this, CategoryPresetPage::class.java)) })
+        root.addView(TkList.row(this, "Move all transactions") { startActivity(Intent(this, MoveAllTransactionsPage::class.java)) })
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()

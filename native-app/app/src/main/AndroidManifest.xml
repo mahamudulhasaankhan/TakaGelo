@@ -75,6 +75,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.manage.MoveAllTransactionsPage"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.manage.DriveSyncActivity"
             android:exported="true"
             android:launchMode="singleTask">
