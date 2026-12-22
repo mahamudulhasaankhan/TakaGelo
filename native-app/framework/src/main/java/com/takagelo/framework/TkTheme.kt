@@ -29,9 +29,10 @@ object TkTheme {
     val CHEVRON_DARK: Int = Color.parseColor("#616161")
     val SUMMARY_BG_LIGHT: Int = Color.parseColor("#EDDDCD")
     val SUMMARY_BG_DARK: Int = Color.parseColor("#7F5E4B")
-    val INCOME: Int = Color.parseColor("#2E7D32")
-    val EXPENSE: Int = Color.parseColor("#C62828")
-    val DANGER: Int = Color.parseColor("#C62828")
+    /** Web app defaults: income teal #009688, expense red #D43F3F. */
+    val INCOME: Int = Color.parseColor("#009688")
+    val EXPENSE: Int = Color.parseColor("#D43F3F")
+    val DANGER: Int = Color.parseColor("#D43F3F")
 
     /** Corner radius of cards (dp). */
     const val CARD_RADIUS_DP = 12

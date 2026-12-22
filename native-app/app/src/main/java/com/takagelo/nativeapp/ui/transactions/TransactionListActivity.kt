@@ -17,6 +17,8 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -125,6 +127,7 @@ class TransactionListActivity : Activity() {
             refresh()
         }
 
+        findViewById<Button>(R.id.filterButton).setOnClickListener { showFilterSheet() }
         findViewById<Button>(R.id.addButton).setOnClickListener {
             startActivity(android.content.Intent(this, TransactionEditActivity::class.java))
         }
@@ -252,6 +255,224 @@ class TransactionListActivity : Activity() {
         findViewById<ListView>(R.id.transactionList).invalidateViews()
     }
 
+    /** Filter transactions in a TkSheet bottom sheet (instead of all filters open at top). */
+    private fun showFilterSheet() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16))
+            setBackgroundColor(TkTheme.cardBg(this))
+        }
+
+        panel.addView(TextView(this).apply {
+            text = "Filter transactions"
+            textSize = 16f
+            setTypeface(android.graphics.Typeface.DEFAULT_BOLD)
+            setTextColor(TkTheme.textPrimary(this))
+            setPadding(0, 0, 0, Ui.dp(this, 12))
+        })
+
+        // ----- TYPE -----
+        panel.addView(TextView(this).apply {
+            text = "TYPE"
+            textSize = 12f
+            setTextColor(TkTheme.textSecondary(this))
+            setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4))
+        })
+        val typeGroup = RadioGroup(this)
+        val typeLabels = listOf("All types", "Expense", "Income", "Transfer")
+        for ((i, label) in typeLabels.withIndex()) {
+            val rb = RadioButton(this).apply {
+                text = label
+                textSize = 15f
+                setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6))
+                setTextColor(TkTheme.textPrimary(this))
+                isChecked = when (i) {
+                    0 -> typeFilter == null
+                    1 -> typeFilter == TxType.EXPENSE
+                    2 -> typeFilter == TxType.INCOME
+                    3 -> typeFilter == TxType.TRANSFER
+                    else -> false
+                }
+            }
+            typeGroup.addView(rb)
+        }
+        panel.addView(typeGroup)
+
+        // ----- ACCOUNT -----
+        panel.addView(TextView(this).apply {
+            text = "ACCOUNT"
+            textSize = 12f
+            setTextColor(TkTheme.textSecondary(this))
+            setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4))
+        })
+        val accountGroup = RadioGroup(this)
+        val accounts = accountDao.allActive().filter { it.visible }
+        val accountAllRb = RadioButton(this).apply {
+            text = "All accounts"
+            textSize = 15f
+            setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6))
+            setTextColor(TkTheme.textPrimary(this))
+            isChecked = accountFilterId == null
+        }
+        accountGroup.addView(accountAllRb)
+        for (a in accounts) {
+            val rb = RadioButton(this).apply {
+                text = a.name
+                textSize = 15f
+                setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6))
+                setTextColor(TkTheme.textPrimary(this))
+                isChecked = accountFilterId == a.id
+            }
+            accountGroup.addView(rb)
+        }
+        panel.addView(accountGroup)
+
+        // ----- TAG -----
+        panel.addView(TextView(this).apply {
+            text = "TAG"
+            textSize = 12f
+            setTextColor(TkTheme.textSecondary(this))
+            setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4))
+        })
+        val tagGroup = RadioGroup(this)
+        val tagAllRb = RadioButton(this).apply {
+            text = "All tags"
+            textSize = 15f
+            setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6))
+            setTextColor(TkTheme.textPrimary(this))
+            isChecked = tagFilterId == null
+        }
+        tagGroup.addView(tagAllRb)
+        for (t in tags) {
+            val rb = RadioButton(this).apply {
+                text = t.name
+                textSize = 15f
+                setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6))
+                setTextColor(TkTheme.textPrimary(this))
+                isChecked = tagFilterId == t.id
+            }
+            tagGroup.addView(rb)
+        }
+        panel.addView(tagGroup)
+
+        // ----- AMOUNT RANGE -----
+        panel.addView(TextView(this).apply {
+            text = "AMOUNT RANGE"
+            textSize = 12f
+            setTextColor(TkTheme.textSecondary(this))
+            setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4))
+        })
+        val amountRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val minInput = EditText(this).apply {
+            hint = "Min"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(minMinor?.let { Money.format(it, "BDT") } ?: "")
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8))
+            background = context.getDrawable(R.drawable.input_bg)
+            textSize = 14f
+            setTextColor(TkTheme.textPrimary(this))
+        }
+        val maxInput = EditText(this).apply {
+            hint = "Max"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(maxMinor?.let { Money.format(it, "BDT") } ?: "")
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8))
+            background = context.getDrawable(R.drawable.input_bg)
+            textSize = 14f
+            setTextColor(TkTheme.textPrimary(this))
+        }
+        amountRow.addView(minInput)
+        amountRow.addView(maxInput)
+        panel.addView(amountRow)
+
+        // ----- PICTURES ONLY -----
+        val picturesCheck = CheckBox(this).apply {
+            text = "Pictures only"
+            textSize = 15f
+            setTextColor(TkTheme.textPrimary(this))
+            isChecked = onlyPictures
+            setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8))
+        }
+        panel.addView(picturesCheck)
+
+        // Divider
+        panel.addView(TkList.divider(this))
+
+        // ----- BUTTONS -----
+        val buttonRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.END
+        }
+        val resetBtn = Button(this).apply {
+            text = "Reset"
+            textSize = 14f
+            setTextColor(TkTheme.textSecondary(this))
+            background = null
+            setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8))
+        }
+        val cancelBtn = Button(this).apply {
+            text = "Cancel"
+            textSize = 14f
+            setTextColor(TkTheme.textSecondary(this))
+            background = null
+            setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8))
+        }
+        val applyBtn = Button(this).apply {
+            text = "Apply"
+            textSize = 14f
+            setTextColor(android.graphics.Color.WHITE)
+            background = context.getDrawable(R.drawable.button_primary)
+            setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8))
+        }
+        buttonRow.addView(resetBtn)
+        buttonRow.addView(cancelBtn)
+        buttonRow.addView(applyBtn)
+        panel.addView(buttonRow)
+
+        val dialog = TkSheet.show(this, panel)
+
+        fun selectedIndex(group: RadioGroup): Int {
+            for (i in 0 until group.childCount) {
+                if (group.getChildAt(i) is RadioButton && (group.getChildAt(i) as RadioButton).isChecked) return i
+            }
+            return 0
+        }
+
+        resetBtn.setOnClickListener {
+            (0 until typeGroup.childCount).forEach { i ->
+                (typeGroup.getChildAt(i) as RadioButton).isChecked = (i == 0)
+            }
+            accountAllRb.isChecked = true
+            tagAllRb.isChecked = true
+            minInput.setText("")
+            maxInput.setText("")
+            picturesCheck.isChecked = false
+        }
+
+        cancelBtn.setOnClickListener { dialog.dismiss() }
+
+        applyBtn.setOnClickListener {
+            val typeIdx = selectedIndex(typeGroup)
+            typeFilter = when (typeIdx) {
+                1 -> TxType.EXPENSE
+                2 -> TxType.INCOME
+                3 -> TxType.TRANSFER
+                else -> null
+            }
+            accountFilterId = if (accountAllRb.isChecked) null else accounts[selectedIndex(accountGroup) - 1].id
+            tagFilterId = if (tagAllRb.isChecked) null else tags[selectedIndex(tagGroup) - 1].id
+            minMinor = Money.parse(minInput.text.toString())
+            maxMinor = Money.parse(maxInput.text.toString())
+            onlyPictures = picturesCheck.isChecked
+            dialog.dismiss()
+            refresh()
+        }
+    }
+
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     private inner class RowAdapter : BaseAdapter() {
@@ -329,9 +550,9 @@ class TransactionListActivity : Activity() {
             }
             amountView.setTextColor(
                 when (tx.type) {
-                    TxType.INCOME -> Color.parseColor("#2E7D32")
-                    TxType.EXPENSE -> Color.parseColor("#C62828")
-                    else -> Color.BLACK
+                    TxType.INCOME -> TkTheme.INCOME
+                    TxType.EXPENSE -> TkTheme.EXPENSE
+                    else -> TkTheme.TEXT_PRIMARY_LIGHT
                 }
             )
             return view
