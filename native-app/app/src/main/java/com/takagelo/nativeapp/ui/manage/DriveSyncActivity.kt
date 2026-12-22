@@ -1,28 +1,25 @@
 package com.takagelo.nativeapp.ui.manage
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
-import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import com.takagelo.nativeapp.data.DbHelper
+import com.takagelo.framework.LabeledInput
 import com.takagelo.framework.Ui
-import java.io.File
-import java.io.FileOutputStream
-import java.io.FileInputStream
 
 /**
  * গুগেল ড্রাইভ সিঙ্ক স্ক্রিন।
  *
- * पूर्व condition: Google Cloud Console-এ একটি ওয়েব অপ্লিকেশন ওঅথ ক্লায়েন্ট তৈরি করে
- * ক্লায়েন্ট আইডি নিতে হবে। এখানে `GOOGLE_CLIENT_ID` কনস্ট্যান্টে বসাতে হবে।
+ * Google Cloud Console-এ একটি ওয়েব অপ্লিকেশন ওঅথ ক্লায়েন্ট তৈরি করে ক্লায়েন্ট আইডি নিতে হবে।
+ * এই স্ক্রিনে আইডি লিখে সেভ করলে ওই সেশনেই সাইন ইন করা যাবে।
  */
 class DriveSyncActivity : Activity() {
 
-    // ⚠️ আপনার Google Cloud Console-এ পাওয়া ওয়েব অপ্লিকেশন ক্লায়েন্ট আইডি এখানে বসান।
-    private const val GOOGLE_CLIENT_ID = ""
+    private const val PREFS = "drive_sync_prefs"
+    private const val KEY_CLIENT_ID = "drive_client_id"
 
     private lateinit var dbHelper: DbHelper
 
@@ -33,6 +30,22 @@ class DriveSyncActivity : Activity() {
         Ui.installTopBar(this, "Google Drive Sync")
 
         val root = Ui.screenRoot(this)
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        // ----- ক্লায়েন্ট আইডি সেকশন -----
+        root.addView(Ui.label(this, "গুগেল ক্লায়েন্ট আইডি"))
+        val clientIdInput = LabeledInput(this, "ক্লায়েন্ট আইডি", "অ্যাপসের ওয়েব ক্লায়েন্ট আইডি বসান")
+        clientIdInput.setText(prefs.getString(KEY_CLIENT_ID, ""))
+        root.addView(clientIdInput)
+        root.addView(Ui.button(this, "ক্লায়েন্ট আইডি সেভ করুন") {
+            val id = clientIdInput.text()
+            if (id.isBlank()) {
+                Toast.makeText(this@DriveSyncActivity, "ক্লায়েন্ট আইডি খালি থাকতে পারবে না", Toast.LENGTH_SHORT).show()
+                return@button
+            }
+            prefs.edit().putString(KEY_CLIENT_ID, id).apply()
+            Toast.makeText(this@DriveSyncActivity, "ক্লায়েন্ট আইডি সেভ করা হয়েছে", Toast.LENGTH_SHORT).show()
+        })
 
         root.addView(Ui.label(this, "অ্যাক্সেস টোকেন"))
         val statusText = TextView(this).apply {
@@ -42,11 +55,12 @@ class DriveSyncActivity : Activity() {
         root.addView(statusText)
 
         root.addView(Ui.button(this, "গুগল অ্যাকাউন্টে সাইন ইন করুন") {
-            if (GOOGLE_CLIENT_ID.isBlank()) {
-                Toast.makeText(this@DriveSyncActivity, "GOOGLE_CLIENT_ID কনফিগার করুন", Toast.LENGTH_LONG).show()
+            val clientId = prefs.getString(KEY_CLIENT_ID, "")
+            if (clientId.isBlank()) {
+                Toast.makeText(this@DriveSyncActivity, "প্রথমে ক্লায়েন্ট আইডি সেভ করুন", Toast.LENGTH_LONG).show()
                 return@button
             }
-            DriveOAuth.startAuth(this@DriveSyncActivity, GOOGLE_CLIENT_ID) { success ->
+            DriveOAuth.startAuth(this@DriveSyncActivity, clientId) { success ->
                 if (success) {
                     statusText.text = "সংযুক্ত — টোকেন সেভ করা হয়েছে"
                     Toast.makeText(this@DriveSyncActivity, "সাইন ইন সফল", Toast.LENGTH_SHORT).show()
@@ -54,7 +68,6 @@ class DriveSyncActivity : Activity() {
                     statusText.text = "সংযুক্ত নেই"
                     Toast.makeText(this@DriveSyncActivity, "সাইন ইন ব্যর্থ", Toast.LENGTH_SHORT).show()
                 }
-                // ফিরে আসতে মূল ভিউ সেট করা প্রয়োজন (WebView চলে গিয়েছে)
                 recreate()
             }
         })
