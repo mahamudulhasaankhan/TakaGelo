@@ -16,6 +16,15 @@ object DriveClient {
     private const val BACKUP_FOLDER_NAME = "TakaGelo Backup"
     private const val BACKUP_FILE_NAME = "takagelo-backup.json"
 
+    /** গুগেল ড্রাইভ থেকে ত্রুটো বার্তা निकाली। */
+    private fun errorBody(conn: HttpURLConnection): String {
+        return try {
+            conn.errorStream.use { it -> it.readBytes().toString(Charsets.UTF_8) }
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
     private fun authorizedFetch(method: String, urlString: String, accessToken: String, body: ByteArray? = null,
                                  extraHeaders: Map<String, String> = emptyMap()): String {
         val url = URL(urlString)
@@ -34,7 +43,15 @@ object DriveClient {
             conn.outputStream.use { out -> out.write(body) }
         }
 
-        return conn.inputStream.use { is -> is.readBytes().toString(Charsets.UTF_8) }
+        val code = conn.responseCode
+        val response = if (code >= 200 && code < 300) {
+            conn.inputStream.use { is -> is.readBytes().toString(Charsets.UTF_8) }
+        } else {
+            val err = errorBody(conn)
+            throw RuntimeException("Google Drive API error ($code): $err")
+        }
+        conn.disconnect()
+        return response
     }
 
     private fun postMultipart(urlString: String, accessToken: String, metadata: String, content: String): String {
@@ -51,7 +68,15 @@ object DriveClient {
         conn.setRequestProperty("Content-Length", body.size.toString())
         conn.outputStream.use { out -> out.write(body) }
 
-        return conn.inputStream.use { is -> is.readBytes().toString(Charsets.UTF_8) }
+        val code = conn.responseCode
+        val response = if (code >= 200 && code < 300) {
+            conn.inputStream.use { is -> is.readBytes().toString(Charsets.UTF_8) }
+        } else {
+            val err = errorBody(conn)
+            throw RuntimeException("Google Drive upload error ($code): $err")
+        }
+        conn.disconnect()
+        return response
     }
 
     private fun buildMultipartBody(boundary: String, metadata: String, content: String): ByteArray {
