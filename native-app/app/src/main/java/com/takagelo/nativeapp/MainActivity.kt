@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import com.takagelo.nativeapp.data.AccountDao
 import com.takagelo.nativeapp.data.CategoryDao
 import com.takagelo.nativeapp.data.DbHelper
@@ -72,17 +73,26 @@ class MainActivity : Activity() {
         findViewById<LinearLayout>(R.id.tabAccounts).setOnClickListener {
             startActivity(Intent(this, AccountsActivity::class.java))
         }
+        // Center + button: mode switch (add / mic / keyboard)
         findViewById<LinearLayout>(R.id.tabAdd).setOnClickListener {
-            startActivity(Intent(this, TransactionEditActivity::class.java))
+            val prefs = Ui.prefs(this)
+            val mode = prefs.getString("center_button_mode", "add")
+            when (mode) {
+                "add" -> startActivity(Intent(this, TransactionEditActivity::class.java))
+                "mic" -> startActivity(Intent(this, VoiceActivity::class.java))
+                "keyboard" -> startActivity(Intent(this, TransactionEditActivity::class.java))
+                else -> startActivity(Intent(this, TransactionEditActivity::class.java))
+            }
         }
-        // Long-press the center + button: action popover with dynamic Templates list (web app behavior).
+        // Long-press the center + button: action popover with dynamic Templates list + mode switch (web app behavior).
         findViewById<LinearLayout>(R.id.tabAdd).setOnLongClickListener { anchor ->
             val helper = DbHelper(this)
             val templateDao = TemplateDao(helper)
             val normalTemplates = templateDao.allActive().filter { it.templateType == 1 }
             val menuItems = mutableListOf<Pair<String, () -> Unit>>()
-            menuItems += "Add transaction" to { startActivity(Intent(this, TransactionEditActivity::class.java)) }
-            menuItems += "Voice input" to { startActivity(Intent(this, VoiceActivity::class.java)) }
+            menuItems += "Add transaction (keyboard)" to { startActivity(Intent(this, TransactionEditActivity::class.java)) }
+            menuItems += "Voice input (mic)" to { startActivity(Intent(this, VoiceActivity::class.java)) }
+            menuItems += "---" to {}
             if (normalTemplates.isNotEmpty()) {
                 menuItems += "Templates" to {}
                 for (t in normalTemplates) {
@@ -97,6 +107,11 @@ class MainActivity : Activity() {
                 menuItems += "Templates (none)" to { startActivity(Intent(this, com.takagelo.nativeapp.ui.manage.TemplatesActivity::class.java)) }
             }
             menuItems += "Calendar" to { startActivity(Intent(this, CalendarActivity::class.java)) }
+            menuItems += "---" to {}
+            menuItems += "Center button mode: ${modeLabel(modePrefs)}" to {
+                cycleCenterButtonMode(modePrefs)
+                toast("Center button: ${modeLabel(modePrefs)} mode")
+            }
             TkPopover.showMenu(this, anchor, menuItems)
             true
         }
@@ -233,4 +248,24 @@ class MainActivity : Activity() {
         )
         categories.forEach(categoryDao::insert)
     }
+
+    private val modePrefs by lazy { Ui.prefs(this) }
+
+    private fun modeLabel(prefs: android.content.SharedPreferences): String {
+        return when (prefs.getString("center_button_mode", "add")) {
+            "mic" -> "মাই크 (ভয়েস)"
+            else -> "কীবোর্ড (অ্যাড)"
+        }
+    }
+
+    private fun cycleCenterButtonMode(prefs: android.content.SharedPreferences) {
+        val current = prefs.getString("center_button_mode", "add")
+        val next = when (current) {
+            "add" -> "mic"
+            else -> "add"
+        }
+        prefs.edit().putString("center_button_mode", next).apply()
+    }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 }
