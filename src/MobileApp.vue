@@ -174,7 +174,9 @@ function initNativeShell(): void {
     }
 
     // Android hardware/gesture back: close overlays first, then navigate
-    // back inside the app, and only leave the app from the root page.
+    // back inside the app, and require double-back on the root page to minimize.
+    let lastBackPressedAt = 0;
+
     void CapacitorApp.addListener('backButton', ({ canGoBack }) => {
         if (isModalShowing() > 0) {
             f7ready((f7) => {
@@ -190,13 +192,31 @@ function initNativeShell(): void {
         f7ready((f7) => {
             const view = f7.views.main;
 
-            if (canGoBack && view?.router.history.length > 1) {
+            if (view && view.router.history.length > 1) {
+                lastBackPressedAt = 0;
                 view.router.back();
                 return;
             }
-        });
 
-        void CapacitorApp.minimizeApp();
+            if (canGoBack) {
+                lastBackPressedAt = 0;
+                window.history.back();
+                return;
+            }
+
+            const now = Date.now();
+            if (now - lastBackPressedAt < 2000) {
+                lastBackPressedAt = 0;
+                void CapacitorApp.minimizeApp();
+            } else {
+                lastBackPressedAt = now;
+                f7.toast.create({
+                    text: 'Press back again to exit',
+                    closeTimeout: 2000,
+                    position: 'bottom'
+                }).open();
+            }
+        });
     });
 }
 
