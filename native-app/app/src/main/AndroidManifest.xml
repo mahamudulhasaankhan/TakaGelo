@@ -67,6 +67,14 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.manage.AccountPresetPage"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.manage.CategoryPresetPage"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.manage.DriveSyncActivity"
             android:exported="true"
             android:launchMode="singleTask">

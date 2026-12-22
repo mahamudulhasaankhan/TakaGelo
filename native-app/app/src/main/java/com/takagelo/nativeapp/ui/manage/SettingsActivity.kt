@@ -168,6 +168,8 @@ class SettingsActivity : Activity() {
         root.addView(TkList.row(this, "Data & backup") { startActivity(Intent(this, DataActivity::class.java)) })
         root.addView(TkList.row(this, "Google Drive Sync") { startActivity(Intent(this, DriveSyncActivity::class.java)) })
         root.addView(TkList.row(this, "About") { startActivity(Intent(this, AboutActivity::class.java)) })
+        root.addView(TkList.row(this, "Preset accounts") { startActivity(Intent(this, AccountPresetPage::class.java)) })
+        root.addView(TkList.row(this, "Preset categories") { startActivity(Intent(this, CategoryPresetPage::class.java)) })
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
