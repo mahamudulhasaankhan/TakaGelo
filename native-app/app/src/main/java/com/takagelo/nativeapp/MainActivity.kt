@@ -20,6 +20,9 @@ import com.takagelo.nativeapp.domain.model.AccountKind
 import com.takagelo.nativeapp.domain.model.Category
 import com.takagelo.nativeapp.domain.model.CategoryType
 import com.takagelo.nativeapp.domain.model.TxType
+import com.takagelo.framework.TkList
+import com.takagelo.framework.TkPopover
+import com.takagelo.framework.TkPullRefresh
 import com.takagelo.framework.Ui
 import com.takagelo.nativeapp.ui.lock.LockActivity
 import com.takagelo.nativeapp.ui.lock.PinLock
@@ -69,6 +72,21 @@ class MainActivity : Activity() {
         }
         findViewById<LinearLayout>(R.id.tabAdd).setOnClickListener {
             startActivity(Intent(this, TransactionEditActivity::class.java))
+        }
+        // Long-press the center + button: action popover (web app behavior).
+        findViewById<LinearLayout>(R.id.tabAdd).setOnLongClickListener { anchor ->
+            TkPopover.showMenu(this, anchor, listOf(
+                "Add transaction" to { startActivity(Intent(this, TransactionEditActivity::class.java)) },
+                "Voice input" to { startActivity(Intent(this, VoiceActivity::class.java)) },
+                "Templates" to { startActivity(Intent(this, com.takagelo.nativeapp.ui.manage.TemplatesActivity::class.java)) },
+                "Calendar" to { startActivity(Intent(this, CalendarActivity::class.java)) },
+            ))
+            true
+        }
+        val pullRefresh = findViewById<TkPullRefresh>(R.id.pullRefresh)
+        pullRefresh.onRefresh = {
+            refresh()
+            pullRefresh.postDelayed({ pullRefresh.setRefreshing(false) }, 600)
         }
         findViewById<LinearLayout>(R.id.tabStatistics).setOnClickListener {
             startActivity(Intent(this, StatisticsActivity::class.java))
@@ -147,40 +165,6 @@ class MainActivity : Activity() {
         )
         periods.forEachIndexed { index, (initial, label, range) ->
             val (income, expense) = incomeExpense(range)
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 28, 0, 28)
-                setOnClickListener {
-                    startActivity(
-                        Intent(this@MainActivity, TransactionListActivity::class.java)
-                            .putExtra("date_type", label)
-                    )
-                }
-            }
-            row.addView(TextView(this).apply {
-                text = initial
-                textSize = 15f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setTextColor(android.graphics.Color.parseColor("#C67E48"))
-                setBackgroundResource(com.takagelo.framework.R.drawable.avatar_bg)
-                gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(96, 96)
-            })
-            val middle = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                setPadding(28, 0, 0, 0)
-            }
-            middle.addView(TextView(this).apply {
-                text = label; textSize = 16f
-                if (!Ui.isDark(this@MainActivity)) setTextColor(android.graphics.Color.parseColor("#212121"))
-            })
-            middle.addView(TextView(this).apply {
-                text = rangeLabel(range); textSize = 13f
-                setTextColor(android.graphics.Color.parseColor("#757575"))
-            })
-            row.addView(middle)
             val amounts = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.END
@@ -195,18 +179,22 @@ class MainActivity : Activity() {
                 textSize = 13f
                 setTextColor(android.graphics.Color.parseColor("#C62828"))
             })
-            row.addView(amounts)
-            row.addView(TextView(this).apply {
-                text = "  ›"; textSize = 20f
-                setTextColor(android.graphics.Color.parseColor("#BDBDBD"))
-            })
-            container.addView(row)
-            if (index < periods.size - 1) {
-                container.addView(android.view.View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
-                    setBackgroundColor(android.graphics.Color.parseColor("#EEEEEE"))
-                })
-            }
+            container.addView(
+                TkList.row(
+                    context = this,
+                    title = label,
+                    footer = rangeLabel(range),
+                    media = TkList.avatar(this, initial),
+                    after = amounts,
+                    chevron = true,
+                ) {
+                    startActivity(
+                        Intent(this@MainActivity, TransactionListActivity::class.java)
+                            .putExtra("date_type", label)
+                    )
+                }
+            )
+            if (index < periods.size - 1) container.addView(TkList.divider(this))
         }
     }
 

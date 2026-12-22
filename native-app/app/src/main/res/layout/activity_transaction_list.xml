@@ -14,15 +14,12 @@
         android:textSize="22sp"
         android:textStyle="bold" />
 
-    <EditText
+    <com.takagelo.framework.TkSearchBar
         android:id="@+id/searchInput"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:background="@drawable/input_bg"
-        android:hint="Search comment, category, account…"
-        android:inputType="text"
-        android:singleLine="true" />
+        android:hint="Search comment, category, account…" />
 
     <Spinner
         android:id="@+id/typeFilter"

@@ -31,6 +31,9 @@ import com.takagelo.nativeapp.domain.Money
 import com.takagelo.nativeapp.domain.TransactionFilter
 import com.takagelo.nativeapp.domain.model.Transaction
 import com.takagelo.nativeapp.domain.model.TxType
+import com.takagelo.framework.TkChip
+import com.takagelo.framework.TkSearchBar
+import com.takagelo.framework.TkSheet
 import com.takagelo.framework.Ui
 import java.time.Instant
 import java.time.ZoneId
@@ -105,7 +108,10 @@ class TransactionListActivity : Activity() {
             true
         }
 
-        findViewById<EditText>(R.id.searchInput).addTextChangedListener(watcher { query = it })
+        findViewById<TkSearchBar>(R.id.searchInput).setOnQueryChangedListener { value ->
+            query = value
+            refresh()
+        }
         findViewById<EditText>(R.id.minAmountInput).addTextChangedListener(watcher { minMinor = Money.parse(it) })
         findViewById<EditText>(R.id.maxAmountInput).addTextChangedListener(watcher { maxMinor = Money.parse(it) })
 
@@ -205,25 +211,16 @@ class TransactionListActivity : Activity() {
             toast("No categories yet")
             return
         }
-        val spinner = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@TransactionListActivity,
-                android.R.layout.simple_spinner_item,
-                categories.map { it.name },
-            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        TkSheet.showMenu(
+            this,
+            "Set category for ${selectedIds.size} transactions",
+            categories.map { it.name },
+        ) { index ->
+            transactionDao.batchSetCategory(selectedIds, categories[index].id)
+            toast("Category updated")
+            selectedIds.clear()
+            refresh()
         }
-        AlertDialog.Builder(this)
-            .setTitle("Set category for ${selectedIds.size} transactions")
-            .setView(spinner)
-            .setPositiveButton("Apply") { _, _ ->
-                val category = categories[spinner.selectedItemPosition]
-                transactionDao.batchSetCategory(selectedIds, category.id)
-                toast("Category updated")
-                selectedIds.clear()
-                refresh()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
     }
 
     private fun refresh() {
@@ -309,9 +306,12 @@ class TransactionListActivity : Activity() {
             }
             val tagNames = tagDao.tagsByTransaction()[tx.id]
                 ?.mapNotNull { tagId -> tagDao.tags().firstOrNull { it.id == tagId }?.name }
-            val tagsView = view.findViewById<TextView>(R.id.rowTags)
+            val tagsView = view.findViewById<LinearLayout>(R.id.rowTags)
+            tagsView.removeAllViews()
             if (!tagNames.isNullOrEmpty()) {
-                tagsView.text = tagNames.joinToString("   ") { "#$it" }
+                for (tagName in tagNames) {
+                    tagsView.addView(TkChip.create(this@TransactionListActivity, tagName))
+                }
                 tagsView.visibility = View.VISIBLE
             } else {
                 tagsView.visibility = View.GONE

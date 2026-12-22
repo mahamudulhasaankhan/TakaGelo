@@ -9,6 +9,7 @@ import android.widget.Switch
 import android.widget.Toast
 import android.text.InputType
 import com.takagelo.framework.LabeledInput
+import com.takagelo.framework.TkSwitch
 import com.takagelo.framework.Ui
 import com.takagelo.nativeapp.ui.lock.PinLock
 
@@ -22,7 +23,7 @@ class SettingsActivity : Activity() {
         val root = Ui.screenRoot(this)
         Ui.installTopBar(this, "Settings")
 
-        val darkSwitch = Switch(this).apply {
+        val darkSwitch = TkSwitch(this).apply {
             text = "Dark mode"
             isChecked = prefs.getBoolean("dark", false)
             setPadding(0, Ui.dp(this@SettingsActivity, 16), 0, Ui.dp(this@SettingsActivity, 8))
@@ -33,7 +34,7 @@ class SettingsActivity : Activity() {
         }
         root.addView(darkSwitch)
 
-        val hideSwitch = Switch(this).apply {
+        val hideSwitch = TkSwitch(this).apply {
             text = "Hide amounts"
             isChecked = prefs.getBoolean("hide_amounts", false)
             setPadding(0, Ui.dp(this@SettingsActivity, 8), 0, Ui.dp(this@SettingsActivity, 8))

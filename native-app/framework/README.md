@@ -16,6 +16,15 @@ hand-styled each time.
 | `TkTheme` | `TkTheme.kt` | Design tokens: primary `#C67E48`, page/card/divider colors (light+dark), summary-card colors, income/expense colors, radii |
 | `SegmentedControl` | `SegmentedControl.kt` | Pill segmented selector (Bars/Pie/Trend style), copper when selected |
 | `LabeledInput` | `LabeledInput.kt` | Gray uppercase header + input box + error line |
+| `TkList` | `TkList.kt` | Framework7 `f7-list` rows: card list, block titles, dividers, media/title/subtitle/footer/after/chevron rows, circular avatars |
+| `TkChip` | `TkChip.kt` | Tag chips (`f7-chip`) |
+| `TkSheet` | `TkSheet.kt` | Bottom sheet + menu rows + confirm helper (`f7-sheet`/`f7-actions`) |
+| `TkPopover` | `TkPopover.kt` | Anchored action popover (`f7-popover`) — Home center-button long-press menu |
+| `TkSearchBar` | `TkSearchBar.kt` | Search input with clear button (`f7-searchbar`) |
+| `TkSwitch` | `TkSwitch.kt` | Framework7-style toggle (green track) |
+| `TkProgressBar` | `TkProgressBar.kt` | Copper progress bar (`f7-progressbar`) |
+| `TkPullRefresh` | `TkPullRefresh.kt` | Pull-to-refresh wrapper around a ScrollView (`ptr` pages) — no AndroidX needed |
+| `TkSkeleton` | `TkSkeleton.kt` | Pulsing skeleton placeholder blocks (`skeleton-text`) |
 
 ## Resources (moved here from the app)
 
