@@ -7,7 +7,7 @@ import android.widget.EditText
 import android.widget.Toast
 import com.takagelo.nativeapp.data.AccountDao
 import com.takagelo.nativeapp.data.DbHelper
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 
 /**
  * Manual exchange rates (Phase 4): rate = default currency per 1 unit of the

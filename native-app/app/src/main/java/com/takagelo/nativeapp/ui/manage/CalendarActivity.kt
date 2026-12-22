@@ -13,7 +13,7 @@ import com.takagelo.nativeapp.data.DbHelper
 import com.takagelo.nativeapp.data.TransactionDao
 import com.takagelo.nativeapp.domain.Money
 import com.takagelo.nativeapp.domain.model.TxType
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth

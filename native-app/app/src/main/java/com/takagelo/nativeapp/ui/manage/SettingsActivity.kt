@@ -8,7 +8,8 @@ import android.widget.Spinner
 import android.widget.Switch
 import android.widget.Toast
 import android.text.InputType
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.LabeledInput
+import com.takagelo.framework.Ui
 import com.takagelo.nativeapp.ui.lock.PinLock
 
 /** Settings persisted in SharedPreferences ("ui_prefs"); theme/font apply on recreate. */
@@ -45,19 +46,18 @@ class SettingsActivity : Activity() {
 
         root.addView(Ui.label(this, "App lock PIN (6 digits)"))
         root.addView(Ui.bodyText(this, if (PinLock.isEnabled(this)) "PIN is ON — app asks for it on launch." else "PIN is OFF."))
-        val currentPinInput = Ui.field(this, "Current PIN (if changing/disabling)",
-            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        val pinType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        val currentPinInput = LabeledInput(this, "Current PIN", "If changing/disabling", pinType)
         root.addView(currentPinInput)
-        val newPinInput = Ui.field(this, "New PIN (6 digits)",
-            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        val newPinInput = LabeledInput(this, "New PIN", "6 digits", pinType)
         root.addView(newPinInput)
         root.addView(Ui.button(this, "Set / change PIN") {
-            val newPin = newPinInput.text.toString().trim()
+            val newPin = newPinInput.text()
             if (newPin.length != 6 || newPin.any { !it.isDigit() }) {
                 toast("PIN must be exactly 6 digits")
                 return@button
             }
-            if (PinLock.isEnabled(this) && !PinLock.verify(this, currentPinInput.text.toString().trim())) {
+            if (PinLock.isEnabled(this) && !PinLock.verify(this, currentPinInput.text())) {
                 toast("Current PIN is wrong")
                 return@button
             }
@@ -70,7 +70,7 @@ class SettingsActivity : Activity() {
                 toast("PIN is already off")
                 return@button
             }
-            if (!PinLock.verify(this, currentPinInput.text.toString().trim())) {
+            if (!PinLock.verify(this, currentPinInput.text())) {
                 toast("Current PIN is wrong")
                 return@button
             }

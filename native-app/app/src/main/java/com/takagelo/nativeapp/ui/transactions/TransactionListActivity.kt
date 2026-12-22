@@ -31,7 +31,7 @@ import com.takagelo.nativeapp.domain.Money
 import com.takagelo.nativeapp.domain.TransactionFilter
 import com.takagelo.nativeapp.domain.model.Transaction
 import com.takagelo.nativeapp.domain.model.TxType
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -59,6 +59,8 @@ class TransactionListActivity : Activity() {
     private var onlyPictures: Boolean = false
     private var shown: List<Transaction> = emptyList()
     private val selectedIds = mutableSetOf<String>()
+    /** Optional date range from Home period rows ("Today"/"This Week"/...). */
+    private var dateRange: Pair<Long, Long>? = null
 
     private val dateFormat: DateTimeFormatter =
         DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
@@ -68,6 +70,15 @@ class TransactionListActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_transaction_list)
         Ui.installTopBar(this, "Transactions")
+
+        val now = System.currentTimeMillis()
+        dateRange = when (intent.getStringExtra("date_type")) {
+            "Today" -> com.takagelo.nativeapp.domain.DateRanges.today(now)
+            "This Week" -> com.takagelo.nativeapp.domain.DateRanges.thisWeek(now)
+            "This Year" -> com.takagelo.nativeapp.domain.DateRanges.thisYear(now)
+            "This Month" -> com.takagelo.nativeapp.domain.DateRanges.thisMonth(now)
+            else -> null
+        }
 
         val helper = DbHelper(this)
         accountDao = AccountDao(helper)
@@ -218,8 +229,11 @@ class TransactionListActivity : Activity() {
     private fun refresh() {
         val accounts = accountDao.allActive()
         val categories = categoryDao.allActive()
+        val allTx = dateRange?.let { (start, end) ->
+            transactionDao.allActive().filter { it.time in start until end }
+        } ?: transactionDao.allActive()
         shown = TransactionFilter.filter(
-            transactions = transactionDao.allActive(),
+            transactions = allTx,
             accountsById = accounts.associateBy { it.id },
             categoriesById = categories.associateBy { it.id },
             query = query,
@@ -273,11 +287,35 @@ class TransactionListActivity : Activity() {
                 else -> typeName
             }
             if (tx.id in pictureIds) title += "  📷"
-            val date = Instant.ofEpochMilli(tx.time).atZone(ZoneId.systemDefault()).format(dateFormat)
-            val subtitle = if (tx.comment.isNotBlank()) "$date · ${tx.comment}" else date
+            val time = Instant.ofEpochMilli(tx.time).atZone(ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH))
+            val sourceName = accounts[tx.sourceAccountId]?.name ?: "?"
+            val subtitle = if (tx.type == TxType.TRANSFER) {
+                "$time · $sourceName → ${accounts[tx.destinationAccountId]?.name ?: "?"}"
+            } else {
+                "$time · $sourceName"
+            }
 
             view.findViewById<TextView>(R.id.rowTitle).text = title
             view.findViewById<TextView>(R.id.rowSubtitle).text = subtitle
+            view.findViewById<TextView>(R.id.rowAvatar).text =
+                (categoryName?.firstOrNull() ?: typeName.firstOrNull() ?: '?').uppercaseChar().toString()
+            val commentView = view.findViewById<TextView>(R.id.rowComment)
+            if (tx.comment.isNotBlank()) {
+                commentView.text = tx.comment
+                commentView.visibility = View.VISIBLE
+            } else {
+                commentView.visibility = View.GONE
+            }
+            val tagNames = tagDao.tagsByTransaction()[tx.id]
+                ?.mapNotNull { tagId -> tagDao.tags().firstOrNull { it.id == tagId }?.name }
+            val tagsView = view.findViewById<TextView>(R.id.rowTags)
+            if (!tagNames.isNullOrEmpty()) {
+                tagsView.text = tagNames.joinToString("   ") { "#$it" }
+                tagsView.visibility = View.VISIBLE
+            } else {
+                tagsView.visibility = View.GONE
+            }
 
             val amountView = view.findViewById<TextView>(R.id.rowAmount)
             val currency = accounts[tx.sourceAccountId]?.currency ?: "BDT"

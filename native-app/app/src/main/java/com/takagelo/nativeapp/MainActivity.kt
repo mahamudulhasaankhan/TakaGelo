@@ -20,7 +20,7 @@ import com.takagelo.nativeapp.domain.model.AccountKind
 import com.takagelo.nativeapp.domain.model.Category
 import com.takagelo.nativeapp.domain.model.CategoryType
 import com.takagelo.nativeapp.domain.model.TxType
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 import com.takagelo.nativeapp.ui.lock.LockActivity
 import com.takagelo.nativeapp.ui.lock.PinLock
 import com.takagelo.nativeapp.ui.manage.CalendarActivity
@@ -76,6 +76,11 @@ class MainActivity : Activity() {
         findViewById<LinearLayout>(R.id.tabSettings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        findViewById<TextView>(R.id.toggleAmount).setOnClickListener {
+            val hide = !Ui.hideAmounts(this)
+            Ui.prefs(this).edit().putBoolean("hide_amounts", hide).apply()
+            refresh()
+        }
     }
 
     override fun onResume() {
@@ -85,64 +90,123 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val hide = Ui.hideAmounts(this)
-        fun fmt(minor: Long, currency: String = "BDT"): String =
-            if (hide) Money.masked(currency) else Money.format(minor, currency)
-
-        val accounts = accountDao.allActive().filter { it.visible }
-        val transactions = transactionDao.allActive()
-
-        val totals = BalanceCalculator.totalByCurrency(accounts, transactions)
-        findViewById<TextView>(R.id.totalAsset).text =
-            if (totals.isEmpty()) fmt(0)
-            else totals.entries.joinToString("\n") { (currency, minor) -> fmt(minor, currency) }
-
-        val (monthStart, monthEnd) = DateRanges.thisMonth(System.currentTimeMillis())
-        val currencyOf = accounts.associate { it.id to it.currency }
-        val income = linkedMapOf<String, Long>()
-        val expense = linkedMapOf<String, Long>()
-        for (tx in transactions) {
-            if (tx.time < monthStart || tx.time >= monthEnd) continue
-            val currency = currencyOf[tx.sourceAccountId] ?: continue
-            when (tx.type) {
-                TxType.INCOME -> income[currency] = (income[currency] ?: 0L) + tx.sourceAmountMinor
-                TxType.EXPENSE -> expense[currency] = (expense[currency] ?: 0L) + tx.sourceAmountMinor
-            }
+        val defaultCurrency = Ui.defaultCurrency(this)
+        val rates = getSharedPreferences("exchange_rates", MODE_PRIVATE)
+        fun convert(minor: Long, currency: String): Long {
+            if (currency == defaultCurrency) return minor
+            val rate = rates.getString(currency, null)?.toDoubleOrNull() ?: return minor
+            return kotlin.math.round(minor * rate).toLong()
         }
-        fun sumLine(map: Map<String, Long>): String =
-            if (map.isEmpty()) fmt(0)
-            else map.entries.joinToString(", ") { (c, minor) -> fmt(minor, c) }
-        findViewById<TextView>(R.id.monthSummary).text =
-            "Income: ${sumLine(income)}   Expense: ${sumLine(expense)}"
+        fun fmt(minor: Long): String =
+            if (hide) Money.masked(defaultCurrency) else Money.format(minor, defaultCurrency)
 
-        val list = findViewById<LinearLayout>(R.id.accountList)
-        list.removeAllViews()
-        val rootAccounts = accounts.filter { it.parentId == "0" }
-        rootAccounts.forEachIndexed { index, account ->
-            val balance = BalanceCalculator.displayBalance(account, accounts, transactions)
-            val row = TextView(this).apply {
-                text = "${account.name}  —  ${fmt(balance, account.currency)}   ›"
-                textSize = 16f
-                setPadding(0, 12, 0, 12)
-                gravity = Gravity.START
-                setOnClickListener {
-                    startActivity(Intent(this@MainActivity, AccountsActivity::class.java))
+        val accounts = accountDao.allActive()
+        val transactions = transactionDao.allActive()
+        val currencyOf = accounts.associate { it.id to it.currency }
+        val now = System.currentTimeMillis()
+        val zone = java.time.ZoneId.systemDefault()
+
+        fun incomeExpense(range: Pair<Long, Long>): Pair<Long, Long> {
+            var income = 0L
+            var expense = 0L
+            for (tx in transactions) {
+                if (tx.time < range.first || tx.time >= range.second) continue
+                val currency = currencyOf[tx.sourceAccountId] ?: continue
+                when (tx.type) {
+                    TxType.INCOME -> income += convert(tx.sourceAmountMinor, currency)
+                    TxType.EXPENSE -> expense += convert(tx.sourceAmountMinor, currency)
                 }
             }
-            list.addView(row)
-            if (index < rootAccounts.size - 1) {
-                list.addView(android.view.View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, 1,
+            return income to expense
+        }
+
+        // Widget 1: current month overview (cream card).
+        val monthRange = DateRanges.thisMonth(now, zone)
+        val (monthIncome, monthExpense) = incomeExpense(monthRange)
+        val monthName = java.time.YearMonth.from(java.time.Instant.ofEpochMilli(now).atZone(zone))
+            .month.name.lowercase().replaceFirstChar { it.titlecase() }
+        findViewById<TextView>(R.id.monthTitle).text = "$monthName · Expense"
+        findViewById<TextView>(R.id.monthExpenseAmount).text = fmt(monthExpense)
+        findViewById<TextView>(R.id.monthIncomeLine).text = "Monthly income  ${fmt(monthIncome)}"
+        findViewById<TextView>(R.id.toggleAmount).text = if (hide) "🙈" else "👁"
+
+        // Widget 2: period income/expense rows (Today / This Week / This Month / This Year).
+        val container = findViewById<LinearLayout>(R.id.periodList)
+        container.removeAllViews()
+        val dateFmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)
+        fun rangeLabel(range: Pair<Long, Long>): String {
+            val s = java.time.Instant.ofEpochMilli(range.first).atZone(zone).toLocalDate()
+            val e = java.time.Instant.ofEpochMilli(range.second - 1).atZone(zone).toLocalDate()
+            return if (s == e) s.format(dateFmt) else "${s.format(dateFmt)} - ${e.format(dateFmt)}"
+        }
+        val periods = listOf(
+            Triple("T", "Today", DateRanges.today(now, zone)),
+            Triple("W", "This Week", DateRanges.thisWeek(now, zone)),
+            Triple("M", "This Month", monthRange),
+            Triple("Y", "This Year", DateRanges.thisYear(now, zone)),
+        )
+        periods.forEachIndexed { index, (initial, label, range) ->
+            val (income, expense) = incomeExpense(range)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 28, 0, 28)
+                setOnClickListener {
+                    startActivity(
+                        Intent(this@MainActivity, TransactionListActivity::class.java)
+                            .putExtra("date_type", label)
                     )
+                }
+            }
+            row.addView(TextView(this).apply {
+                text = initial
+                textSize = 15f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(android.graphics.Color.parseColor("#C67E48"))
+                setBackgroundResource(com.takagelo.framework.R.drawable.avatar_bg)
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(96, 96)
+            })
+            val middle = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setPadding(28, 0, 0, 0)
+            }
+            middle.addView(TextView(this).apply {
+                text = label; textSize = 16f
+                if (!Ui.isDark(this@MainActivity)) setTextColor(android.graphics.Color.parseColor("#212121"))
+            })
+            middle.addView(TextView(this).apply {
+                text = rangeLabel(range); textSize = 13f
+                setTextColor(android.graphics.Color.parseColor("#757575"))
+            })
+            row.addView(middle)
+            val amounts = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.END
+            }
+            amounts.addView(TextView(this).apply {
+                text = if (hide) Money.masked(defaultCurrency) else Money.format(income, defaultCurrency)
+                textSize = 13f
+                setTextColor(android.graphics.Color.parseColor("#2E7D32"))
+            })
+            amounts.addView(TextView(this).apply {
+                text = if (hide) Money.masked(defaultCurrency) else Money.format(expense, defaultCurrency)
+                textSize = 13f
+                setTextColor(android.graphics.Color.parseColor("#C62828"))
+            })
+            row.addView(amounts)
+            row.addView(TextView(this).apply {
+                text = "  ›"; textSize = 20f
+                setTextColor(android.graphics.Color.parseColor("#BDBDBD"))
+            })
+            container.addView(row)
+            if (index < periods.size - 1) {
+                container.addView(android.view.View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
                     setBackgroundColor(android.graphics.Color.parseColor("#EEEEEE"))
                 })
             }
-        }
-        if (list.childCount == 0) {
-            list.addView(TextView(this).apply {
-                text = "No accounts yet"
-                textSize = 16f
-            })
         }
     }
 

@@ -20,7 +20,7 @@ import com.takagelo.nativeapp.domain.model.Account
 import com.takagelo.nativeapp.domain.model.Category
 import com.takagelo.nativeapp.domain.model.CategoryType
 import com.takagelo.nativeapp.domain.model.TxType
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 import com.takagelo.nativeapp.ui.transactions.TransactionEditActivity
 import java.util.Locale
 

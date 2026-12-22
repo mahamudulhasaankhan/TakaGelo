@@ -12,7 +12,7 @@ import com.takagelo.nativeapp.data.TagDao
 import com.takagelo.nativeapp.data.newId
 import com.takagelo.nativeapp.domain.model.Tag
 import com.takagelo.nativeapp.domain.model.TagGroup
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 
 /** Tags + tag groups: add, hide/show, delete. */
 class TagsActivity : Activity() {

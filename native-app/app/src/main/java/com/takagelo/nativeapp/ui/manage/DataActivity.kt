@@ -27,7 +27,7 @@ import com.takagelo.nativeapp.domain.model.TagGroup
 import com.takagelo.nativeapp.domain.model.Template
 import com.takagelo.nativeapp.domain.model.Transaction
 import com.takagelo.nativeapp.domain.model.TxType
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat

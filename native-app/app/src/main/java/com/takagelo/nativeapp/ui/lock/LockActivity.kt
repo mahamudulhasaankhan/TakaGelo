@@ -7,7 +7,7 @@ import android.text.InputType
 import android.widget.EditText
 import android.widget.Toast
 import com.takagelo.nativeapp.MainActivity
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 
 /** PIN unlock screen shown at startup when app lock is enabled. */
 class LockActivity : Activity() {

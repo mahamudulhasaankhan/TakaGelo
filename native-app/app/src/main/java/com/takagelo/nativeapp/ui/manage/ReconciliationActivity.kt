@@ -13,7 +13,7 @@ import com.takagelo.nativeapp.domain.BalanceCalculator
 import com.takagelo.nativeapp.domain.DateRanges
 import com.takagelo.nativeapp.domain.Money
 import com.takagelo.nativeapp.domain.model.TxType
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

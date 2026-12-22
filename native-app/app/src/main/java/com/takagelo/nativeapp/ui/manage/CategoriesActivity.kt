@@ -13,7 +13,7 @@ import com.takagelo.nativeapp.data.TransactionDao
 import com.takagelo.nativeapp.data.newId
 import com.takagelo.nativeapp.domain.model.Category
 import com.takagelo.nativeapp.domain.model.CategoryType
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 
 /** Categories: add (2-level), hide/show, delete (transactions keep, category clears). */
 class CategoriesActivity : Activity() {

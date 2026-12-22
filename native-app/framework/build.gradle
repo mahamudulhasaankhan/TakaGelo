@@ -1,0 +1,22 @@
+apply plugin: "com.android.library"
+
+// TakaGelo Framework: hand-written UI components on Android framework APIs only.
+// No AndroidX / Material dependencies — this module depends on nothing but
+// the Android SDK and the Kotlin standard library (same as the app).
+android {
+    namespace = "com.takagelo.framework"
+    compileSdk = 35
+
+    defaultConfig {
+        minSdk = 26
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:2.2.10"
+}

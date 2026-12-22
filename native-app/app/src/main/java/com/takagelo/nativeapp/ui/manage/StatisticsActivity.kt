@@ -14,7 +14,8 @@ import com.takagelo.nativeapp.domain.DateRanges
 import com.takagelo.nativeapp.domain.Money
 import com.takagelo.nativeapp.domain.StatisticsCalculator
 import com.takagelo.nativeapp.domain.model.TxType
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.SegmentedControl
+import com.takagelo.framework.Ui
 import com.takagelo.nativeapp.ui.charts.HorizontalBarChartView
 import com.takagelo.nativeapp.ui.charts.PieChartView
 import com.takagelo.nativeapp.ui.charts.TrendLineChartView
@@ -36,7 +37,7 @@ class StatisticsActivity : Activity() {
 
     private lateinit var periodSpinner: Spinner
     private lateinit var groupSpinner: Spinner
-    private lateinit var chartSpinner: Spinner
+    private lateinit var chartSegmented: SegmentedControl
     private lateinit var chartContainer: LinearLayout
     private lateinit var breakdown: LinearLayout
 
@@ -58,8 +59,8 @@ class StatisticsActivity : Activity() {
         groupSpinner = Ui.spinner(this, listOf("Category (expense)", "Category (income)", "Account (net)"))
         root.addView(groupSpinner)
         root.addView(Ui.label(this, "Chart"))
-        chartSpinner = Ui.spinner(this, listOf("Bars", "Pie", "Monthly trend"))
-        root.addView(chartSpinner)
+        chartSegmented = SegmentedControl(this, listOf("Bars", "Pie", "Monthly trend")) { refresh() }
+        root.addView(chartSegmented)
 
         chartContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(chartContainer)
@@ -72,7 +73,6 @@ class StatisticsActivity : Activity() {
         }
         periodSpinner.onItemSelectedListener = listener
         groupSpinner.onItemSelectedListener = listener
-        chartSpinner.onItemSelectedListener = listener
         refresh()
     }
 
@@ -118,7 +118,7 @@ class StatisticsActivity : Activity() {
         chartContainer.removeAllViews()
         breakdown.removeAllViews()
 
-        when (chartSpinner.selectedItemPosition) {
+        when (chartSegmented.selectedIndex) {
             2 -> {
                 val points = StatisticsCalculator.monthlyTrend(transactions, accountsById, start, end, ::convert)
                 val chart = TrendLineChartView(this).apply {
@@ -145,7 +145,7 @@ class StatisticsActivity : Activity() {
                     else -> StatisticsCalculator.byCategory(transactions, accountsById, categoriesById, start, end, TxType.EXPENSE, ::convert)
                 }
                 val chartHeight = Ui.dp(this, maxOf(160, slices.take(10).size * 44))
-                if (chartSpinner.selectedItemPosition == 1) {
+                if (chartSegmented.selectedIndex == 1) {
                     val chart = PieChartView(this).apply {
                         this.slices = slices
                         formatAmount = { fmt(it) }

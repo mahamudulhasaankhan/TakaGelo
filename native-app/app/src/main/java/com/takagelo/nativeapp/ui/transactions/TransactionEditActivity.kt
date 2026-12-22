@@ -38,7 +38,7 @@ import com.takagelo.nativeapp.domain.model.Template
 import com.takagelo.nativeapp.domain.model.TemplateType
 import com.takagelo.nativeapp.domain.model.Transaction
 import com.takagelo.nativeapp.domain.model.TxType
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId

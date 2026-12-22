@@ -17,7 +17,7 @@ import com.takagelo.nativeapp.data.newId
 import com.takagelo.nativeapp.domain.BalanceCalculator
 import com.takagelo.nativeapp.domain.Money
 import com.takagelo.nativeapp.domain.model.Account
-import com.takagelo.nativeapp.ui.Ui
+import com.takagelo.framework.Ui
 
 /** Accounts: add, hide/show, reorder (up/down), delete, open reconciliation. */
 class AccountsActivity : Activity() {

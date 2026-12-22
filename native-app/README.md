@@ -1,12 +1,16 @@
 # TakaGelo Native
 
 Framework-only native Android rewrite of TakaGelo: Kotlin + Android SDK
-framework APIs, **no app dependencies** (Views/ListView, SQLiteOpenHelper,
-Canvas charts — all hand-written). Full design: `../NATIVE_APP_PLAN.md`.
+framework APIs, **no app dependencies**. UI components live in the
+`:framework` module (`framework/`, package `com.takagelo.framework`):
+`Ui` (topbar/screen/buttons/prefs), `TkTheme` (design tokens),
+`SegmentedControl`, `LabeledInput`, themes/drawables/icons. The `:app`
+module only adds screens, domain logic and data. Full design:
+`../NATIVE_APP_PLAN.md`; framework guide: `framework/README.md`.
 
 ## Status: Phase 1–4 complete — installable APK
 
-Install `app/build/outputs/apk/release/app-release.apk` (105 KB) on the phone
+Install `app/build/outputs/apk/release/app-release.apk` (130 KB) on the phone
 (Android 8.0+, arm64). Debug build: `app-debug.apk` (1.1 MB).
 
 - SQLite schema v2 (`data/DbHelper.kt`): accounts, categories, transactions,
@@ -44,7 +48,7 @@ Install `app/build/outputs/apk/release/app-release.apk` (105 KB) on the phone
   header mapping, auto-create accounts/categories), encrypted backup/restore
   (PBKDF2 + AES-GCM passphrase files via Storage Access Framework)
 - Exchange rates screen: manual rates per currency
-- Release APK currently **105 KB**, debug APK **1.1 MB** (grows with features/data)
+- Release APK currently **130 KB**, debug APK **1.1 MB** (grows with features/data)
 
 Not verified on a real device/emulator yet — first phone install is the
 physical test. See `../NATIVE_APP_PLAN.md` §9.

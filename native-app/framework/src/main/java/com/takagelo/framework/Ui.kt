@@ -1,4 +1,4 @@
-package com.takagelo.nativeapp.ui
+package com.takagelo.framework
 
 import android.app.Activity
 import android.content.Context
@@ -11,7 +11,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
-import com.takagelo.nativeapp.R
 
 /**
  * Shared UI preferences + tiny view builders for the programmatic screens.
@@ -67,9 +66,12 @@ object Ui {
         setTypeface(typeface, Typeface.BOLD)
     }
 
+    /** Framework7 block-title / input-header style: small medium-gray uppercase. */
     fun label(activity: Activity, text: String): TextView = TextView(activity).apply {
-        this.text = text
-        textSize = 14f
+        this.text = text.uppercase()
+        textSize = 12.5f
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setTextColor(android.graphics.Color.parseColor("#757575"))
         setPadding(0, dp(activity, 14), 0, dp(activity, 4))
     }
 
