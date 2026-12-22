@@ -1,0 +1,62 @@
+package com.takagelo.nativeapp.ui.lock
+
+import android.content.Context
+import android.util.Base64
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+/**
+ * 6-digit PIN app lock (Phase 4). PIN is stored only as a
+ * PBKDF2WithHmacSHA256 hash + random salt in SharedPreferences ("pin_lock").
+ * [sessionUnlocked] gates the current process only.
+ */
+object PinLock {
+
+    @Volatile var sessionUnlocked: Boolean = false
+
+    private const val PREFS = "pin_lock"
+    private const val ITERATIONS = 65_536
+    private const val SALT_BYTES = 16
+
+    fun isEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("enabled", false)
+
+    fun setPin(context: Context, pin: String) {
+        val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
+        val hash = hash(pin, salt)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("enabled", true)
+            .putString("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+            .putString("hash", Base64.encodeToString(hash, Base64.NO_WRAP))
+            .apply()
+        sessionUnlocked = true
+    }
+
+    fun disable(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .clear().apply()
+        sessionUnlocked = false
+    }
+
+    fun verify(context: Context, pin: String): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("enabled", false)) return true
+        val saltB64 = prefs.getString("salt", null) ?: return false
+        val hashB64 = prefs.getString("hash", null) ?: return false
+        val salt = Base64.decode(saltB64, Base64.NO_WRAP)
+        val expected = Base64.decode(hashB64, Base64.NO_WRAP)
+        val actual = hash(pin, salt)
+        if (actual.size != expected.size) return false
+        var diff = 0
+        for (i in actual.indices) diff = diff or (actual[i].toInt() xor expected[i].toInt())
+        if (diff == 0) sessionUnlocked = true
+        return diff == 0
+    }
+
+    private fun hash(pin: String, salt: ByteArray): ByteArray {
+        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        val spec = PBEKeySpec(pin.toCharArray(), salt, ITERATIONS, 256)
+        return factory.generateSecret(spec).encoded
+    }
+}

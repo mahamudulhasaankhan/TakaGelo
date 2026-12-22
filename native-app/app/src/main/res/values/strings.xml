@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TakaGelo Native</string>
+    <string name="home_title">TakaGelo</string>
+    <string name="home_total_asset">Total asset</string>
+    <string name="home_this_month">This month</string>
+    <string name="home_income">Income</string>
+    <string name="home_expense">Expense</string>
+    <string name="home_accounts">Accounts</string>
+</resources>
