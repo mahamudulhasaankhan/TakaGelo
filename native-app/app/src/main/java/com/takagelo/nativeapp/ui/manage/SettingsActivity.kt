@@ -153,6 +153,89 @@ class SettingsActivity : Activity() {
 
         root.addView(divider(this))
 
+        // ---------- System ---------
+        root.addView(sectionTitle(this, "System"))
+
+        root.addView(Ui.label(this, "Auto-location on save"))
+        val autoLocSwitch = TkSwitch(this).apply {
+            isChecked = prefs.getBoolean("auto_location", false)
+            setPadding(0, Ui.dp(this@SettingsActivity, 6), 0, Ui.dp(this@SettingsActivity, 6))
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("auto_location", checked).apply()
+            }
+        }
+        root.addView(TkList.row(this, "Auto-location", "Attach GPS location to new transactions", media = autoLocSwitch, chevron = false))
+
+        root.addView(Ui.label(this, "Photo quality"))
+        val photoQualities = listOf("Low", "Medium", "High")
+        val photoSpinner = Ui.spinner(this, photoQualities)
+        photoSpinner.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = Ui.dp(this@SettingsActivity, 4); bottomMargin = Ui.dp(this@SettingsActivity, 12) }
+        val currentPhoto = prefs.getString("photo_quality", "Medium")
+        photoSpinner.setSelection(photoQualities.indexOf(currentPhoto).coerceAtLeast(0))
+        photoSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                prefs.edit().putString("photo_quality", photoQualities[pos]).apply()
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(photoSpinner)
+
+        root.addView(Ui.label(this, "Income amount color"))
+        val incomeColorSpinner = Ui.spinner(this, listOf("Teal (#009688)", "Green (#2E7D32)", "Blue (#1565C0)"))
+        incomeColorSpinner.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = Ui.dp(this@SettingsActivity, 4); bottomMargin = Ui.dp(this@SettingsActivity, 12) }
+        val currentIncome = prefs.getString("income_color", "teal")
+        incomeColorSpinner.setSelection(listOf("teal", "green", "blue").indexOf(currentIncome).coerceAtLeast(0))
+        incomeColorSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                val key = listOf("teal", "green", "blue")[pos]
+                prefs.edit().putString("income_color", key).apply()
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(incomeColorSpinner)
+
+        root.addView(Ui.label(this, "Expense amount color"))
+        val expenseColorSpinner = Ui.spinner(this, listOf("Red (#D43F3F)", "Red dark (#C62828)", "Orange (#E65100)"))
+        expenseColorSpinner.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = Ui.dp(this@SettingsActivity, 4); bottomMargin = Ui.dp(this@SettingsActivity, 12) }
+        val currentExpense = prefs.getString("expense_color", "red")
+        expenseColorSpinner.setSelection(listOf("red", "red_dark", "orange").indexOf(currentExpense).coerceAtLeast(0))
+        expenseColorSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                val key = listOf("red", "red_dark", "orange")[pos]
+                prefs.edit().putString("expense_color", key).apply()
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(expenseColorSpinner)
+
+        root.addView(Ui.label(this, "Default filters"))
+        val defaultFilters = listOf("None", "Expense", "Income", "Transfer")
+        val defaultFilterSpinner = Ui.spinner(this, defaultFilters)
+        defaultFilterSpinner.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = Ui.dp(this@SettingsActivity, 4); bottomMargin = Ui.dp(this@SettingsActivity, 12) }
+        val currentFilter = prefs.getString("default_filter", "None")
+        defaultFilterSpinner.setSelection(defaultFilters.indexOf(currentFilter).coerceAtLeast(0))
+        defaultFilterSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                prefs.edit().putString("default_filter", defaultFilters[pos]).apply()
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(defaultFilterSpinner)
+
+        root.addView(divider(this))
+
         // ---------- Manage ----------
         root.addView(sectionTitle(this, "Manage"))
 
