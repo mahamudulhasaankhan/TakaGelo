@@ -52,15 +52,12 @@ object TkSheet {
                 setPadding(Ui.dp(activity, 20), Ui.dp(activity, 14), Ui.dp(activity, 20), Ui.dp(activity, 14))
                 isClickable = true
                 isFocusable = true
-            }.also { row ->
-                row.setOnClickListener {
-                    onSelect(index)
-                }
             })
         }
         val dialog = show(activity, panel)
-        items.indices.forEach { index ->
-            (panel.getChildAt(index + if (title != null) 1 else 0)).setOnClickListener {
+        items.forEachIndexed { index, _ ->
+            val row = panel.getChildAt(index + if (title != null) 1 else 0)
+            row.setOnClickListener {
                 dialog.dismiss()
                 onSelect(index)
             }
