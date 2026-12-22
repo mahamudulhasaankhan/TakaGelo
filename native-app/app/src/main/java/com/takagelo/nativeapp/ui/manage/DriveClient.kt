@@ -16,8 +16,7 @@ object DriveClient {
     private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
     private const val BACKUP_FOLDER_NAME = "TakaGelo Backup"
     private const val BACKUP_FILE_NAME = "takagelo-backup.json"
-    private const val CRLF = "
-"
+    private const val CRLF = "\r\n"
 
     private fun errorBody(conn: HttpURLConnection): String {
         return try {
@@ -136,9 +135,9 @@ object DriveClient {
     }
 
     private fun parseFirstFileId(response: String): String? {
-        val filesIdx = response.indexOf(""files"")
+        val filesIdx = response.indexOf("\"files\"")
         if (filesIdx < 0) return null
-        val idIdx = response.indexOf(""id"", filesIdx)
+        val idIdx = response.indexOf("\"id\"", filesIdx)
         if (idIdx < 0) return null
         val start = response.indexOf('"', idIdx + 5) + 1
         val end = response.indexOf('"', start)
@@ -146,7 +145,7 @@ object DriveClient {
     }
 
     private fun parseFileId(response: String): String? {
-        val idIdx = response.indexOf(""id"")
+        val idIdx = response.indexOf("\"id\"")
         if (idIdx < 0) return null
         val start = response.indexOf('"', idIdx + 5) + 1
         val end = response.indexOf('"', start)

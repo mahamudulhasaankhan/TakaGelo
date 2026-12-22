@@ -27,7 +27,6 @@ class SettingsActivity : Activity() {
         root.addView(sectionTitle(this, "Appearance"))
 
         val darkSwitch = TkSwitch(this).apply {
-            text = "Dark mode"
             isChecked = prefs.getBoolean("dark", false)
             setPadding(0, Ui.dp(this@SettingsActivity, 6), 0, Ui.dp(this@SettingsActivity, 6))
             setOnCheckedChangeListener { _, checked ->
@@ -38,7 +37,6 @@ class SettingsActivity : Activity() {
         root.addView(TkList.row(this, "Dark mode", "", media = darkSwitch, chevron = false))
 
         val hideSwitch = TkSwitch(this).apply {
-            text = "Hide amounts"
             isChecked = prefs.getBoolean("hide_amounts", false)
             setPadding(0, Ui.dp(this@SettingsActivity, 6), 0, Ui.dp(this@SettingsActivity, 6))
             setOnCheckedChangeListener { _, checked ->
@@ -138,17 +136,17 @@ class SettingsActivity : Activity() {
         // ---------- Manage ----------
         root.addView(sectionTitle(this, "Manage"))
 
-        root.addView(Ui.button(this, "Accounts") { startActivity(Intent(this, AccountsActivity::class.java)) })
-        root.addView(Ui.button(this, "Categories") { startActivity(Intent(this, CategoriesActivity::class.java)) })
-        root.addView(Ui.button(this, "Tags") { startActivity(Intent(this, TagsActivity::class.java)) })
-        root.addView(Ui.button(this, "Templates & schedules") { startActivity(Intent(this, TemplatesActivity::class.java)) })
-        root.addView(Ui.button(this, "Reconciliation statement") { startActivity(Intent(this, ReconciliationActivity::class.java)) })
-        root.addView(Ui.button(this, "Statistics") { startActivity(Intent(this, StatisticsActivity::class.java)) })
-        root.addView(Ui.button(this, "Calendar") { startActivity(Intent(this, CalendarActivity::class.java)) })
-        root.addView(Ui.button(this, "Voice input") { startActivity(Intent(this, VoiceActivity::class.java)) })
-        root.addView(Ui.button(this, "Exchange rates") { startActivity(Intent(this, ExchangeRatesActivity::class.java)) })
-        root.addView(Ui.button(this, "Data & backup") { startActivity(Intent(this, DataActivity::class.java)) })
-        root.addView(Ui.button(this, "Google Drive Sync") { startActivity(Intent(this, DriveSyncActivity::class.java)) })
+        root.addView(TkList.row(this, "Accounts") { startActivity(Intent(this, AccountsActivity::class.java)) })
+        root.addView(TkList.row(this, "Categories") { startActivity(Intent(this, CategoriesActivity::class.java)) })
+        root.addView(TkList.row(this, "Tags") { startActivity(Intent(this, TagsActivity::class.java)) })
+        root.addView(TkList.row(this, "Templates & schedules") { startActivity(Intent(this, TemplatesActivity::class.java)) })
+        root.addView(TkList.row(this, "Reconciliation statement") { startActivity(Intent(this, ReconciliationActivity::class.java)) })
+        root.addView(TkList.row(this, "Statistics") { startActivity(Intent(this, StatisticsActivity::class.java)) })
+        root.addView(TkList.row(this, "Calendar") { startActivity(Intent(this, CalendarActivity::class.java)) })
+        root.addView(TkList.row(this, "Voice input") { startActivity(Intent(this, VoiceActivity::class.java)) })
+        root.addView(TkList.row(this, "Exchange rates") { startActivity(Intent(this, ExchangeRatesActivity::class.java)) })
+        root.addView(TkList.row(this, "Data & backup") { startActivity(Intent(this, DataActivity::class.java)) })
+        root.addView(TkList.row(this, "Google Drive Sync") { startActivity(Intent(this, DriveSyncActivity::class.java)) })
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()

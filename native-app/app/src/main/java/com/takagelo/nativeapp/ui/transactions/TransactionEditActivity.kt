@@ -39,6 +39,7 @@ import com.takagelo.nativeapp.domain.model.TemplateType
 import com.takagelo.nativeapp.domain.model.Transaction
 import com.takagelo.nativeapp.domain.model.TxType
 import com.takagelo.framework.Ui
+import com.takagelo.nativeapp.ui.widget.AmountKeypad
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -121,7 +122,7 @@ class TransactionEditActivity : Activity() {
         val prefillAmount = existing?.sourceAmountMinor ?: template?.sourceAmountMinor
             ?: intent.getLongExtra("pre_amount_minor", -1L).takeIf { it >= 0 }
         if (prefillAmount != null) {
-            findViewById<EditText>(R.id.amountInput).setText(formatMinorForInput(prefillAmount))
+            (findViewById<AmountKeypad>(R.id.amountInput)).setText(formatMinorForInput(prefillAmount))
         }
         val prefillDest = existing?.destinationAmountMinor ?: template?.destinationAmountMinor
         if (prefillDest != null && prefillDest != prefillAmount) {
@@ -440,7 +441,7 @@ class TransactionEditActivity : Activity() {
     )
 
     private fun readForm(): FormData? {
-        val amountText = findViewById<EditText>(R.id.amountInput).text.toString()
+        val amountText = findViewById<AmountKeypad>(R.id.amountInput).text
         val amountMinor = Money.parse(amountText)
         if (amountMinor == null || amountMinor <= 0) {
             toast("Enter a valid amount greater than 0")
