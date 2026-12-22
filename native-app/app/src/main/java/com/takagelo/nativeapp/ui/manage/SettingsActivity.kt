@@ -11,6 +11,7 @@ import com.takagelo.framework.LabeledInput
 import com.takagelo.framework.TkList
 import com.takagelo.framework.TkSwitch
 import com.takagelo.framework.Ui
+import com.takagelo.nativeapp.ui.lock.BiometricAuth
 import com.takagelo.nativeapp.ui.lock.PinLock
 
 /** Settings persisted in SharedPreferences ("ui_prefs"); theme/font apply on recreate. */
@@ -35,6 +36,19 @@ class SettingsActivity : Activity() {
             }
         }
         root.addView(TkList.row(this, "Dark mode", "", media = darkSwitch, chevron = false))
+
+        // ---------- Biometric unlock ---------
+        val bio = BiometricAuth.create(this)
+        if (bio != null && bio.isAvailable) {
+            val bioSwitch = TkSwitch(this).apply {
+                isChecked = prefs.getBoolean("biometric_unlock", false)
+                setPadding(0, Ui.dp(this@SettingsActivity, 6), 0, Ui.dp(this@SettingsActivity, 6))
+                setOnCheckedChangeListener { _, checked ->
+                    prefs.edit().putBoolean("biometric_unlock", checked).apply()
+                }
+            }
+            root.addView(TkList.row(this, "Biometric unlock", "Fingerprint / Face ID", media = bioSwitch, chevron = false))
+        }
 
         val hideSwitch = TkSwitch(this).apply {
             isChecked = prefs.getBoolean("hide_amounts", false)

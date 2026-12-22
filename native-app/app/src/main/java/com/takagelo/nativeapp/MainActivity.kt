@@ -136,6 +136,14 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::accountDao.isInitialized) refresh()
+        // অটো-লক টাইমআউট চেক
+        if (PinLock.isEnabled(this) && PinLock.isAutoLocked(this)) {
+            sessionUnlocked = false
+            startActivity(Intent(this, LockActivity::class.java))
+            finish()
+            return
+        }
+        PinLock.markActive(this)
     }
 
     private fun refresh() {
