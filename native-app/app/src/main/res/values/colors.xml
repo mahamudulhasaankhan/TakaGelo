@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light theme colors (match web app / TkTheme) -->
+    <color name="page_bg">#F6F7F8</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="divider">#E4E4E4</color>
+    <color name="text_primary">#212121</color>
+    <color name="text_secondary">#757575</color>
+    <color name="text_tertiary">#616161</color>
+    <color name="primary">#C67E48</color>
+    <color name="background_topbar">#FFFFFF</color>
+</resources>

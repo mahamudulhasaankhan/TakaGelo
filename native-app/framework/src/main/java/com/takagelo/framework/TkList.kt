@@ -1,7 +1,6 @@
 package com.takagelo.framework
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
@@ -31,7 +30,7 @@ object TkList {
         this.text = text.uppercase()
         textSize = 12.5f
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(Color.parseColor("#757575"))
+        setTextColor(TkTheme.textSecondary(context))
         setPadding(0, Ui.dp(context, 18), 0, Ui.dp(context, 6))
     }
 
@@ -40,7 +39,7 @@ object TkList {
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 1,
         )
-        setBackgroundColor(Color.parseColor("#EEEEEE"))
+        setBackgroundColor(TkTheme.divider(context))
     }
 
     /**
@@ -58,7 +57,6 @@ object TkList {
         chevron: Boolean = true,
         onClick: (() -> Unit)? = null,
     ): LinearLayout {
-        val dark = Ui.isDark(context)
         val rowLayout = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -83,20 +81,20 @@ object TkList {
         middle.addView(TextView(context).apply {
             text = title
             textSize = 16f
-            if (!dark) setTextColor(Color.parseColor("#212121"))
+            setTextColor(TkTheme.textPrimary(context))
         })
         if (!subtitle.isNullOrEmpty()) {
             middle.addView(TextView(context).apply {
                 text = subtitle
                 textSize = 13f
-                setTextColor(Color.parseColor("#757575"))
+                setTextColor(TkTheme.textSecondary(context))
             })
         }
         if (!footer.isNullOrEmpty()) {
             middle.addView(TextView(context).apply {
                 text = footer
                 textSize = 12f
-                setTextColor(Color.parseColor("#9E9E9E"))
+                setTextColor(TkTheme.textTertiary(context))
             })
         }
         rowLayout.addView(middle)
@@ -106,7 +104,7 @@ object TkList {
             rowLayout.addView(TextView(context).apply {
                 text = "›"
                 textSize = 22f
-                setTextColor(Color.parseColor("#BDBDBD"))
+                setTextColor(TkTheme.chevron(context))
                 setPadding(Ui.dp(context, 6), 0, 0, 0)
             })
         }
