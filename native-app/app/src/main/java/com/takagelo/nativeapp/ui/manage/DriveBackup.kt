@@ -1,6 +1,7 @@
 package com.takagelo.nativeapp.ui.manage
 
 import android.database.sqlite.SQLiteDatabase
+import android.database.Cursor
 import com.takagelo.nativeapp.data.DbHelper
 
 /**
@@ -65,8 +66,8 @@ object DriveBackup {
                     val col = columns[i]
                     row[col] = when {
                         c.isNull(i) -> null
-                        c.getType(i) == c.FIELD_TYPE_INTEGER -> c.getLong(i)
-                        c.getType(i) == c.FIELD_TYPE_FLOAT -> c.getDouble(i)
+                        c.getType(i) == Cursor.FIELD_TYPE_INTEGER -> c.getLong(i)
+                        c.getType(i) == Cursor.FIELD_TYPE_FLOAT -> c.getDouble(i)
                         else -> c.getString(i)
                     }
                 }
@@ -106,6 +107,10 @@ object DriveBackup {
 
     private fun nowIso(): String = dateFmt.format(java.util.Date())
 
+    /**
+     * JSON স্ন্যাপশট থেকে ডাটাবেসে ডেটা আমদানি করে (ইমপোর্ট)। আগের ডেটা মুছে ফেলে নতুন লোড করে।
+     * সিঙ্কের জন্য মার্জ লজিক আলাদা থেকে ডাকা হবে।
+     */
     fun importSnapshot(db: SQLiteDatabase, json: String) {
         val parser = SimpleJsonParser(json)
         val root = parser.parseObject()

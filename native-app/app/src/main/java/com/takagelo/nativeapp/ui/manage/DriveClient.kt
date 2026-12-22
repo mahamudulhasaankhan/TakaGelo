@@ -1,13 +1,14 @@
 package com.takagelo.nativeapp.ui.manage
 
 import java.io.OutputStream
+import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 
 /**
- * গুগেল ড্রাইভ v3 REST API-এর জন্য ন্যুনতম ক্লায়েন্ট।
- * শুধুমাত্র Android SDK (`HttpURLConnection`) ব্যবহার করে — কোনো থার্ড-পার্টি লাইব্রেরি নেই।
+ * গুগেল ড্রাইভ v3 REST API-এর জন্য ন্যুনতম ক্লায়েন্ট (শুধুমাত্র Android SDK)।
+ * সমস্ত নেটওয়ার্ক কল ব্যাকগ্রাউন্ড থ্রেড থেকে কল করতে হবে।
  */
 object DriveClient {
 
@@ -15,14 +16,13 @@ object DriveClient {
     private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
     private const val BACKUP_FOLDER_NAME = "TakaGelo Backup"
     private const val BACKUP_FILE_NAME = "takagelo-backup.json"
+    private const val CRLF = "
+"
 
-    /** গুগেল ড্রাইভ থেকে ত্রুটো বার্তা निकाली। */
     private fun errorBody(conn: HttpURLConnection): String {
         return try {
-            conn.errorStream.use { it -> it.readBytes().toString(Charsets.UTF_8) }
-        } catch (e: Exception) {
-            ""
-        }
+            conn.errorStream.use { `is` -> `is`.readBytes().toString(StandardCharsets.UTF_8) }
+        } catch (e: Exception) { "" }
     }
 
     private fun authorizedFetch(method: String, urlString: String, accessToken: String, body: ByteArray? = null,
@@ -44,8 +44,8 @@ object DriveClient {
         }
 
         val code = conn.responseCode
-        val response = if (code >= 200 && code < 300) {
-            conn.inputStream.use { is -> is.readBytes().toString(Charsets.UTF_8) }
+        val response = if (code in 200 until 300) {
+            conn.inputStream.use { `is` -> `is`.readBytes().toString(StandardCharsets.UTF_8) }
         } else {
             val err = errorBody(conn)
             throw RuntimeException("Google Drive API error ($code): $err")
@@ -54,10 +54,10 @@ object DriveClient {
         return response
     }
 
-    private fun postMultipart(urlString: String, accessToken: String, metadata: String, content: String): String {
+    private fun multipart(method: String, urlString: String, accessToken: String, metadata: String, content: String): String {
         val boundary = "takagelo-drive-sync-boundary"
         val conn = URL(urlString).openConnection() as HttpURLConnection
-        conn.requestMethod = "POST"
+        conn.requestMethod = method
         conn.setRequestProperty("Authorization", "Bearer $accessToken")
         conn.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
         conn.connectTimeout = 30_000
@@ -69,8 +69,8 @@ object DriveClient {
         conn.outputStream.use { out -> out.write(body) }
 
         val code = conn.responseCode
-        val response = if (code >= 200 && code < 300) {
-            conn.inputStream.use { is -> is.readBytes().toString(Charsets.UTF_8) }
+        val response = if (code in 200 until 300) {
+            conn.inputStream.use { `is` -> `is`.readBytes().toString(StandardCharsets.UTF_8) }
         } else {
             val err = errorBody(conn)
             throw RuntimeException("Google Drive upload error ($code): $err")
@@ -82,13 +82,13 @@ object DriveClient {
     private fun buildMultipartBody(boundary: String, metadata: String, content: String): ByteArray {
         val baos = java.io.ByteArrayOutputStream()
         val writer = OutputStreamWriter(baos, StandardCharsets.UTF_8)
-        writer.write("--$boundary\n")
-        writer.write("Content-Type: application/json; charset=UTF-8\n\n")
+        writer.write("--$boundary$CRLF")
+        writer.write("Content-Type: application/json; charset=UTF-8$CRLF$CRLF")
         writer.write(metadata)
-        writer.write("\n--$boundary\n")
-        writer.write("Content-Type: application/json; charset=UTF-8\n\n")
+        writer.write("$CRLF--$boundary$CRLF")
+        writer.write("Content-Type: application/json; charset=UTF-8$CRLF$CRLF")
         writer.write(content)
-        writer.write("\n--$boundary--\n")
+        writer.write("$CRLF--$boundary--$CRLF")
         writer.flush()
         return baos.toByteArray()
     }
@@ -123,24 +123,22 @@ object DriveClient {
         return authorizedFetch("GET", url, accessToken)
     }
 
+    /** existingFileId null হলে POST (নতুন ফাইল), না হলে PATCH (আপডেট)। */
     fun uploadSyncFile(accessToken: String, existingFileId: String?, folderId: String, content: String) {
         val metadata = if (existingFileId == null) {
             """{"name":"$BACKUP_FILE_NAME","parents":["$folderId"]}"""
         } else {
             """{"name":"$BACKUP_FILE_NAME"}"""
         }
-        val url = if (existingFileId == null) {
-            "$UPLOAD?uploadType=multipart"
-        } else {
-            "$UPLOAD/$existingFileId?uploadType=multipart"
-        }
-        postMultipart(url, accessToken, metadata, content)
+        val method = if (existingFileId == null) "POST" else "PATCH"
+        val url = if (existingFileId == null) "$UPLOAD?uploadType=multipart" else "$UPLOAD/$existingFileId?uploadType=multipart"
+        multipart(method, url, accessToken, metadata, content)
     }
 
     private fun parseFirstFileId(response: String): String? {
-        val filesIdx = response.indexOf("\"files\"")
+        val filesIdx = response.indexOf(""files"")
         if (filesIdx < 0) return null
-        val idIdx = response.indexOf("\"id\"", filesIdx)
+        val idIdx = response.indexOf(""id"", filesIdx)
         if (idIdx < 0) return null
         val start = response.indexOf('"', idIdx + 5) + 1
         val end = response.indexOf('"', start)
@@ -148,7 +146,7 @@ object DriveClient {
     }
 
     private fun parseFileId(response: String): String? {
-        val idIdx = response.indexOf("\"id\"")
+        val idIdx = response.indexOf(""id"")
         if (idIdx < 0) return null
         val start = response.indexOf('"', idIdx + 5) + 1
         val end = response.indexOf('"', start)

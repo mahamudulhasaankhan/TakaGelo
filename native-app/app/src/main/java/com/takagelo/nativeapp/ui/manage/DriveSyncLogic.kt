@@ -4,48 +4,54 @@ package com.takagelo.nativeapp.ui.manage
  * ড্রাইভ সিঙ্ক মার্জ লজিক।
  *
  * নিয়ম (LAST-WRITE-WINS + TOMBSTONE):
- * - প্রতিটি রেকর্ডের `_updatedAt` Vergleich করা হয় — whichever বড়, সেটা জিতবে।
- * - রিমোটে `_deletedAt > 0` এবং লোকালে ডিলিট নেই → লোকালে সফট-ডিলিট করা হবে।
- * - লোকালে `_deletedAt > 0` এবং রিমোটে ডিলিট নেই → লোকালের ডিলিট বজায় রাখা হবে (আপলোডে গিয়ে রিমোটেও ডিলিট হবে).
- * - একই `_updatedAt` হলে রিমোটকে অগ্রাধিকার দেওয়া হবে (নিরাপদ 델ে acordo).
+ * - প্রতিটি রেকর্ডের _updatedAt Vergleich করা হয় — whichever বড়, সেটা জিতবে।
+ * - রিমোটে _deletedAt > 0 এবং লোকালে ডিলিট নেই → লোকালে সফট-ডিলিট করা হবে।
+ * - একই _updatedAt হলে রিমোটকে অগ্রাধিকার দেওয়া হবে।
  *
- * ব্যবহার: DriveSyncActivity থেকে `mergeSnapshots(localJson, remoteJson)` ডাকুন, তারপর resulting JSON আপলোড করুন।
+ * বিশেষ টেবিল:
+ * - transaction_tags: compuesta কি (transactionId, tagId) দ্বারা মার্জ
+ * - meta: key-value পেইর দ্বারা মার্জ
  */
 object DriveSyncLogic {
 
-    /** 두 스냅샷(JSON স্ট্রিং) মার্জ করে resulting JSON রিটার্ন করে। */
+    /** দুই স্ন্যাপশট(JSON স্ট্রিং) মার্জ করে resulting JSON রিটার্ন করে। */
     fun mergeSnapshots(localJson: String, remoteJson: String): String {
         val local = SimpleJsonParser(localJson).parseObject()
         val remote = SimpleJsonParser(remoteJson).parseObject()
 
-        val tables = listOf(
+        val idTables = listOf(
             "accounts", "categories", "transactions", "tag_groups", "tags",
-            "transaction_tags", "templates", "pictures", "meta"
+            "templates", "pictures"
         )
+        val specialTables = listOf("transaction_tags", "meta")
 
         val merged = mutableMapOf<String, Any?>()
         merged["schemaVersion"] = remote["schemaVersion"] ?: local["schemaVersion"]
         merged["exportedAt"] = System.currentTimeMillis().toString()
 
-        for (table in tables) {
+        for (table in idTables) {
             val localArr = (local[table] as? List<Map<String, Any?>>) ?: emptyList()
             val remoteArr = (remote[table] as? List<Map<String, Any?>>) ?: emptyList()
-            merged[table] = mergeTable(localArr, remoteArr)
+            merged[table] = mergeTableById(localArr, remoteArr)
+        }
+
+        for (table in specialTables) {
+            val localArr = (local[table] as? List<Map<String, Any?>>) ?: emptyList()
+            val remoteArr = (remote[table] as? List<Map<String, Any?>>) ?: emptyList()
+            merged[table] = mergeTableSpecial(table, localArr, remoteArr)
         }
 
         return toJson(merged)
     }
 
-    private fun mergeTable(local: List<Map<String, Any?>>, remote: List<Map<String, Any?>>): List<Map<String, Any?>> {
+    private fun mergeTableById(local: List<Map<String, Any?>>, remote: List<Map<String, Any?>>): List<Map<String, Any?>> {
         val byId = mutableMapOf<String, MutableMap<String, Any?>>()
 
-        // লোকাল রেকর্ড들 দিয়ে শুরু
         for (row in local) {
             val id = row["id"] as? String ?: continue
             byId[id] = row.toMutableMap()
         }
 
-        // রিমোট রেকর্ডে মার্জ
         for (row in remote) {
             val id = row["id"] as? String ?: continue
             val existing = byId[id]
@@ -55,14 +61,70 @@ object DriveSyncLogic {
                 val localUpdated = updatedAt(existing)
                 val remoteUpdated = updatedAt(row)
                 if (remoteUpdated >= localUpdated) {
-                    // রিমোট নবতর অথবা সমান → রিমোট أخذ করুন
                     existing.putAll(row.toMutableMap())
                 }
-                // না হলে লোকাল বজায় থাকবে
             }
         }
 
         return byId.values.toList()
+    }
+
+    private fun mergeTableSpecial(table: String, local: List<Map<String, Any?>>, remote: List<Map<String, Any?>>): List<Map<String, Any?>> {
+        return when (table) {
+            "transaction_tags" -> mergeTransactionTags(local, remote)
+            "meta" -> mergeMeta(local, remote)
+            else -> local
+        }
+    }
+
+    private fun mergeTransactionTags(local: List<Map<String, Any?>>, remote: List<Map<String, Any?>>): List<Map<String, Any?>> {
+        val byKey = mutableMapOf<String, MutableMap<String, Any?>>()
+
+        for (row in local) {
+            val key = "${row["transactionId"]}|${row["tagId"]}"
+            byKey[key] = row.toMutableMap()
+        }
+
+        for (row in remote) {
+            val key = "${row["transactionId"]}|${row["tagId"]}"
+            val existing = byKey[key]
+            if (existing == null) {
+                byKey[key] = row.toMutableMap()
+            } else {
+                val localUpdated = updatedAt(existing)
+                val remoteUpdated = updatedAt(row)
+                if (remoteUpdated >= localUpdated) {
+                    existing.putAll(row.toMutableMap())
+                }
+            }
+        }
+
+        return byKey.values.toList()
+    }
+
+    private fun mergeMeta(local: List<Map<String, Any?>>, remote: List<Map<String, Any?>>): List<Map<String, Any?>> {
+        val byKey = mutableMapOf<String, MutableMap<String, Any?>>()
+
+        for (row in local) {
+            val key = row["key"] as? String ?: continue
+            byKey[key] = row.toMutableMap()
+        }
+
+        for (row in remote) {
+            val key = row["key"] as? String ?: continue
+            val existing = byKey[key]
+            if (existing == null) {
+                byKey[key] = row.toMutableMap()
+            } else {
+                val localUpdated = updatedAt(existing)
+                val remoteUpdated = updatedAt(row)
+                if (remoteUpdated >= localUpdated) {
+                    existing.putAll(row.toMutableMap())
+                }
+            }
+        }
+
+        return byKey.values.toList()
     }
 
     private fun updatedAt(row: Map<String, Any?>): Long {

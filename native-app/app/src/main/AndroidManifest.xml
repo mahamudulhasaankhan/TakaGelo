@@ -64,7 +64,17 @@
 
         <activity
             android:name=".ui.manage.DriveSyncActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="com.takagelo.nativeapp"
+                    android:host="oauth2redirect" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".ui.transactions.TransactionListActivity"
