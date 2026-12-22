@@ -74,11 +74,11 @@ class ExchangeRatesActivity : Activity() {
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
-    /** ফ্র=float énergiesen? No — fetch from exchangerate.host (free, no API key). */
+    /** Fraser? No — fetch from open.er-api.com (free, no API key, latest endpoint). */
     private fun fetchRates() {
         Thread {
             try {
-                val url = URL("https://api.exchangerate.host/latest?base=BDT")
+                val url = URL("https://open.er-api.com/v6/latest/BDT")
                 val conn = url.openConnection() as HttpURLConnection
                 conn.requestMethod = "GET"
                 conn.connectTimeout = 15_000
@@ -87,7 +87,7 @@ class ExchangeRatesActivity : Activity() {
                     BufferedReader(InputStreamReader(`is`)).readText()
                 }
                 conn.disconnect()
-                // parse rates object: {"rates":{"USD":0.0084,...}}
+                // parse rates object: {"rates":{"USD":0.0084,...},"base_code":"BDT"}
                 val ratesIdx = response.indexOf("\"rates\"")
                 if (ratesIdx < 0) throw Exception("No rates in response")
                 val objStart = response.indexOf("{", ratesIdx)
@@ -113,8 +113,7 @@ class ExchangeRatesActivity : Activity() {
                     val valueStr = response.substring(colon, endPos).trim()
                     val value = valueStr.toDoubleOrNull()
                     if (value != null && code != defaultCurrency) {
-                        // BDT base → rate is how many BDT per 1 foreign? API gives foreign per 1 BDT.
-                        // Convert: 1 foreign = 1/value BDT
+                        // er-api gives foreign per 1 BDT → 1 foreign = 1/value BDT
                         val rate = 1.0 / value
                         editor.putString(code, rate.toString())
                     }
