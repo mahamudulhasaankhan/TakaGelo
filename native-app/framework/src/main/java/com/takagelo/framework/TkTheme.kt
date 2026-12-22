@@ -60,4 +60,10 @@ object TkTheme {
 
     /** Dark-aware chevron color. */
     fun chevron(context: Context): Int = if (Ui.isDark(context)) CHEVRON_DARK else CHEVRON_LIGHT
+
+    /** Dark-aware selected row background. */
+    val SELECTED_ROW_LIGHT: Int = Color.parseColor("#E3F2FD")
+    val SELECTED_ROW_DARK: Int = Color.parseColor("#2A2A2A")
+
+    fun selectedRowBg(context: Context): Int = if (Ui.isDark(context)) SELECTED_ROW_DARK else SELECTED_ROW_LIGHT
 }

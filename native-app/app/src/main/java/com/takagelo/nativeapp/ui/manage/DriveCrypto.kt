@@ -37,6 +37,12 @@ object DriveCrypto {
             .getString(KEY_PASSPHRASE, null)?.isNotEmpty() == true
     }
 
+    /** সেভ করা পাসফ্রেজ ফেরত দেয় (নলে হতে পারে)। */
+    fun getSavedPassphrase(context: Context): String? {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_PASSPHRASE, null)
+    }
+
     /** পাসফ্রেজ সেভ করুন (অ্যাপের প্রাইভেট SharedPreferences-এ)। */
     fun savePassphrase(context: Context, passphrase: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

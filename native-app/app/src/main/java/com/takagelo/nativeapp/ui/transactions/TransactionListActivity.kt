@@ -34,6 +34,7 @@ import com.takagelo.nativeapp.domain.model.TxType
 import com.takagelo.framework.TkChip
 import com.takagelo.framework.TkSearchBar
 import com.takagelo.framework.TkSheet
+import com.takagelo.framework.TkTheme
 import com.takagelo.framework.Ui
 import java.time.Instant
 import java.time.ZoneId
@@ -262,7 +263,7 @@ class TransactionListActivity : Activity() {
             val view = convertView ?: LayoutInflater.from(this@TransactionListActivity)
                 .inflate(R.layout.row_transaction, parent, false)
             val tx = shown[position]
-            view.setBackgroundColor(if (tx.id in selectedIds) Color.parseColor("#E3F2FD") else Color.TRANSPARENT)
+            view.setBackgroundColor(if (tx.id in selectedIds) TkTheme.selectedRowBg(context) else android.graphics.Color.TRANSPARENT)
 
             val accounts = accountDao.allActive().associateBy { it.id }
             val categories = categoryDao.allActive().associateBy { it.id }

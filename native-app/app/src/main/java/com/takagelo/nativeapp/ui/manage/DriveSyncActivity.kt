@@ -16,11 +16,12 @@ import com.takagelo.framework.Ui
  * গুগেল ড্রাইভ সিঙ্ক স্ক্রিন (স্ট্যান্ডার্ড সংস্করণ)।
  *
  * গুগুল ক্লায়েন্ট আইডি বিল্ড সময়ে GOOGLE_CLIENT_ID এনভ boundary থেকে নেওয়া হয় (BuildConfig.GOOGLE_CLIENT_ID)।
- * ইউজারকে ম্যানুয়ালি লিখতে হয় না — পুরনো 앱ের VITE_GOOGLE_CLIENT_ID চেয়ে একই পর্যায়।
+ * ইউজারকে ম্যানুয়ালি লিখতে হয় না।
  *
  * আমদানি/রপ্তানি পাসফ্রেজে এনক্রিপ্টেড (AES/GCM via javax.crypto)।
  * রিমোট ও লোকাল _updatedAt ভিত্তি মার্জ করা হয় (last-write-wins + টোম্বস্টোন ডিলিট)।
  * সমস্ত নেটওয়ার্ক কল ব্যাকগ্রাউন্ড থ্রেডে চলে।
+ * অ্যাপ উեղে গেলে ২৪ ঘণ্টা পর সাইলেন্ট অটো-ব্যাকআপ চলে।
  */
 class DriveSyncActivity : Activity() {
 
@@ -37,9 +38,14 @@ class DriveSyncActivity : Activity() {
         // ----- পাসফ্রেজ (ঐচ্ছিক) -----
         root.addView(Ui.label(this, "ব্যাকআপ পাসফ্রেজ (ঐচ্ছিক) — এনক্রিপশন"))
         val passInput = LabeledInput(this, "পাসফ্রেজ লিখুন", "খালি থাকলে সাদা JSON আপলোড হবে")
+        // সেভ করা পাসফ্রেজ থাকলে প্রিফিল করি
+        val savedPass = DriveCrypto.getSavedPassphrase(this@DriveSyncActivity)
+        if (savedPass != null) {
+            passInput.setText(savedPass)
+        }
         root.addView(passInput)
         val encryptSwitch = TkSwitch(this).apply {
-            text = "এনক্রিপ্টেড ব্যাকআপ"
+            // নো টেক্সট — শুধু TkList.row টাইটেল দেখাবে (ডুপ্লিকেট এড়াতে)
             isChecked = DriveCrypto.hasPassphrase(this@DriveSyncActivity)
             setPadding(0, Ui.dp(this@DriveSyncActivity, 6), 0, Ui.dp(this@DriveSyncActivity, 6))
             setOnCheckedChangeListener { _, checked ->
@@ -113,28 +119,31 @@ class DriveSyncActivity : Activity() {
             }
         })
 
+        // ----- অটো-ব্যাকআপ (স্টার্টআপে ২৪ ঘণ্টা পর সাইলেন্ট রান) -----
+        val token = DriveOAuth.getAccessToken(this)
+        if (token != null && DriveCrypto.hasPassphrase(this)) {
+            val lastSync = DriveOAuth.getLastSyncAt(this)
+            val now = System.currentTimeMillis()
+            val twentyFourHours = 24L * 60 * 60 * 1000
+            if (now - lastSync >= twentyFourHours) {
+                Thread {
+                    try {
+                        performBackup(token, silent = true)
+                    } catch (e: Exception) {
+                        // সাইলেন্ট ফেইল — ইউজারকে ব্যাহত করি না
+                    }
+                }.start()
+            }
+        }
+
         root.addView(Ui.button(this, "ব্যাকআপ এখনই") {
-            val token = DriveOAuth.getAccessToken(this) ?: run {
+            val tok = DriveOAuth.getAccessToken(this) ?: run {
                 Toast.makeText(this@DriveSyncActivity, "প্রথমে সাইন ইন করুন", Toast.LENGTH_SHORT).show()
                 return@button
             }
-            // ব্যাকগ্রাউন্ড থ্রেডে নেটওয়ার্ক কল
             Thread {
                 try {
-                    val plainJson = DriveBackup.exportSnapshot(dbHelper.writableDatabase)
-                    val passphrase = if (DriveCrypto.hasPassphrase(this@DriveSyncActivity)) passInput.text() else null
-                    val encryptedBytes = DriveCrypto.encrypt(plainJson, passphrase)
-                    val content = if (passphrase != null) {
-                        android.util.Base64.encodeToString(encryptedBytes, android.util.Base64.DEFAULT)
-                    } else plainJson
-                    val folderId = DriveClient.findOrCreateBackupFolder(token)
-                    val existing = DriveClient.findSyncFile(token, folderId)
-                    DriveClient.uploadSyncFile(token, existing, folderId, content)
-                    DriveOAuth.markSynced(this@DriveSyncActivity)
-                    runOnUiThread {
-                        Toast.makeText(this@DriveSyncActivity, "ব্যাকআপ আপলোড করা হয়েছে", Toast.LENGTH_SHORT).show()
-                        refreshStatus()
-                    }
+                    performBackup(tok, silent = false)
                 } catch (e: Exception) {
                     runOnUiThread {
                         Toast.makeText(this@DriveSyncActivity, "ব্যাকআপ ব্যর্থ: ${e.message}", Toast.LENGTH_LONG).show()
@@ -144,22 +153,24 @@ class DriveSyncActivity : Activity() {
         })
 
         root.addView(Ui.button(this, "রেস্টোর (ড্রাইভ থেকে ডাউনলোড)") {
-            val token = DriveOAuth.getAccessToken(this) ?: run {
+            val tok = DriveOAuth.getAccessToken(this) ?: run {
                 Toast.makeText(this@DriveSyncActivity, "প্রথমে সাইন ইন করুন", Toast.LENGTH_SHORT).show()
                 return@button
             }
             Thread {
                 try {
-                    val folderId = DriveClient.findOrCreateBackupFolder(token)
-                    val fileId = DriveClient.findSyncFile(token, folderId)
+                    val folderId = DriveClient.findOrCreateBackupFolder(tok)
+                    val fileId = DriveClient.findSyncFile(tok, folderId)
                     if (fileId == null) {
                         runOnUiThread {
                             Toast.makeText(this@DriveSyncActivity, "ড্রাইভে কোনো ব্যাকআপ নেই", Toast.LENGTH_SHORT).show()
                         }
                         return@Thread
                     }
-                    val remoteContent = DriveClient.downloadFile(token, fileId)
-                    val passphrase = if (DriveCrypto.hasPassphrase(this@DriveSyncActivity)) passInput.text() else null
+                    val remoteContent = DriveClient.downloadFile(tok, fileId)
+                    val passphrase = if (DriveCrypto.hasPassphrase(this@DriveSyncActivity)) {
+                        DriveCrypto.getSavedPassphrase(this@DriveSyncActivity)
+                    } else null
                     val decryptedJson = if (passphrase != null) {
                         val bytes = android.util.Base64.decode(remoteContent, android.util.Base64.DEFAULT)
                         DriveCrypto.decrypt(bytes, passphrase)
@@ -190,6 +201,55 @@ class DriveSyncActivity : Activity() {
         })
     }
 
+    /**
+     * ব্যাকআপ করার পদ্ধতি: রিমোট ডাউনলোড → লোকালের সাথে মার্জ → আপলোড।
+     * এভাবেই ডেটা লস হয় না।
+     */
+    private fun performBackup(token: String, silent: Boolean) {
+        val plainJson = DriveBackup.exportSnapshot(dbHelper.writableDatabase)
+        val passphrase = if (DriveCrypto.hasPassphrase(this@DriveSyncActivity)) {
+            DriveCrypto.getSavedPassphrase(this@DriveSyncActivity)
+        } else null
+        val encryptedBytes = DriveCrypto.encrypt(plainJson, passphrase)
+        val content = if (passphrase != null) {
+            android.util.Base64.encodeToString(encryptedBytes, android.util.Base64.DEFAULT)
+        } else plainJson
+
+        // রিমোটের সাথে মার্জ করার জন্য আগে রিমোট ডাউনলোড চেষ্টা করি
+        val folderId = DriveClient.findOrCreateBackupFolder(token)
+        val existingFileId = DriveClient.findSyncFile(token, folderId)
+        var mergedContent = content
+        if (existingFileId != null) {
+            try {
+                val remoteContent = DriveClient.downloadFile(token, existingFileId)
+                val remotePass = if (passphrase != null) passphrase else null
+                val remoteDecrypted = if (remotePass != null) {
+                    val bytes = android.util.Base64.decode(remoteContent, android.util.Base64.DEFAULT)
+                    DriveCrypto.decrypt(bytes, remotePass)
+                } else remoteContent
+                val localJson = plainJson
+                val mergedJson = DriveSyncLogic.mergeSnapshots(localJson, remoteDecrypted)
+                mergedContent = if (passphrase != null) {
+                    android.util.Base64.encodeToString(
+                        DriveCrypto.encrypt(mergedJson, passphrase),
+                        android.util.Base64.DEFAULT
+                    )
+                } else mergedJson
+            } catch (e: Exception) {
+                // রিমোট ডাউনলোড Falলে শুধু লোকাল আপলোড করি
+            }
+        }
+
+        DriveClient.uploadSyncFile(token, existingFileId, folderId, mergedContent)
+        DriveOAuth.markSynced(this@DriveSyncActivity)
+
+        if (!silent) {
+            runOnUiThread {
+                Toast.makeText(this@DriveSyncActivity, "ব্যাকআপ আপলোড করা হয়েছে", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -199,10 +259,6 @@ class DriveSyncActivity : Activity() {
             } else {
                 Toast.makeText(this, "সাইন ইন ব্যর্থ", Toast.LENGTH_SHORT).show()
             }
-            // রিফ্রেশ স্ট্যাটাস
-            val email = DriveOAuth.getConnectedEmail(this)
-            val token = DriveOAuth.getAccessToken(this)
-            // findViewById নেই, তাই শুধু 토স্ট দেখানো হবে
         }
     }
 

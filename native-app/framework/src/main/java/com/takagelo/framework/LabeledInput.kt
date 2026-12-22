@@ -1,7 +1,6 @@
 package com.takagelo.framework
 
 import android.content.Context
-import android.graphics.Color
 import android.text.InputType
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -35,7 +34,7 @@ class LabeledInput(
             text = label.uppercase()
             textSize = 12.5f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(Color.parseColor("#757575"))
+            setTextColor(TkTheme.textSecondary(context))
             setPadding(0, Ui.dp(context, 14), 0, Ui.dp(context, 4))
         }
         addView(header)
@@ -49,7 +48,7 @@ class LabeledInput(
         addView(editText)
         errorView = TextView(context).apply {
             textSize = 13f
-            setTextColor(Color.parseColor("#C62828"))
+            setTextColor(TkTheme.EXPENSE)
             setPadding(0, Ui.dp(context, 4), 0, 0)
             visibility = GONE
         }

@@ -51,9 +51,7 @@ object Ui {
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(activity, 16), dp(activity, 16), dp(activity, 16), dp(activity, 16))
-            setBackgroundColor(
-                android.graphics.Color.parseColor(if (isDark(activity)) "#121212" else "#F6F7F8")
-            )
+            setBackgroundColor(TkTheme.pageBg(activity))
         }
         val scroll = ScrollView(activity).apply { addView(root) }
         activity.setContentView(scroll)
@@ -71,7 +69,7 @@ object Ui {
         this.text = text.uppercase()
         textSize = 12.5f
         setTypeface(typeface, android.graphics.Typeface.BOLD)
-        setTextColor(android.graphics.Color.parseColor("#757575"))
+        setTextColor(TkTheme.textSecondary(activity))
         setPadding(0, dp(activity, 14), 0, dp(activity, 4))
     }
 
@@ -119,8 +117,8 @@ object Ui {
         val child = parent.getChildAt(0) ?: return
         parent.removeView(child)
         val dark = isDark(activity)
-        val barBg = if (dark) android.graphics.Color.parseColor("#1E1E1E") else android.graphics.Color.WHITE
-        val titleColor = if (dark) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#212121")
+        val barBg = if (dark) TkTheme.CARD_DARK else android.graphics.Color.WHITE
+        val titleColor = if (dark) TkTheme.TEXT_PRIMARY_DARK else TkTheme.TEXT_PRIMARY_LIGHT
         val bar = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
@@ -135,7 +133,7 @@ object Ui {
             val back = TextView(activity).apply {
                 text = "‹"
                 textSize = 28f
-                setTextColor(android.graphics.Color.parseColor("#C67E48"))
+                setTextColor(TkTheme.PRIMARY)
                 setPadding(dp(activity, 8), 0, dp(activity, 8), 0)
                 setOnClickListener { activity.finish() }
             }
@@ -152,7 +150,7 @@ object Ui {
         })
         // 1dp bottom divider, like Framework7 navbar border.
         val divider = android.view.View(activity).apply {
-            setBackgroundColor(android.graphics.Color.parseColor(if (dark) "#3A3A3A" else "#E4E4E4"))
+            setBackgroundColor(TkTheme.divider(activity))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 1),
             )
