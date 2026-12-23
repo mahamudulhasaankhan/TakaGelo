@@ -22,6 +22,7 @@ import {
     isString,
     isNumber
 } from '@/lib/common.ts';
+import { BD_TIMEZONE_NAME } from '@/consts/timezone.ts';
 
 const settingsLocalStorageKey: string = 'ebk_app_settings';
 const currentLanguageSessionStorageKey: string = 'ebk_current_language';
@@ -54,7 +55,10 @@ export function getApplicationSettings(): ApplicationSettings {
         }
     }
 
-    return Object.assign({}, DEFAULT_APPLICATION_SETTINGS, storedApplicationSettings);
+    const settings = Object.assign({}, DEFAULT_APPLICATION_SETTINGS, storedApplicationSettings);
+    // Timezone is fixed to Bangladesh (GMT+6); ignore any stored value
+    settings.timeZone = BD_TIMEZONE_NAME;
+    return settings;
 }
 
 export function getLocaleDefaultSettings(): LocaleDefaultSettings {
@@ -72,7 +76,7 @@ export function updateApplicationSettingsValue(key: ApplicationSettingKey, value
     }
 
     const settings = getApplicationSettings();
-    settings[key] = value;
+    settings[key] = key === 'timeZone' ? BD_TIMEZONE_NAME : value;
 
     return updateApplicationSettings(settings);
 }

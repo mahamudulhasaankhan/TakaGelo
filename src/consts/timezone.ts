@@ -1,5 +1,8 @@
 import type { TimezoneInfo } from '@/core/timezone.ts';
 
+// Bangladesh Standard Time (GMT+6) — fixed timezone for this app
+export const BD_TIMEZONE_NAME: string = 'Asia/Dhaka';
+
 export const UTC_TIMEZONE: TimezoneInfo = {
     displayName: 'Coordinated Universal Time',
     timezoneName: 'Etc/GMT'

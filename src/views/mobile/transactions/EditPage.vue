@@ -43,7 +43,6 @@
             <f7-list-item class="list-item-with-header-and-title" header="Destination Account" title="Account Name" v-if="transaction.type === TransactionType.Transfer"></f7-list-item>
             <f7-list-item class="list-item-with-header-and-title" header="Transaction Time" title="YYYY/MM/DD HH:mm:ss" v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction"></f7-list-item>
             <f7-list-item class="list-item-with-header-and-title" header="Scheduled Transaction Frequency" title="Every XXXXX" v-if="pageTypeAndMode?.type === TransactionEditPageType.Template && transaction instanceof TransactionTemplate && transaction.templateType === TemplateType.Schedule.type"></f7-list-item>
-            <f7-list-item class="list-item-with-header-and-title list-item-title-hide-overflow list-item-no-item-after" header="Transaction Timezone" title="(UTC XX:XX) System Default" link="#" :no-chevron="mode === TransactionEditPageMode.View" v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction || (pageTypeAndMode?.type === TransactionEditPageType.Template && transaction instanceof TransactionTemplate && transaction.templateType === TemplateType.Schedule.type)"></f7-list-item>
             <f7-list-item class="list-item-with-header-and-title list-item-title-hide-overflow" header="Geographic Location" title="No Location" v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction"></f7-list-item>
             <f7-list-item header="Tags">
                 <template #footer>
@@ -305,36 +304,6 @@
                 <date-selection-sheet v-model:show="showScheduledEndDateSheet"
                                       v-model="transaction.scheduledEndDate">
                 </date-selection-sheet>
-            </f7-list-item>
-
-            <f7-list-item
-                :no-chevron="mode === TransactionEditPageMode.View"
-                link="#"
-                class="list-item-with-header-and-title list-item-title-hide-overflow list-item-no-item-after"
-                :class="{ 'disabled': mode === TransactionEditPageMode.Edit && transaction.type === TransactionType.ModifyBalance, 'readonly': mode === TransactionEditPageMode.View }"
-                :header="tt('Transaction Timezone')"
-                v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction || (pageTypeAndMode?.type === TransactionEditPageType.Template && transaction instanceof TransactionTemplate && transaction.templateType === TemplateType.Schedule.type)"
-                @click="showTimezonePopup = true"
-            >
-                <template #title>
-                    <f7-block class="list-item-custom-title transaction-edit-timezone-title no-padding no-margin">
-                        <span>{{ transactionDisplayTimezone }}</span>
-                        <span class="transaction-edit-timezone-name" v-if="transaction.timeZone || transaction.timeZone === ''">{{ transactionDisplayTimezoneName }}</span>
-                        <span class="transaction-edit-timezone-name" v-else-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && !transaction.timeZone && transaction.timeZone !== ''">{{ transactionTimezoneTimeDifference }}</span>
-                    </f7-block>
-                </template>
-                <list-item-selection-popup value-type="item"
-                                           key-field="name" value-field="name"
-                                           title-field="displayNameWithUtcOffset"
-                                           :title="tt('Transaction Timezone')"
-                                           :enable-filter="true"
-                                           :filter-placeholder="tt('Timezone')"
-                                           :filter-no-items-text="tt('No results')"
-                                           :items="allTimezones"
-                                           :model-value="transaction.timeZone"
-                                           v-model:show="showTimezonePopup"
-                                           @update:model-value="updateTransactionTimezone">
-                </list-item-selection-popup>
             </f7-list-item>
 
             <f7-list-item
@@ -622,7 +591,6 @@ const {
     defaultCurrency,
     firstDayOfWeek,
     imageUploadQualityType,
-    allTimezones,
     allVisibleAccounts,
     allVisibleCategorizedAccounts,
     allCategories,
@@ -641,8 +609,6 @@ const {
     destinationAccountName,
     sourceAccountCurrency,
     destinationAccountCurrency,
-    transactionDisplayTimezone,
-    transactionTimezoneTimeDifference,
     geoLocationStatusInfo,
     transactionDescriptionTitle,
     inputEmptyProblemMessage,
@@ -651,7 +617,6 @@ const {
     updateTransactionModelFromRecognizedResponse,
     updateTransactionModelByAfterSaveAction,
     updateTransactionTime,
-    updateTransactionTimezone,
     swapTransactionData,
     getDisplayAmount,
     getTransactionPictureUrl
@@ -676,7 +641,6 @@ const pastedText = ref<string>('');
 const transactionDateTimeSheetMode = ref<string>('time');
 const showTimeInDefaultTimezone = ref<boolean>(false);
 const showQuickSavePopover = ref<boolean>(false);
-const showTimezonePopup = ref<boolean>(false);
 const showGeoLocationActionSheet = ref<boolean>(false);
 const showMoreActionSheet = ref<boolean>(false);
 const showSourceAmountSheet = ref<boolean>(false);
@@ -751,16 +715,6 @@ const transactionDisplayTime = computed<string>(() => {
     const dateTime = parseDateTimeFromUnixTimeWithTimezoneOffset(transaction.value.time, getTimezoneOffsetMinutes(transaction.value.time));
     const utcOffset = numeralSystem.value.replaceWesternArabicDigitsToLocalizedDigits(getTimezoneOffset(transaction.value.time));
     return `${formatDateTimeToLongTime(dateTime)} ${formatTimezoneUtcOffset(utcOffset, true)}`;
-});
-
-const transactionDisplayTimezoneName = computed<string>(() => {
-    for (const timezone of allTimezones.value) {
-        if (timezone.name === transaction.value.timeZone) {
-            return timezone.displayName;
-        }
-    }
-
-    return '';
 });
 
 const transactionPictures = computed<Record<string, string | undefined>[]>(() => {
@@ -1520,10 +1474,6 @@ init();
     flex-grow: 1;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.transaction-edit-timezone-name {
-    padding-inline-start: 4px;
 }
 
 .transaction-edit-tag {

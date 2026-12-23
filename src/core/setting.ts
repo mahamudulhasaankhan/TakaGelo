@@ -24,6 +24,7 @@ import { DEFAULT_TRANSACTION_EXPLORER_DATE_RANGE } from './explorer.ts';
 
 import { PresetAmountColor } from '@/core/color.ts';
 import { DEFAULT_CURRENCY_CODE } from '@/consts/currency.ts';
+import { BD_TIMEZONE_NAME } from '@/consts/timezone.ts';
 
 export type ApplicationSettingKey = string;
 export type ApplicationSettingValue = string | number | boolean | Record<string, ApplicationSettingSubValue>;
@@ -216,7 +217,7 @@ export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
     // General Settings
     theme: 'auto',
     fontSize: 1,
-    timeZone: '',
+    timeZone: BD_TIMEZONE_NAME,
     autoUpdateExchangeRatesData: true,
     autoUpdateApp: false,
     showAccountBalance: true,

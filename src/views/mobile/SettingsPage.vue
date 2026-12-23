@@ -35,32 +35,6 @@
 
             <f7-list-item :title="tt('Text Size')" link="/settings/textsize"></f7-list-item>
 
-            <f7-list-item
-                class="item-truncate-after-text"
-                link="#"
-                @click="showTimezonePopup = true"
-            >
-                <template #after-title>
-                    <div class="item-actual-title">
-                        <span>{{ tt('Timezone') }}</span>
-                    </div>
-                </template>
-                <template #after>
-                    {{ currentTimezoneName }}
-                </template>
-                <list-item-selection-popup value-type="item"
-                                           key-field="name" value-field="name"
-                                           title-field="displayNameWithUtcOffset"
-                                           :title="tt('Timezone')"
-                                           :enable-filter="true"
-                                           :filter-placeholder="tt('Timezone')"
-                                           :filter-no-items-text="tt('No results')"
-                                           :items="allTimezones"
-                                           v-model:show="showTimezonePopup"
-                                           v-model="timeZone">
-                </list-item-selection-popup>
-            </f7-list-item>
-
             <f7-list-item :title="tt('Application Lock')" :after="isEnableApplicationLock ? tt('Enabled') : tt('Disabled')" link="/app_lock"></f7-list-item>
 
             <f7-list-item :title="tt('Exchange Rates Data')" :after="exchangeRatesLastUpdateDate" link="/exchange_rates"></f7-list-item>
@@ -132,7 +106,7 @@ defineProps<{
 }>();
 
 const { tt, formatDateTimeToLongDate } = useI18n();
-const { allThemes, allTimezones, timeZone } = useAppSettingPageBase();
+const { allThemes } = useAppSettingPageBase();
 
 const settingsStore = useSettingsStore();
 const userStore = useUserStore();
@@ -141,7 +115,6 @@ const exchangeRatesStore = useExchangeRatesStore();
 const version = `${getClientDisplayVersion()}`;
 
 const showThemePopup = ref<boolean>(false);
-const showTimezonePopup = ref<boolean>(false);
 const showCenterButtonPopup = ref<boolean>(false);
 
 const allCenterButtonActions = computed<{ name: string; value: CenterButtonAction }[]>(() => [
@@ -165,16 +138,6 @@ const currentTheme = computed<string>({
             location.reload();
         }
     }
-});
-
-const currentTimezoneName = computed<string>(() => {
-    for (const item of allTimezones.value) {
-        if (item.name === timeZone.value) {
-            return item.displayNameWithUtcOffset;
-        }
-    }
-
-    return '';
 });
 
 const isEnableSwipeBack = computed<boolean>({
