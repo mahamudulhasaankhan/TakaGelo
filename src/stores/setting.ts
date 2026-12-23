@@ -218,10 +218,12 @@ export const useSettingsStore = defineStore('settings', () => {
 
     function setApplicationLockType(value: string): void {
         const enabled = value !== 'none';
-        updateApplicationSettingsValue('applicationLockType', value);
+        // Write applicationLock BEFORE applicationLockType so getApplicationSettings()
+        // doesn't reset applicationLockType back to 'none' when applicationLock was false.
         updateApplicationSettingsValue('applicationLock', enabled);
-        appSettings.value.applicationLockType = value;
+        updateApplicationSettingsValue('applicationLockType', value);
         appSettings.value.applicationLock = enabled;
+        appSettings.value.applicationLockType = value;
     }
 
     function setEnableApplicationLockWebAuthn(value: boolean): void {

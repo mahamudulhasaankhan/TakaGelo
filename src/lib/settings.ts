@@ -63,7 +63,8 @@ export function getApplicationSettings(): ApplicationSettings {
     if (!settings.applicationLock) {
         settings.applicationLockType = 'none';
     } else if (!settings.applicationLockType || settings.applicationLockType === 'none') {
-        settings.applicationLockType = settings.applicationLockWebAuthn ? 'device+pin' : 'pin';
+        const hasNativeDeviceLock = !!localStorage.getItem('ebk_user_device_lock_config');
+        settings.applicationLockType = (settings.applicationLockWebAuthn || hasNativeDeviceLock) ? 'device+pin' : 'pin';
     }
 
     return settings;
