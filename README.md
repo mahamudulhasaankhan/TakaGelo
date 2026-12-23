@@ -59,47 +59,8 @@ The app checks for updates on startup (at most once a day). When a new version i
 
 > Note for existing users: builds before 1.1.6 were signed with ephemeral debug keys. Installing 1.1.6 over them will be refused by Android ("App not installed") — uninstall the old app first (back up your data via Settings → Data Management export or Drive sync), then install 1.1.6. Every release after that updates in place.
 
-### Run with Docker
-Visit [Docker Hub](https://hub.docker.com/r/mahamudulhasaankhan/TakaGelo) to see all images and tags.
-
-**Latest Release:**
-
-    $ docker run -p8080:8080 mahamudulhasaankhan/TakaGelo
-
-**Latest Daily Build:**
-
-    $ docker run -p8080:8080 mahamudulhasaankhan/TakaGelo:latest-snapshot
-
-For production use of TakaGelo, you need to mount a persistent volume when starting the container to prevent data loss.
-
-### Install from Binary
-Download the latest release: [https://github.com/mahamudulhasaankhan/TakaGelo/releases](https://github.com/mahamudulhasaankhan/TakaGelo/releases)
-
-**Linux / macOS / FreeBSD**
-
-    $ ./TakaGelo server run
-
-**Windows**
-
-    > .\TakaGelo.exe server run
-
-By default, TakaGelo listens on port 8080. You can then visit `http://{YOUR_HOST_ADDRESS}:8080/` .
-
-### Build from Source
-Make sure you have [Node.js](https://nodejs.org/) and [NPM](https://www.npmjs.com/) installed. Then download the source code, and follow these steps:
-
-**Web (frontend)**
-
-    $ npm ci
-    $ npm run build
-
-The production web build is output to `dist/`. For development:
-
-    $ npm run serve
-
-**Android (APK)**
-
-Building the APK additionally requires a JDK and the Android SDK. Then run:
+### Build the APK from Source
+Make sure you have [Node.js](https://nodejs.org/), [NPM](https://www.npmjs.com/), a JDK and the Android SDK installed. Then download the source code and run:
 
     $ npm run android:apk
 
