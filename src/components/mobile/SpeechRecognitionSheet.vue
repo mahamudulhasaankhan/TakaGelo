@@ -77,8 +77,8 @@ async function toggleListening(): Promise<void> {
                 return;
             }
             await speechService.start(BENGALI_BD);
-        } catch (e: any) {
-            error.value = e.message || tt('speechRecognition.startFailed');
+        } catch (e) {
+            error.value = e instanceof Error ? e.message : String(e);
             logger.error('speech recognition start failed', e);
         }
     }
@@ -106,7 +106,6 @@ function onOpen(): void {
     transcript.value = '';
     error.value = '';
     listening.value = false;
-    speechService.isSupported() ? (ready.value = true) : (ready.value = false);
     speechService.onResult((r) => {
         transcript.value = r.text;
         if (r.isFinal) {
@@ -120,6 +119,12 @@ function onOpen(): void {
         error.value = e;
         listening.value = false;
     });
+
+    if (speechService.isSupported()) {
+        ready.value = true;
+    } else {
+        ready.value = false;
+    }
 }
 
 function onClose(): void {

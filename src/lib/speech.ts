@@ -17,7 +17,33 @@ interface SpeechService {
     removeAll: () => Promise<void>;
 }
 
-let webRec: any = null;
+interface WebSpeechAlternative {
+    transcript: string;
+}
+
+interface WebSpeechResult {
+    isFinal: boolean;
+    readonly length: number;
+    [index: number]: WebSpeechAlternative;
+}
+
+interface WebSpeechEvent {
+    readonly results: WebSpeechResult[];
+}
+
+interface WebSpeechRecognition {
+    lang: string;
+    continuous: boolean;
+    interimResults: boolean;
+    onstart?: () => void;
+    onresult?: (event: WebSpeechEvent) => void;
+    onerror?: (event: { error?: string }) => void;
+    onend?: () => void;
+    start(): void;
+    stop(): void;
+}
+
+let webRec: WebSpeechRecognition | null = null;
 let resultCb: ((r: SpeechResult) => void) | null = null;
 let stateCb: ((s: SpeechState) => void) | null = null;
 let errorCb: ((e: string) => void) | null = null;
@@ -29,7 +55,11 @@ function setState(s: SpeechState): void {
 }
 
 function webSupported(): boolean {
-    return typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+    const w = window as unknown as {
+        SpeechRecognition?: { new (): WebSpeechRecognition };
+        webkitSpeechRecognition?: { new (): WebSpeechRecognition };
+    };
+    return typeof window !== 'undefined' && !!(w.SpeechRecognition || w.webkitSpeechRecognition);
 }
 
 const speechService: SpeechService = {
@@ -86,9 +116,9 @@ const speechService: SpeechService = {
                     resultCb?.({ text: finalText, isFinal: true });
                 }
                 setState('stopped');
-            } catch (e: any) {
+            } catch (e) {
                 setState('error');
-                errorCb?.(e.message || String(e));
+                errorCb?.(e instanceof Error ? e.message : String(e));
                 throw e;
             }
         } else {
@@ -98,26 +128,30 @@ const speechService: SpeechService = {
                 errorCb?.(err);
                 throw new Error(err);
             }
-            const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+            const w = window as unknown as {
+                SpeechRecognition?: { new (): WebSpeechRecognition };
+                webkitSpeechRecognition?: { new (): WebSpeechRecognition };
+            };
+            const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition!;
             webRec = new Ctor();
             webRec.lang = lang;
             webRec.continuous = false;
             webRec.interimResults = true;
             webRec.onstart = () => setState('listening');
-            webRec.onresult = (ev: any) => {
-                const t = Array.from(ev.results).map((r: any) => r[0].transcript).join('');
+            webRec.onresult = (ev: WebSpeechEvent) => {
+                const t = Array.from(ev.results).map((r) => (r[0] as WebSpeechAlternative).transcript).join('');
                 const last = ev.results[ev.results.length - 1];
                 resultCb?.({ text: t, isFinal: Boolean(last?.isFinal) });
             };
-            webRec.onerror = (ev: any) => {
+            webRec.onerror = (ev: { error?: string }) => {
                 const m = ev.error || 'Unknown error';
                 setState('error');
                 errorCb?.(m);
             };
             webRec.onend = () => { setState('stopped'); webRec = null; };
-            try { webRec.start(); } catch (e: any) {
+            try { webRec.start(); } catch (e) {
                 setState('error');
-                errorCb?.(e.message || String(e));
+                errorCb?.(e instanceof Error ? e.message : String(e));
                 throw e;
             }
         }

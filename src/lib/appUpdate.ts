@@ -4,6 +4,21 @@ import { App } from '@capacitor/app';
 import { getClientVersionInfo } from '@/lib/version.ts';
 import logger from '@/lib/logger.ts';
 
+interface AppUpdateCapacitorPlugin {
+    downloadAPK(options: { url: string; fileName: string }): Promise<{ downloadId?: number }>;
+    addListener(event: string, cb: (data: unknown) => void): void;
+    removeListener(event: string, cb: (data: unknown) => void): void;
+    getDownloadProgress(options: { downloadId: number }): Promise<{ percent?: number }>;
+    installAPK(options: { filePath: string }): Promise<void>;
+    checkInstallPermission(options: Record<string, never>): Promise<{ canInstall?: boolean | string }>;
+    openUnknownSourcesSettings(options: Record<string, never>): Promise<void>;
+}
+
+function getAppUpdatePlugin(): AppUpdateCapacitorPlugin | null {
+    const plugins = (Capacitor as unknown as { Plugins?: { AppUpdate?: AppUpdateCapacitorPlugin } }).Plugins;
+    return plugins?.AppUpdate ?? null;
+}
+
 const GITHUB_REPO = 'mahamudulhasaankhan/TakaGelo';
 const GITHUB_API_BASE = `https://api.github.com/repos/${GITHUB_REPO}`;
 const APK_ASSET_NAME = 'TakaGelo.apk';
@@ -175,16 +190,15 @@ export async function downloadAPK(
 
     logger.info('downloading app update via native plugin', { downloadUrl });
 
-    const plugins: any = (Capacitor as any).Plugins;
-    const appUpdatePlugin = plugins.AppUpdate;
+    const appUpdatePlugin = getAppUpdatePlugin();
 
     if (!appUpdatePlugin || !appUpdatePlugin.downloadAPK) {
         throw new Error('AppUpdate plugin not available');
     }
 
     return new Promise((resolve, reject) => {
-        let timeoutId: any;
-        let pollInterval: any;
+        let timeoutId: ReturnType<typeof setTimeout> | null = null;
+        let pollInterval: ReturnType<typeof setInterval> | null = null;
         let downloadId: number | null = null;
 
         const cleanup = () => {
@@ -192,14 +206,15 @@ export async function downloadAPK(
             if (pollInterval) clearInterval(pollInterval);
             try {
                 appUpdatePlugin.removeListener('downloadComplete', onComplete);
-            } catch (e) {
+            } catch {
                 // Ignore
             }
         };
 
-        const onComplete = (data: any) => {
+        const onComplete = (data: unknown) => {
             cleanup();
-            resolve({ path: data.filePath || DOWNLOAD_FILE_NAME });
+            const path = (data as { filePath?: string }).filePath || DOWNLOAD_FILE_NAME;
+            resolve({ path });
         };
 
         // Listen for download complete event BEFORE starting download
@@ -219,19 +234,19 @@ export async function downloadAPK(
                 if (result && typeof result.percent === 'number' && onProgress) {
                     onProgress(result.percent);
                 }
-            } catch (e) {
+            } catch {
                 // Ignore polling errors
             }
         }, 1000);
 
         // Start the download
         appUpdatePlugin.downloadAPK({ url: downloadUrl, fileName: DOWNLOAD_FILE_NAME })
-            .then((result: any) => {
+            .then((result: { downloadId?: number }) => {
                 downloadId = result?.downloadId ?? null;
                 // Download started (plugin resolved immediately)
                 // We wait for downloadComplete event
             })
-            .catch((error: any) => {
+            .catch((error: unknown) => {
                 cleanup();
                 reject(error);
             });
@@ -249,8 +264,7 @@ export async function checkInstallPermission(): Promise<boolean> {
     }
 
     try {
-        const plugins: any = (Capacitor as any).Plugins;
-        const appUpdatePlugin = plugins.AppUpdate;
+        const appUpdatePlugin = getAppUpdatePlugin();
 
         if (!appUpdatePlugin || !appUpdatePlugin.checkInstallPermission) {
             return true;
@@ -273,8 +287,7 @@ export async function openInstallPermissionSettings(): Promise<void> {
     }
 
     try {
-        const plugins: any = (Capacitor as any).Plugins;
-        const appUpdatePlugin = plugins.AppUpdate;
+        const appUpdatePlugin = getAppUpdatePlugin();
 
         if (appUpdatePlugin && appUpdatePlugin.openUnknownSourcesSettings) {
             await appUpdatePlugin.openUnknownSourcesSettings({});
@@ -295,8 +308,7 @@ export async function installAPK(filePath: string): Promise<void> {
     logger.info('installing app update via native installer', { filePath });
 
     try {
-        const plugins: any = (Capacitor as any).Plugins;
-        const appUpdatePlugin = plugins.AppUpdate;
+        const appUpdatePlugin = getAppUpdatePlugin();
 
         if (!appUpdatePlugin || !appUpdatePlugin.installAPK) {
             throw new Error('AppUpdate plugin not available');
