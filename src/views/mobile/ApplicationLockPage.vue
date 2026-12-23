@@ -131,7 +131,11 @@ async function setupDeviceUnlock(): Promise<boolean> {
     const userAppLockState = getUserAppLockState();
     const user = userStore.currentUserBasicInfo;
 
-    if (!userAppLockState || !user) {
+    if (!userAppLockState) {
+        return false;
+    }
+
+    if (!isNativePlatform && !user) {
         return false;
     }
 
@@ -143,7 +147,7 @@ async function setupDeviceUnlock(): Promise<boolean> {
             saveDeviceLockConfig(encryptedSecret.ciphertext, encryptedSecret.iv);
             settingsStore.setEnableApplicationLockWebAuthn(false);
         } else {
-            const { id } = await registerWebAuthnCredential(userAppLockState, user);
+            const { id } = await registerWebAuthnCredential(userAppLockState, user!);
             saveWebAuthnConfig(id);
             settingsStore.setEnableApplicationLockWebAuthn(true);
         }
@@ -153,6 +157,10 @@ async function setupDeviceUnlock(): Promise<boolean> {
     } catch (error) {
         hideLoading();
         logger.error('failed to set up device unlock', error);
+        const detail = error instanceof Error ? error.message : String(error || '');
+        if (detail) {
+            showToast(detail);
+        }
         return false;
     }
 }

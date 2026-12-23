@@ -33,7 +33,7 @@ import javax.crypto.spec.GCMParameterSpec;
 @CapacitorPlugin(name = "DeviceLock")
 public class DeviceLockPlugin extends Plugin {
 
-    private static final String KEY_ALIAS = "takagelo_device_lock_key";
+    private static final String KEY_ALIAS = "takagelo_device_lock_key_v2";
     private static final int MIN_SDK_FOR_DEVICE_CREDENTIAL = 28;
 
     private boolean callSettled = true;
