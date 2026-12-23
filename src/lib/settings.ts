@@ -58,6 +58,14 @@ export function getApplicationSettings(): ApplicationSettings {
     const settings = Object.assign({}, DEFAULT_APPLICATION_SETTINGS, storedApplicationSettings);
     // Timezone is fixed to Bangladesh (GMT+6); ignore any stored value
     settings.timeZone = BD_TIMEZONE_NAME;
+
+    // Migrate legacy application lock settings to an explicit lock type
+    if (!settings.applicationLock) {
+        settings.applicationLockType = 'none';
+    } else if (!settings.applicationLockType || settings.applicationLockType === 'none') {
+        settings.applicationLockType = settings.applicationLockWebAuthn ? 'device+pin' : 'pin';
+    }
+
     return settings;
 }
 

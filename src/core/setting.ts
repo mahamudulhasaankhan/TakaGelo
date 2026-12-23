@@ -50,6 +50,7 @@ export interface ApplicationSettings extends BaseApplicationSetting {
     animate: boolean;
     // Application Lock
     applicationLock: boolean;
+    applicationLockType: string; // 'none' | 'device' | 'pin' | 'device+pin'
     applicationLockWebAuthn: boolean;
     // Navigation Bar
     showAddTransactionButtonInDesktopNavbar: boolean;
@@ -132,6 +133,16 @@ export interface LocaleDefaultSettings {
     firstDayOfWeek: WeekDayValue;
     preferredExpenseAmountColor: PresetAmountColor;
     preferredIncomeAmountColor: PresetAmountColor;
+}
+
+export type ApplicationLockType = 'none' | 'device' | 'pin' | 'device+pin';
+
+export function isDeviceApplicationLockType(type: string): boolean {
+    return type === 'device' || type === 'device+pin';
+}
+
+export function isPinApplicationLockType(type: string): boolean {
+    return type === 'pin' || type === 'device+pin';
 }
 
 export interface ApplicationLockState {
@@ -227,6 +238,7 @@ export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
     animate: true,
     // Application Lock
     applicationLock: false,
+    applicationLockType: 'none',
     applicationLockWebAuthn: false,
     // Navigation Bar
     showAddTransactionButtonInDesktopNavbar: true,

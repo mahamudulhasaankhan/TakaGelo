@@ -206,6 +206,22 @@ export const useSettingsStore = defineStore('settings', () => {
     function setEnableApplicationLock(value: boolean): void {
         updateApplicationSettingsValue('applicationLock', value);
         appSettings.value.applicationLock = value;
+
+        if (!value) {
+            updateApplicationSettingsValue('applicationLockType', 'none');
+            appSettings.value.applicationLockType = 'none';
+        } else if (!appSettings.value.applicationLockType || appSettings.value.applicationLockType === 'none') {
+            updateApplicationSettingsValue('applicationLockType', 'pin');
+            appSettings.value.applicationLockType = 'pin';
+        }
+    }
+
+    function setApplicationLockType(value: string): void {
+        const enabled = value !== 'none';
+        updateApplicationSettingsValue('applicationLockType', value);
+        updateApplicationSettingsValue('applicationLock', enabled);
+        appSettings.value.applicationLockType = value;
+        appSettings.value.applicationLock = enabled;
     }
 
     function setEnableApplicationLockWebAuthn(value: boolean): void {
@@ -664,6 +680,7 @@ export const useSettingsStore = defineStore('settings', () => {
         setEnableAnimate,
         // -- Application Lock
         setEnableApplicationLock,
+        setApplicationLockType,
         setEnableApplicationLockWebAuthn,
         // -- Navigation Bar
         setShowAddTransactionButtonInDesktopNavbar,

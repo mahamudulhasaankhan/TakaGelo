@@ -13,14 +13,18 @@
                 </template>
             </f7-list-item>
 
-            <f7-list-item class="list-item-pincode-input margin-horizontal margin-bottom">
+            <f7-list-item class="list-item-pincode-input margin-horizontal margin-bottom" v-if="showPinUnlock">
                 <pin-code-input :disabled="unlocking" :secure="true" :length="6" :auto-confirm="true" v-model="pinCode" @pincode:confirm="unlockByPin" />
             </f7-list-item>
 
-            <f7-list-button class="login-page-primary-action margin-horizontal" :class="{ 'disabled': unlocking || !isPinCodeValid(pinCode) }"
+            <f7-list-button class="login-page-primary-action margin-horizontal" :class="{ 'disabled': unlocking || !isPinCodeValid(pinCode) }" v-if="showPinUnlock"
                             :text="tt('Unlock with PIN Code')" @click="unlockByPin"></f7-list-button>
-            <f7-list-button class="login-page-secondary-action margin-top margin-horizontal" :class="{ 'disabled': unlocking }" v-if="isWebAuthnAvailable"
-                            :text="tt('Unlock with WebAuthn')" @click="unlockByWebAuthn"></f7-list-button>
+            <f7-list-button class="login-page-secondary-action margin-top margin-horizontal" :class="{ 'disabled': unlocking }" v-else-if="showDeviceUnlock"
+                            :text="deviceUnlockButtonText" @click="unlockByDevice"></f7-list-button>
+            <f7-list-button class="login-page-secondary-action margin-top margin-horizontal" :class="{ 'disabled': unlocking }" v-if="showDeviceUnlock && showPinUnlock"
+                            :text="deviceUnlockButtonText" @click="unlockByDevice"></f7-list-button>
+            <f7-list-button class="login-page-secondary-action margin-top margin-horizontal" :class="{ 'disabled': unlocking }" v-if="showReloginEscape"
+                            :text="tt('Device unlock is no longer available. Log in again')" @click="resetAndRelogin"></f7-list-button>
 
             <f7-block-footer class="padding-bottom">
             </f7-block-footer>
@@ -52,7 +56,8 @@
 
 <script setup lang="ts">
 import type { Router } from 'framework7/types';
-import { ref } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import { Capacitor } from '@capacitor/core';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, showLoading, hideLoading } from '@/lib/ui/mobile.ts';
@@ -66,11 +71,17 @@ import {
     isWebAuthnSupported,
     verifyWebAuthnCredential
 } from '@/lib/webauthn.ts';
+import { decryptSecretWithDeviceLock } from '@/lib/deviceLock.ts';
+import { isDeviceApplicationLockType, isPinApplicationLockType } from '@/core/setting.ts';
 import {
     unlockTokenByWebAuthn,
     unlockTokenByPinCode,
+    unlockTokenBySecret,
     hasWebAuthnConfig,
-    getWebAuthnCredentialId
+    getWebAuthnCredentialId,
+    getDeviceLockConfig,
+    hasDeviceLockConfig,
+    clearLockedTokenForRelogin
 } from '@/lib/userstate.ts';
 import { isModalShowing } from '@/lib/ui/mobile.ts';
 import logger from '@/lib/logger.ts';
@@ -87,6 +98,93 @@ const settingsStore = useSettingsStore();
 const userStore = useUserStore();
 
 const unlocking = ref<boolean>(false);
+const showReloginEscape = ref<boolean>(false);
+
+const isNativePlatform: boolean = Capacitor.isNativePlatform();
+
+// Legacy installs (lock enabled before lock types existed) fall back to PIN
+const effectiveLockType = computed<string>(() => {
+    const type = settingsStore.appSettings.applicationLockType;
+    return (!type || type === 'none') ? 'pin' : type;
+});
+const showPinUnlock = computed<boolean>(() => isPinApplicationLockType(effectiveLockType.value));
+const showDeviceUnlock = computed<boolean>(() => isDeviceApplicationLockType(effectiveLockType.value) && (isNativePlatform ? hasDeviceLockConfig() : isWebAuthnAvailable.value));
+const deviceUnlockButtonText = computed<string>(() => tt(isNativePlatform ? 'Unlock with Device Screen Lock' : 'Unlock with WebAuthn'));
+
+function handleUnlocked(): void {
+    unlocking.value = true;
+    showLoading(() => unlocking.value);
+
+    doAfterUnlocked().then(unlockHint => {
+        if (unlockHint) {
+            showToast(unlockHint);
+        }
+
+        props.f7router.refreshPage();
+    }).catch(error => {
+        logger.error('failed to set language after unlocking', error);
+
+        if (!error.processed) {
+            showToast(error.message || error);
+        }
+    }).finally(() => {
+        unlocking.value = false;
+        hideLoading();
+    });
+}
+
+function unlockByDevice(): void {
+    if (unlocking.value) {
+        return;
+    }
+
+    if (!isNativePlatform) {
+        unlockByWebAuthn();
+        return;
+    }
+
+    const user = userStore.currentUserBasicInfo;
+    const config = getDeviceLockConfig();
+
+    if (!user?.username || !config) {
+        showToast('Device Screen Lock is not set up on this device');
+        return;
+    }
+
+    unlocking.value = true;
+
+    decryptSecretWithDeviceLock(config).then(secret => {
+        if (unlockTokenBySecret(user.username as string, secret)) {
+            handleUnlocked();
+        } else {
+            unlocking.value = false;
+            showToast('Failed to unlock with device screen lock');
+        }
+    }).catch(error => {
+        unlocking.value = false;
+        logger.error('failed to unlock with device screen lock', error);
+        showToast('Failed to authenticate with device screen lock');
+
+        // Device-only lock has no PIN fallback; offer the re-login escape hatch
+        if (effectiveLockType.value === 'device') {
+            showReloginEscape.value = true;
+        }
+    });
+}
+
+function resetAndRelogin(): void {
+    clearLockedTokenForRelogin();
+    settingsStore.setApplicationLockType('none');
+    settingsStore.setEnableApplicationLockWebAuthn(false);
+    location.reload();
+}
+
+onMounted(() => {
+    // Native: present the device prompt immediately; web needs a user gesture
+    if (isNativePlatform && isDeviceApplicationLockType(effectiveLockType.value) && hasDeviceLockConfig()) {
+        unlockByDevice();
+    }
+});
 
 function unlockByWebAuthn(): void {
     if (unlocking.value) {

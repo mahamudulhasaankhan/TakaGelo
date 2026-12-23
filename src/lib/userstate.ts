@@ -21,6 +21,7 @@ const transactionDraftLocalStorageKey: string = 'ebk_user_draft_transaction';
 const tokenSessionStorageKey: string = 'ebk_user_session_token';
 const encryptedTokenSessionStorageKey: string = 'ebk_user_session_encrypted_token';
 const appLockStateSessionStorageKey: string = 'ebk_user_app_lock_state'; // { 'username': '', secret: '' }
+const deviceLockConfigLocalStorageKey: string = 'ebk_user_device_lock_config'; // { ciphertext, iv }
 
 function getAppLockSecret(pinCode: string): string {
     const hashedPinCode = sha256(appLockSecretBaseStringPrefix + pinCode).toString();
@@ -109,6 +110,83 @@ export function unlockTokenByWebAuthn(credentialId: string, userName: string, us
     return true;
 }
 
+export function generateAppLockSecret(): string {
+    const alphabet: string = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, byte => alphabet[byte % alphabet.length]).join('');
+}
+
+export function unlockTokenBySecret(userName: string, secret: string): boolean {
+    const encryptedToken = localStorage.getItem(tokenLocalStorageKey);
+
+    if (!encryptedToken) {
+        throw new Error('No token in local storage');
+    }
+
+    const appLockState: ApplicationLockState = {
+        username: userName,
+        secret: secret
+    };
+    const token = getDecryptedToken(encryptedToken, appLockState);
+
+    if (!token || token.length < 8) { // v2 prefix "ebk-tk-"
+        throw new Error('Failed to decrypt token');
+    }
+
+    sessionStorage.setItem(appLockStateSessionStorageKey, JSON.stringify(appLockState));
+    sessionStorage.setItem(encryptedTokenSessionStorageKey, encryptedToken);
+    sessionStorage.setItem(tokenSessionStorageKey, token);
+    return true;
+}
+
+export function saveDeviceLockConfig(ciphertext: string, iv: string): void {
+    localStorage.setItem(deviceLockConfigLocalStorageKey, JSON.stringify({ ciphertext: ciphertext, iv: iv }));
+}
+
+export function getDeviceLockConfig(): { ciphertext: string; iv: string } | null {
+    const data = localStorage.getItem(deviceLockConfigLocalStorageKey);
+
+    if (!data) {
+        return null;
+    }
+
+    try {
+        const parsed = JSON.parse(data);
+
+        if (!parsed || !isString(parsed.ciphertext) || !isString(parsed.iv)) {
+            return null;
+        }
+
+        return parsed;
+    } catch {
+        return null;
+    }
+}
+
+export function clearDeviceLockConfig(): void {
+    localStorage.removeItem(deviceLockConfigLocalStorageKey);
+}
+
+export function hasDeviceLockConfig(): boolean {
+    return !!getDeviceLockConfig();
+}
+
+/**
+ * Last-resort escape hatch for device-only lock when the wrapped secret can
+ * no longer be recovered (e.g. the biometric key was invalidated after a new
+ * fingerprint was enrolled): drop the undecryptable token so the user can
+ * log in again. Local data is left untouched.
+ */
+export function clearLockedTokenForRelogin(): void {
+    clearDeviceLockConfig();
+    clearWebAuthnConfig();
+    localStorage.removeItem(tokenLocalStorageKey);
+    sessionStorage.removeItem(tokenSessionStorageKey);
+    sessionStorage.removeItem(encryptedTokenSessionStorageKey);
+    sessionStorage.removeItem(appLockStateSessionStorageKey);
+}
+
 export function unlockTokenByPinCode(userName: string, pinCode: string): boolean {
     const encryptedToken = localStorage.getItem(tokenLocalStorageKey);
 
@@ -132,7 +210,7 @@ export function unlockTokenByPinCode(userName: string, pinCode: string): boolean
     return true;
 }
 
-export function encryptToken(userName: string, pinCode: string): void {
+export function encryptTokenWithSecret(userName: string, secret: string): void {
     const token = localStorage.getItem(tokenLocalStorageKey);
 
     if (!token) {
@@ -141,7 +219,7 @@ export function encryptToken(userName: string, pinCode: string): void {
 
     const appLockState: ApplicationLockState = {
         username: userName,
-        secret: getAppLockSecret(pinCode)
+        secret: secret
     };
     const encryptedToken = getEncryptedToken(token, appLockState);
 
@@ -149,6 +227,10 @@ export function encryptToken(userName: string, pinCode: string): void {
     sessionStorage.setItem(encryptedTokenSessionStorageKey, encryptedToken);
     sessionStorage.setItem(tokenSessionStorageKey, token);
     localStorage.setItem(tokenLocalStorageKey, encryptedToken);
+}
+
+export function encryptToken(userName: string, pinCode: string): void {
+    return encryptTokenWithSecret(userName, getAppLockSecret(pinCode));
 }
 
 export function decryptToken(): void {
@@ -162,6 +244,7 @@ export function decryptToken(): void {
     sessionStorage.removeItem(tokenSessionStorageKey);
     sessionStorage.removeItem(encryptedTokenSessionStorageKey);
     sessionStorage.removeItem(appLockStateSessionStorageKey);
+    clearDeviceLockConfig();
 }
 
 export function isCorrectPinCode(pinCode: string): boolean {
