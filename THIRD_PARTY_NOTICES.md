@@ -35,4 +35,3 @@ All third-party software and illustrations listed below are redistributed under 
 | **UAParser.js** | [MIT License](https://github.com/faisalman/ua-parser-js/blob/1.0.42/license.md) | Copyright (c) 2012-2025 Faisal Salman <f@faisalman.com> | https://github.com/faisalman/ua-parser-js |
 | **Jalaali JavaScript** | [MIT License](https://github.com/jalaali/jalaali-js/blob/v2.0.1/LICENSE) | Copyright (c) 2020 Behrang Norouzinia | https://github.com/jalaali/jalaali-js |
 | **Icons8 Line Awesome** | [MIT License](https://github.com/icons8/line-awesome/blob/v2.1.0/LICENSE.md) | Copyright (c) Icons8 | https://icons8.com/line-awesome |
-| **Material Design Icons for JS/TypeScript** | [MIT License (Code) and Apache License 2.0 (Icons & Fonts)](https://github.com/Templarian/MaterialDesign-JS/blob/v7.4.47/LICENSE) | — | https://materialdesignicons.com |
