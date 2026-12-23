@@ -202,7 +202,7 @@ async function applyLockType(type: string, pinCode: string | null): Promise<void
             } else {
                 decryptToken();
                 settingsStore.setApplicationLockType('none');
-                showToast('Failed to enable Device Screen Lock');
+                showToast('Failed to enable Device Screen Lock. Make sure biometric or screen lock is set up on your device.');
             }
 
             return;

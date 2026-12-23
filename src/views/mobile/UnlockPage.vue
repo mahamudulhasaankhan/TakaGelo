@@ -48,6 +48,17 @@
             <f7-list-button class="login-page-primary-action margin-horizontal" v-if="effectiveLockType === 'none'"
                             :text="tt('Continue')" @click="props.f7router.back()"></f7-list-button>
 
+            <!-- Device lock type set but device lock config is missing — prompt to re-enable -->
+            <f7-list-item v-if="deviceLockConfigMissing">
+                <template #inner>
+                    <div class="display-flex justify-content-center width-100 text-align-center color-red">
+                        {{ tt('Device Screen Lock is not set up. Please enable it again in Settings.') }}
+                    </div>
+                </template>
+            </f7-list-item>
+            <f7-list-button class="login-page-primary-action margin-horizontal" v-if="deviceLockConfigMissing"
+                            :text="tt('Open Settings')" @click="openSettings"></f7-list-button>
+
             <f7-block-footer class="padding-bottom">
             </f7-block-footer>
         </f7-list>
@@ -157,6 +168,23 @@ const showDeviceUnlock = computed<boolean>(() => {
     return false;
 });
 const deviceUnlockButtonText = computed<string>(() => tt(isNativePlatform ? 'Unlock with Device Screen Lock' : 'Unlock with WebAuthn'));
+
+// Device lock type is set (device or device+pin) but device lock config is missing
+// — user needs to re-enable Device Screen Lock in Settings
+const deviceLockConfigMissing = computed<boolean>(() => {
+    const type = effectiveLockType.value;
+    if (type !== 'device' && type !== 'device+pin') {
+        return false;
+    }
+    return !hasDeviceLockConfig();
+});
+
+function openSettings(): void {
+    props.f7router.navigate('/app_lock', {
+        clearPreviousHistory: true,
+        browserHistory: false
+    });
+}
 
 const pinLockoutMessage = computed<string>(() => {
     return tt('Too many failed attempts. Try again in {{remaining}} second(s).', { remaining: pinLockoutRemaining.value });

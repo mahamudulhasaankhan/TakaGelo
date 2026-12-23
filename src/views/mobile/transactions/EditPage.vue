@@ -1126,7 +1126,13 @@ function save(afterAction: AfterSaveAction): void {
         const appLockState = getUserAppLockState();
 
         const verifyPinAndSubmit = (): void => {
-            if (!user || !user.username || !appLockState) {
+            // If app lock is not configured, skip PIN verification and submit directly
+            if (!appLockState) {
+                doSubmit();
+                return;
+            }
+
+            if (!user || !user.username) {
                 showAlert('An error occurred');
                 return;
             }
