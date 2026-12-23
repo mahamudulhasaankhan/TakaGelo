@@ -1,121 +1,20 @@
 # TakaGelo
 
-## Introduction
-TakaGelo is an open source, powerful, self-hosted personal finance app that is easy to use. It helps you record daily transactions, import data from various sources, and quickly search and filter your bills. You can analyze historical data using built-in charts or perform custom queries with your own chart dimensions to better understand spending patterns and financial trends. TakaGelo is easy to deploy, and you can start it with just one single Docker command. Designed to be resource-efficient, it runs smoothly on devices such as home servers, NAS and Raspberry Pi.
+Android expense & income tracker for your phone. Timezone is fixed to Bangladesh (Asia/Dhaka, GMT+6) — nothing to set up.
 
-TakaGelo offers tailored interfaces for mobile and desktop devices. With PWA (Progressive Web Apps) support, you can add it to your mobile home screen and use it like a native app.
+## Install (Phone only)
 
-This repository is a customized build for personal use in Bangladesh: the Android app ships with a native shell, in-app updates, device screen lock (fingerprint/face), and Bangladesh Standard Time (Asia/Dhaka, GMT+06:00) applied throughout — no timezone selection needed.
+1. Download `TakaGelo.apk` from the [latest release](https://github.com/mahamudulhasaankhan/TakaGelo/releases/latest).
+2. Open the downloaded file and install it. If Android asks, allow **"Install unknown apps"** for your browser or file manager, then install.
+3. Open TakaGelo from your home screen and set up your profile.
+4. (Optional) Turn on **Settings → Application Lock** and choose *Device Screen Lock* (fingerprint/face/phone PIN), *App PIN*, or both.
 
-## Features
-- **Open Source & Self-Hosted**
-    - Built for privacy and control
-- **Lightweight & Fast**
-    - Minimal resource usage, suitable for home servers, NAS and Raspberry Pi
-- **Easy Installation**
-    - Docker support
-    - SQLite, MySQL and PostgreSQL support
-    - Cross-platform (Windows, macOS, Linux, FreeBSD)
-    - Works on x86, amd64, ARM architectures
-- **User-Friendly Interface**
-    - UI optimized for both mobile and desktop
-    - PWA support for native-like mobile experience
-    - Customizable overview layouts
-    - Dark mode
-- **AI-Powered Features**
-    - Text and receipt image recognition
-    - AI custom chart generation
-    - MCP (Model Context Protocol) for AI integration
-    - Agent Skill and API command-line script tools for AI integration
-- **Powerful Bookkeeping**
-    - Two-level accounts and categories
-    - Image attachments for transactions
-    - Location tracking with maps
-    - Scheduled transactions
-    - Advanced filtering, search, visualization and analysis
-- **Localization & Internationalization**
-    - Multi-language and multi-currency support
-    - Multiple exchange rate sources with automatic updates
-    - Bangladesh Standard Time (Asia/Dhaka, GMT+06:00) in the Android app
-    - Custom formats for dates, numbers and currencies
-- **Security**
-    - Two-factor authentication (2FA)
-    - OIDC external authentication
-    - Login rate limiting
-    - Application lock with your choice of: Device Screen Lock (fingerprint / face / phone PIN or pattern), a separate app PIN, or both (WebAuthn on web)
-- **Android App**
-    - Native Android app (Capacitor) with an offline local profile
-    - In-app updates: checked once a day on startup, with a badge on the About row, a "Later" snooze (3 days) and optional automatic download
-    - Updates install in place over the previous version (fixed release signing key); Android still shows its standard installer confirmation
-- **Data Import & Export**
-    - Import CSV, Excel, OFX, QFX, QIF, IIF, Camt.052, Camt.053, MT940, GnuCash, Firefly III, Beancount and more
-    - Custom column mapping, rules and scripts for CSV / Excel imports
+> **Upgrading from a build older than 1.1.6?** Uninstall the old app first (back up your data via **Settings → Data Management** export or Drive sync), then install the new APK. Every release after 1.1.6 updates in place.
 
-## Installation
-### Android App (APK)
-Download `TakaGelo.apk` from the [latest release](https://github.com/mahamudulhasaankhan/TakaGelo/releases/latest) and install it (allow "install unknown apps" for your browser/file manager if Android asks).
+## Update
 
-The app checks for updates on startup (at most once a day). When a new version is available you will see a red badge on **Settings → About** and an **Update Available** prompt — tap **Update** to download and install in place, or **Cancel** to snooze for 3 days. You can also check manually anytime in **About → App Update**, and turn on **Auto Update** there to download new versions automatically in the background (Android still asks you to confirm the install).
-
-> Note for existing users: builds before 1.1.6 were signed with ephemeral debug keys. Installing 1.1.6 over them will be refused by Android ("App not installed") — uninstall the old app first (back up your data via Settings → Data Management export or Drive sync), then install 1.1.6. Every release after that updates in place.
-
-### Build the APK from Source
-Make sure you have [Node.js](https://nodejs.org/), [NPM](https://www.npmjs.com/), a JDK and the Android SDK installed. Then download the source code and run:
-
-    $ npm run android:apk
-
-Release APKs in CI are signed with a fixed personal release keystore (supplied via GitHub Secrets: `KEYSTORE_BASE64`, `KEY_ALIAS`, `KEY_PASSWORD`, `STORE_PASSWORD`) so updates install in place. Without those secrets, local release builds fall back to the debug key and will not update a store-signed install — that is expected for local builds only; never distribute debug-signed builds as updates.
-
-## Contributing
-We welcome contributions of all kinds.
-
-If you find a bug, please [submit an issue](https://github.com/mahamudulhasaankhan/TakaGelo/issues) on GitHub.
-
-If you would like to contribute code, you can fork the repository and open a pull request.
-
-Improvements to documentation, feature suggestions, and other forms of feedback are also appreciated.
-
-You can view existing contributors on the [Contributor Graph](https://github.com/mahamudulhasaankhan/TakaGelo/graphs/contributors).
-
-> Before submitting any pull request, issue or security report, you **MUST** personally review all content, including any code included in it. AI-generated content **MUST NOT** be submitted without your review. Contributors found submitting large amounts of AI-generated content within a short period of time will be blocked from this project.
-
-## Translating
-Help make TakaGelo accessible to users around the world. We welcome help to improve existing translations or add new ones. If you would like to contribute a translation, please refer to the [translation guide](https://github.com/mahamudulhasaankhan/TakaGelo).
-
-Currently available translations:
-
-| Tag | Language | Contributors |
-| --- | --- | --- |
-| ar | العربية | / |
-| de | Deutsch | / |
-| el | Ελληνικά | / |
-| en | English | / |
-| es | Español | / |
-| fr | Français | / |
-| hi | हिन्दी | / |
-| id | Bahasa Indonesia | / |
-| it | Italiano | / |
-| ja | 日本語 | / |
-| kn | ಕನ್ನಡ | / |
-| ko | 한국어 | / |
-| nl | Nederlands | / |
-| pl | Polski | / |
-| pt | Português | / |
-| pt-BR | Português (Brasil) | / |
-| ro | Română | / |
-| ru | Русский | / |
-| sk | Slovenčina | / |
-| sl | Slovenščina | / |
-| sv | Svenska | / |
-| ta | தமிழ் | / |
-| th | ไทย | / |
-| tr | Türkçe | / |
-| uk | Українська | / |
-| vi | Tiếng Việt | / |
-| zh-Hans | 中文 (简体) | / |
-| zh-Hant | 中文 (繁體) | / |
+The app checks for a new version on startup (at most once a day). When one is available, tap **Update** in the prompt (or open **About → App Update**) to download and install it. Tap **Cancel** to snooze for 3 days. You can also turn on **Auto Update** in About → App Update to download new versions automatically in the background. Android will still ask you to confirm the install — that is required by Android for sideloaded apps.
 
 ## License
-[GPL-3.0](LICENSE)
 
-Third-party notices and attributions are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[GPL-3.0](LICENSE) · Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
