@@ -5,13 +5,11 @@
             <f7-nav-title :title="tt('User Profile')"></f7-nav-title>
             <f7-nav-right :class="{ 'navbar-compact-icons': true, 'disabled': loading }">
                 <f7-link icon-f7="ellipsis" :class="{ 'disabled': !isUserVerifyEmailEnabled() || loading || emailVerified }" :aria-label="tt('More')" @click="showMoreActionSheet = true"></f7-link>
-                <f7-link icon-f7="checkmark_alt" :class="{ 'disabled': inputIsNotChanged || inputIsInvalid || saving }" :aria-label="tt('Save')" @click="save(currentNoPassword)"></f7-link>
+                <f7-link icon-f7="checkmark_alt" :class="{ 'disabled': inputIsNotChanged || inputIsInvalid || saving }" :aria-label="tt('Save')" @click="save()"></f7-link>
             </f7-nav-right>
         </f7-navbar>
 
         <f7-list strong inset dividers class="margin-vertical-half skeleton-text" v-if="loading">
-            <f7-list-input label="Password" placeholder="Your password"></f7-list-input>
-            <f7-list-input label="Confirm Password" placeholder="Re-enter the password"></f7-list-input>
             <f7-list-input label="E-mail" placeholder="Your email address"></f7-list-input>
             <f7-list-input label="Nickname" placeholder="Your nickname"></f7-list-input>
         </f7-list>
@@ -56,24 +54,6 @@
         </f7-list>
 
         <f7-list form strong inset dividers class="margin-vertical-half" v-if="!loading">
-            <f7-list-input
-                type="password"
-                autocomplete="new-password"
-                clear-button
-                :label="tt('Password')"
-                :placeholder="tt('Your password')"
-                v-model:value="newProfile.password"
-            ></f7-list-input>
-
-            <f7-list-input
-                type="password"
-                autocomplete="new-password"
-                clear-button
-                :label="tt('Confirm Password')"
-                :placeholder="tt('Re-enter the password')"
-                v-model:value="newProfile.confirmPassword"
-            ></f7-list-input>
-
             <f7-list-input
                 type="email"
                 autocomplete="email"
@@ -569,14 +549,6 @@
             </f7-actions-group>
         </f7-actions>
 
-        <password-input-sheet :title="tt('Modify Password')"
-                              :hint="tt('Please enter your current password when modifying your password')"
-                              :confirm-disabled="saving"
-                              :cancel-disabled="saving"
-                              v-model:show="showInputPasswordSheet"
-                              v-model="currentPassword"
-                              @password:confirm="save(true)">
-        </password-input-sheet>
     </f7-page>
 </template>
 
@@ -665,10 +637,7 @@ const rootStore = useRootStore();
 const userStore = useUserStore();
 const accountsStore = useAccountsStore();
 
-const currentPassword = ref<string>('');
-const currentNoPassword = ref<boolean>(false);
 const loadingError = ref<unknown | null>(null);
-const showInputPasswordSheet = ref<boolean>(false);
 const showAccountSheet = ref<boolean>(false);
 const showEditableTransactionRangePopup = ref<boolean>(false);
 const showLanguagePopup = ref<boolean>(false);
@@ -718,7 +687,6 @@ function init(): void {
     Promise.all(promises).then(responses => {
         const profile = responses[1] as UserProfileResponse;
         setCurrentUserProfile(profile);
-        currentNoPassword.value = !!profile.noPassword;
         loading.value = false;
     }).catch(error => {
         if (error.processed) {
@@ -730,10 +698,8 @@ function init(): void {
     });
 }
 
-function save(confirm?: boolean): void {
+function save(): void {
     const router = props.f7router;
-
-    showInputPasswordSheet.value = false;
 
     const problemMessage = inputIsNotChangedProblemMessage.value || inputInvalidProblemMessage.value || extendInputInvalidProblemMessage.value || langAndRegionInputInvalidProblemMessage.value;
 
@@ -742,18 +708,12 @@ function save(confirm?: boolean): void {
         return;
     }
 
-    if (newProfile.value.password && !confirm) {
-        showInputPasswordSheet.value = true;
-        return;
-    }
-
     const oldTextDirection: TextDirection = getCurrentLanguageTextDirection();
 
     saving.value = true;
     showLoading(() => saving.value);
 
-    rootStore.updateUserProfile(newProfile.value.toProfileUpdateRequest(currentPassword.value)).then(response => {
-        currentPassword.value = '';
+    rootStore.updateUserProfile(newProfile.value.toProfileUpdateRequest('')).then(response => {
 
         doAfterProfileUpdate(response.user).then(() => {
             showToast('Your profile has been successfully updated');
@@ -770,7 +730,6 @@ function save(confirm?: boolean): void {
     }).catch(error => {
         saving.value = false;
         hideLoading();
-        currentPassword.value = '';
 
         if (!error.processed) {
             showToast(error.message || error);

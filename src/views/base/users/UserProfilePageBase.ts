@@ -111,9 +111,9 @@ export function useUserProfilePageBase() {
     });
 
     const inputIsNotChangedProblemMessage = computed<string | null>(() => {
-        if (!newProfile.value.password && !newProfile.value.confirmPassword && !newProfile.value.email && !newProfile.value.nickname) {
+        if (!newProfile.value.email && !newProfile.value.nickname) {
             return 'Nothing has been modified';
-        } else if (!newProfile.value.password && !newProfile.value.confirmPassword &&
+        } else if (!newProfile.value.email && !newProfile.value.nickname &&
             newProfile.value.email === oldProfile.value.email &&
             newProfile.value.nickname === oldProfile.value.nickname &&
             newProfile.value.defaultAccountId === oldProfile.value.defaultAccountId &&
@@ -139,19 +139,13 @@ export function useUserProfilePageBase() {
             newProfile.value.expenseAmountColor === oldProfile.value.expenseAmountColor &&
             newProfile.value.incomeAmountColor === oldProfile.value.incomeAmountColor) {
             return 'Nothing has been modified';
-        } else if (!newProfile.value.password && newProfile.value.confirmPassword) {
-            return 'Password cannot be blank';
-        } else if (newProfile.value.password && !newProfile.value.confirmPassword) {
-            return 'Password confirmation cannot be blank';
         } else {
             return null;
         }
     });
 
     const inputInvalidProblemMessage = computed<string | null>(() => {
-        if (newProfile.value.password && newProfile.value.confirmPassword && newProfile.value.password !== newProfile.value.confirmPassword) {
-            return 'Password and password confirmation do not match';
-        } else if (!newProfile.value.email) {
+        if (!newProfile.value.email) {
             return 'Email address cannot be blank';
         } else if (!newProfile.value.nickname) {
             return 'Nickname cannot be blank';
