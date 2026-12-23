@@ -12,7 +12,7 @@ import type { LatestExchangeRateResponse } from '@/models/exchange_rate.ts';
 import { parseDateTimeFromUnixTime } from '@/lib/datetime.ts';
 import { getMapProvider } from '@/lib/server_settings.ts';
 import { getMapWebsite } from '@/lib/map/index.ts';
-import { getLicense, getThirdPartyLicenses } from '@/lib/licenses.ts';
+import { getLicense } from '@/lib/licenses.ts';
 import { formatDisplayVersion, getClientDisplayVersion, getClientBuildTime } from '@/lib/version.ts';
 import { clearAllBrowserCaches } from '@/lib/cache.ts';
 
@@ -56,7 +56,6 @@ export function useAboutPageBase() {
     const mapProviderWebsite = computed<string>(() => getMapWebsite());
 
     const licenseLines = computed<string[]>(() => getLicense().replace(/\r/g, '').split('\n'));
-    const thirdPartyLicenses = computed<LicenseInfo[]>(() => getThirdPartyLicenses());
 
     function refreshBrowserCache(): void {
         clearAllBrowserCaches().then(() => {
@@ -84,7 +83,6 @@ export function useAboutPageBase() {
         mapProviderName,
         mapProviderWebsite,
         licenseLines,
-        thirdPartyLicenses,
         // functions
         refreshBrowserCache,
         init

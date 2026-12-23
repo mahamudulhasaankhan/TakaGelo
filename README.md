@@ -147,4 +147,6 @@ Currently available translations:
 | zh-Hant | 中文 (繁體) | / |
 
 ## License
-[MIT](LICENSE)
+[GPL-3.0](LICENSE)
+
+Third-party notices and attributions are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

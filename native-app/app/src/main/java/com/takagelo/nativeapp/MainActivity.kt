@@ -138,7 +138,7 @@ class MainActivity : Activity() {
         if (::accountDao.isInitialized) refresh()
         // অটো-লক টাইমআউট চেক
         if (PinLock.isEnabled(this) && PinLock.isAutoLocked(this)) {
-            PinLock.sessionUnlocked = false
+            sessionUnlocked = false
             startActivity(Intent(this, LockActivity::class.java))
             finish()
             return
@@ -214,11 +214,13 @@ class MainActivity : Activity() {
             amounts.addView(TextView(this).apply {
                 text = if (hide) Money.masked(defaultCurrency) else Money.format(income, defaultCurrency)
                 textSize = 13f
+                setTextColor(android.graphics.Color.parseColor("#2E7D32"))
                 setTextColor(com.takagelo.framework.TkTheme.INCOME)
             })
             amounts.addView(TextView(this).apply {
                 text = if (hide) Money.masked(defaultCurrency) else Money.format(expense, defaultCurrency)
                 textSize = 13f
+                setTextColor(android.graphics.Color.parseColor("#C62828"))
                 setTextColor(com.takagelo.framework.TkTheme.EXPENSE)
             })
             container.addView(

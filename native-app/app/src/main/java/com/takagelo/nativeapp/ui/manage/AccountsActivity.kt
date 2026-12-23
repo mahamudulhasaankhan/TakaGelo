@@ -117,6 +117,7 @@ class AccountsActivity : Activity() {
                     category = kindValues[kindSpinner.selectedItemPosition],
                     currency = currency, initialBalanceMinor = initial,
                     balanceTime = System.currentTimeMillis(),
+                    color = colorValues[colorSpinner.selectedItemPosition],
                     color = colorValues[colorSpinner.selectedItemPosition].toInt(),
                     visible = !hiddenSwitch.isChecked,
                     creditCardStatementDate = if (ccStatementText.isEmpty()) null else ccStatementText.toIntOrNull(),
