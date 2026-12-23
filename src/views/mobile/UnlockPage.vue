@@ -16,6 +16,8 @@
             <!-- Device unlock (fingerprint / phone PIN / pattern / password) — shown first for device & device+pin -->
             <f7-list-button class="login-page-secondary-action margin-top margin-horizontal" :class="{ 'disabled': unlocking }" v-if="showDeviceUnlock"
                             :text="deviceUnlockButtonText" @click="unlockByDevice"></f7-list-button>
+            <f7-list-button class="login-page-secondary-action margin-horizontal" :class="{ 'disabled': unlocking }" v-if="effectiveLockType === 'device+pin' && showDeviceUnlock"
+                            :text="tt('Unlock with PIN Code')" @click="deviceUnlockFailed = true"></f7-list-button>
 
             <!-- PIN lockout message — shown when too many failed attempts -->
             <f7-list-item v-if="pinLockout">

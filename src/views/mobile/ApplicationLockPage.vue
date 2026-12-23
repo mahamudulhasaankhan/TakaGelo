@@ -30,8 +30,7 @@
 
         <f7-actions close-by-outside-click close-on-escape :opened="showLockTypeSheet" @actions:closed="showLockTypeSheet = false">
             <f7-actions-group>
-                <f7-actions-button bold :disabled="!isDeviceUnlockAvailable" @click="chooseDeviceOnly">{{ tt('Device Screen Lock') }}</f7-actions-button>
-                <f7-actions-button :disabled="!isDeviceUnlockAvailable" @click="choosePinWithDevice">{{ tt('Device Screen Lock + App PIN') }} ({{ tt('Recommended') }})</f7-actions-button>
+                <f7-actions-button bold :disabled="!isDeviceUnlockAvailable" @click="choosePinWithDevice">{{ tt('Device Screen Lock + App PIN') }} ({{ tt('Recommended') }})</f7-actions-button>
                 <f7-actions-button @click="choosePinOnly">{{ tt('App PIN') }}</f7-actions-button>
             </f7-actions-group>
             <f7-actions-group>
@@ -245,14 +244,6 @@ function choosePinOnly(): void {
 function choosePinWithDevice(): void {
     pendingLockType.value = 'device+pin';
     enable(null);
-}
-
-function chooseDeviceOnly(): void {
-    pendingLockType.value = 'device';
-    showConfirm(
-        tt('With Device Screen Lock only, there is no PIN fallback. If your fingerprint or screen lock changes, you will need to log in again. Continue?'),
-        () => { void applyLockType('device', null); }
-    );
 }
 
 function teardownApplicationLock(): void {
