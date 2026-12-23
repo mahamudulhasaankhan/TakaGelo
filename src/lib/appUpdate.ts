@@ -21,6 +21,9 @@ function getAppUpdatePlugin(): AppUpdateCapacitorPlugin | null {
 
 const GITHUB_REPO = 'mahamudulhasaankhan/TakaGelo';
 const GITHUB_API_BASE = `https://api.github.com/repos/${GITHUB_REPO}`;
+const GITHUB_RAW_PACKAGE_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/package.json`;
+const GITHUB_RELEASE_DOWNLOAD_URL = (version: string): string =>
+    `https://github.com/${GITHUB_REPO}/releases/download/android-v${version}/${APK_ASSET_NAME}`;
 const APK_ASSET_NAME = 'TakaGelo.apk';
 const DOWNLOAD_FILE_NAME = 'TakaGelo.apk';
 
@@ -96,9 +99,9 @@ export function getDefaultUpdateState(): UpdateState {
 }
 
 /**
- * Check GitHub Releases API for a newer APK.
- * Fully offline-safe: network failures return an error info instead of throwing,
- * so the app never freezes or crashes.
+ * Check for a newer APK without hitting the unauthenticated GitHub REST API
+ * 60 req/hr rate limit (uses raw.githubusercontent.com CDN for the latest version,
+ * and falls back to the Releases API only when needed / for release notes).
  */
 export async function checkForUpdate(): Promise<UpdateInfo> {
     const clientInfo = getClientVersionInfo();
@@ -107,40 +110,102 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
     logger.info('checking for app update', { currentVersion });
 
     try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 15000);
+        // 1. Primary: CDN-hosted package.json (no 60/hr API rate limit)
+        let latestVersion = '';
+        let downloadUrl: string | null = null;
+        let releaseNotes: string | null = null;
 
-        const response = await fetch(`${GITHUB_API_BASE}/releases/latest`, {
-            signal: controller.signal,
-            headers: { Accept: 'application/vnd.github+json' },
-        });
+        try {
+            const rawController = new AbortController();
+            const rawTimeout = setTimeout(() => rawController.abort(), 15000);
+            const rawResponse = await fetch(`${GITHUB_RAW_PACKAGE_URL}?t=${Date.now()}`, {
+                signal: rawController.signal,
+                cache: 'no-store',
+            });
+            clearTimeout(rawTimeout);
 
-        clearTimeout(timeout);
+            if (rawResponse.ok) {
+                const pkg = await rawResponse.json() as { version?: string };
+                if (pkg?.version) {
+                    latestVersion = normalizeVersion(pkg.version);
+                    downloadUrl = GITHUB_RELEASE_DOWNLOAD_URL(latestVersion);
+                }
+            }
+        } catch (rawError) {
+            logger.info('raw package.json update check failed, falling back to GitHub API', {
+                message: rawError instanceof Error ? rawError.message : String(rawError),
+            });
+        }
 
-        if (!response.ok) {
+        // 2. Fallback (when raw failed) or best-effort release notes enrichment when update is available
+        const needApiFallback = !latestVersion;
+        const shouldFetchNotes = Boolean(latestVersion && compareVersions(latestVersion, currentVersion) > 0);
+
+        if (needApiFallback || shouldFetchNotes) {
+            try {
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 10000);
+                const response = await fetch(`${GITHUB_API_BASE}/releases/latest`, {
+                    signal: controller.signal,
+                    headers: { Accept: 'application/vnd.github+json' },
+                });
+                clearTimeout(timeout);
+
+                if (!response.ok) {
+                    if (needApiFallback) {
+                        return {
+                            available: false,
+                            latestVersion: currentVersion,
+                            currentVersion,
+                            downloadUrl: null,
+                            releaseNotes: null,
+                            error: response.status === 403
+                                ? 'Update server is busy (rate limit). Please try again later.'
+                                : `GitHub API responded with status ${response.status}`,
+                        };
+                    }
+                } else {
+                    const data = await response.json();
+                    const rawTag: string = data.tag_name || data.name || '';
+                    const apiVersion = normalizeVersion(rawTag);
+
+                    if (needApiFallback && apiVersion) {
+                        latestVersion = apiVersion;
+                    }
+
+                    const apiDownloadUrl: string | null =
+                        data.assets && Array.isArray(data.assets)
+                            ? (data.assets as Array<{ name: string; browser_download_url: string }>).find(
+                                  asset => asset.name === APK_ASSET_NAME,
+                              )?.browser_download_url ?? null
+                            : null;
+
+                    if (apiDownloadUrl && (!downloadUrl || needApiFallback)) {
+                        downloadUrl = apiDownloadUrl;
+                    }
+
+                    if (data.body) {
+                        releaseNotes = data.body;
+                    }
+                }
+            } catch (apiError) {
+                if (needApiFallback) {
+                    throw apiError;
+                }
+                // Release notes are optional; ignore API errors when raw check succeeded.
+            }
+        }
+
+        if (!latestVersion) {
             return {
                 available: false,
                 latestVersion: currentVersion,
                 currentVersion,
                 downloadUrl: null,
                 releaseNotes: null,
-                error: `GitHub API responded with status ${response.status}`,
+                error: 'Could not determine latest version',
             };
         }
-
-        const data = await response.json();
-
-        const rawTag: string = data.tag_name || data.name || '';
-        const latestVersion = normalizeVersion(rawTag);
-
-        const downloadUrl: string | null =
-            data.assets && Array.isArray(data.assets)
-                ? (data.assets as Array<{ name: string; browser_download_url: string }>).find(
-                      asset => asset.name === APK_ASSET_NAME,
-                  )?.browser_download_url ?? null
-                : null;
-
-        const releaseNotes: string | null = data.body || null;
 
         const available = latestVersion.length > 0 && compareVersions(latestVersion, currentVersion) > 0;
 
