@@ -79,7 +79,11 @@
 
             <f7-list-item :title="tt('Browser Cache Management')" link="/settings/browser_caches"></f7-list-item>
 
-            <f7-list-item :title="tt('About')" link="/about" :after="version"></f7-list-item>
+            <f7-list-item :title="tt('About')" link="/about">
+                <template #after>
+                    <span v-if="appUpdateStore.showBadge" class="app-update-badge"></span>{{ version }}
+                </template>
+            </f7-list-item>
         </f7-list>
     </f7-page>
 </template>
@@ -94,6 +98,7 @@ import { useAppSettingPageBase } from '@/views/base/settings/AppSettingsPageBase
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
+import { useAppUpdateStore } from '@/stores/appUpdate.ts';
 
 import { findNameByValue } from '@/lib/common.ts';
 import { parseDateTimeFromUnixTime } from '@/lib/datetime.ts';
@@ -111,6 +116,7 @@ const { allThemes } = useAppSettingPageBase();
 const settingsStore = useSettingsStore();
 const userStore = useUserStore();
 const exchangeRatesStore = useExchangeRatesStore();
+const appUpdateStore = useAppUpdateStore();
 
 const version = `${getClientDisplayVersion()}`;
 
@@ -171,3 +177,15 @@ const exchangeRatesLastUpdateDate = computed<string>(() => {
     return formatDateTimeToLongDate(exchangeRatesLastUpdateTime);
 });
 </script>
+
+<style>
+.app-update-badge {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #e53935;
+    margin-inline-end: 6px;
+    vertical-align: middle;
+}
+</style>

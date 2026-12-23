@@ -28,7 +28,9 @@
         "No updates available": "No updates available",
         "Current Version": "Current Version",
         "Tap Update Logs to see details": "Tap Update Logs to see details",
-        "Tap Download Update to install it": "Tap Download Update to install it"
+        "Tap Download Update to install it": "Tap Download Update to install it",
+        "Update downloaded. Install now?": "Update downloaded. Install now?",
+        "A new version is available. Reload the app to update?": "A new version is available. Reload the app to update?"
     },
     "language": {
         "Arabic": "Arabic",

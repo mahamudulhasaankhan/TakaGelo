@@ -19,6 +19,7 @@ import { useEnvironmentsStore } from '@/stores/environment.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { useTokensStore } from '@/stores/token.ts';
 import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
+import { useAppUpdateStore } from '@/stores/appUpdate.ts';
 
 import { APPLICATION_LOGO_PATH } from '@/consts/asset.ts';
 import { ThemeType } from '@/core/theme.ts';
@@ -39,7 +40,7 @@ import { isiOSHomeScreenMode, isModalShowing, setAppFontSize, useI18nUIComponent
 import logger from '@/lib/logger.ts';
 
 const { tt, getCurrentLanguageInfo, setLanguage, initLocale } = useI18n();
-const { showToast } = useI18nUIComponents();
+const { showToast, showAlert, showConfirm } = useI18nUIComponents();
 
 const rootStore = useRootStore();
 const settingsStore = useSettingsStore();
@@ -47,6 +48,7 @@ const environmentsStore = useEnvironmentsStore();
 const userStore = useUserStore();
 const tokensStore = useTokensStore();
 const exchangeRatesStore = useExchangeRatesStore();
+const appUpdateStore = useAppUpdateStore();
 
 const f7params = ref<Framework7Parameters>({
     name: 'TakaGelo',
@@ -220,8 +222,89 @@ function initNativeShell(): void {
     });
 }
 
+let webAppUpdatePromptShown: boolean = false;
+
+async function installDownloadedAppUpdate(): Promise<void> {
+    try {
+        const started = await appUpdateStore.installDownloaded();
+
+        if (!started) {
+            showAlert(tt('Please allow installing unknown apps for TakaGelo, then try again'));
+        }
+    } catch (error) {
+        showAlert(`${tt('Install failed')}<br/>${error instanceof Error ? error.message : String(error)}`);
+    }
+}
+
+async function initNativeAppUpdateFlow(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) {
+        return;
+    }
+
+    await appUpdateStore.checkOnStartup();
+
+    if (!appUpdateStore.hasUpdate || appUpdateStore.isSnoozed) {
+        return;
+    }
+
+    // Let the app UI settle before prompting
+    await new Promise(resolve => setTimeout(resolve, 1200));
+
+    if (appUpdateStore.isDownloaded) {
+        showConfirm(
+            tt('Update downloaded. Install now?'),
+            () => { void installDownloadedAppUpdate(); },
+            () => appUpdateStore.snoozeCurrentUpdate()
+        );
+        return;
+    }
+
+    showConfirm(
+        `${tt('Update Available')}: v${appUpdateStore.latestVersion}`,
+        async () => {
+            const downloadedOk = await appUpdateStore.downloadUpdate();
+
+            if (downloadedOk) {
+                showConfirm(
+                    tt('Update downloaded. Install now?'),
+                    () => { void installDownloadedAppUpdate(); },
+                    () => appUpdateStore.snoozeCurrentUpdate()
+                );
+            } else {
+                showAlert(`${tt('Download failed')}<br/>${appUpdateStore.downloadError || ''}`);
+            }
+        },
+        () => appUpdateStore.snoozeCurrentUpdate()
+    );
+}
+
+function initWebAppUpdatePrompt(): void {
+    if (Capacitor.isNativePlatform() || !('serviceWorker' in navigator)) {
+        return;
+    }
+
+    // The service worker calls skipWaiting(), so a waiting-worker prompt never
+    // fires; controllerchange is the signal that new assets are in place.
+    const hadController = !!navigator.serviceWorker.controller;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || webAppUpdatePromptShown) {
+            return;
+        }
+
+        webAppUpdatePromptShown = true;
+        showConfirm(
+            tt('A new version is available. Reload the app to update?'),
+            () => location.reload(),
+            () => { webAppUpdatePromptShown = false; }
+        );
+    });
+}
+
 onMounted(() => {
     initNativeShell();
+    void initNativeAppUpdateFlow();
+    initWebAppUpdatePrompt();
     setAppFontSize(settingsStore.appSettings.fontSize);
     void runDailyAutoBackupIfNeeded(getLocalStore());
 

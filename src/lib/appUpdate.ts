@@ -309,6 +309,109 @@ export async function installAPK(filePath: string): Promise<void> {
     }
 }
 
+export const APP_UPDATE_CHECK_INTERVAL_MS: number = 24 * 60 * 60 * 1000;
+export const APP_UPDATE_SNOOZE_MS: number = 3 * 24 * 60 * 60 * 1000;
+
+const APP_UPDATE_CHECK_CACHE_KEY: string = 'ebk_app_update_check';
+const APP_UPDATE_SNOOZE_KEY: string = 'ebk_app_update_snooze';
+
+export interface CachedAppUpdateCheck {
+    checkedAt: number;
+    latestVersion: string;
+    downloadUrl: string | null;
+    releaseNotes: string | null;
+}
+
+export interface AppUpdateSnooze {
+    version: string;
+    snoozedUntil: number;
+}
+
+export function getCurrentAppVersion(): string {
+    return normalizeVersion(getClientVersionInfo().version || '0.0.0');
+}
+
+function getCachedAppUpdateCheck(): CachedAppUpdateCheck | null {
+    try {
+        const raw = localStorage.getItem(APP_UPDATE_CHECK_CACHE_KEY);
+        if (!raw) {
+            return null;
+        }
+
+        const parsed = JSON.parse(raw) as CachedAppUpdateCheck;
+        return parsed && typeof parsed.checkedAt === 'number' && typeof parsed.latestVersion === 'string' ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+export function getAppUpdateSnooze(): AppUpdateSnooze | null {
+    try {
+        const raw = localStorage.getItem(APP_UPDATE_SNOOZE_KEY);
+        if (!raw) {
+            return null;
+        }
+
+        const parsed = JSON.parse(raw) as AppUpdateSnooze;
+        return parsed && typeof parsed.version === 'string' && typeof parsed.snoozedUntil === 'number' ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+export function isAppUpdateSnoozed(version: string): boolean {
+    const snooze = getAppUpdateSnooze();
+    return !!snooze && snooze.version === version && Date.now() < snooze.snoozedUntil;
+}
+
+export function snoozeAppUpdate(version: string): void {
+    try {
+        const snooze: AppUpdateSnooze = { version: version, snoozedUntil: Date.now() + APP_UPDATE_SNOOZE_MS };
+        localStorage.setItem(APP_UPDATE_SNOOZE_KEY, JSON.stringify(snooze));
+    } catch {
+        // storage unavailable
+    }
+}
+
+/**
+ * Check for an update, reusing the cached result when the last successful
+ * check is younger than APP_UPDATE_CHECK_INTERVAL_MS (max once a day on
+ * startup, so the unauthenticated GitHub API rate limit is never a concern).
+ */
+export async function checkForUpdateCached(force: boolean = false): Promise<UpdateInfo> {
+    const cached = getCachedAppUpdateCheck();
+
+    if (!force && cached && Date.now() - cached.checkedAt < APP_UPDATE_CHECK_INTERVAL_MS) {
+        const currentVersion = getCurrentAppVersion();
+        return {
+            available: cached.latestVersion.length > 0 && compareVersions(cached.latestVersion, currentVersion) > 0,
+            latestVersion: cached.latestVersion,
+            currentVersion: currentVersion,
+            downloadUrl: cached.downloadUrl,
+            releaseNotes: cached.releaseNotes,
+            error: null
+        };
+    }
+
+    const info = await checkForUpdate();
+
+    if (!info.error) {
+        try {
+            const cacheEntry: CachedAppUpdateCheck = {
+                checkedAt: Date.now(),
+                latestVersion: info.latestVersion,
+                downloadUrl: info.downloadUrl,
+                releaseNotes: info.releaseNotes
+            };
+            localStorage.setItem(APP_UPDATE_CHECK_CACHE_KEY, JSON.stringify(cacheEntry));
+        } catch {
+            // storage unavailable
+        }
+    }
+
+    return info;
+}
+
 /** Restart the application after the update is installed. */
 export async function restartApp(): Promise<void> {
     logger.info('restarting app after update install');

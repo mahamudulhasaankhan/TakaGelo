@@ -29,10 +29,11 @@
         <f7-list strong inset dividers>
             <f7-list-item :title="tt('Version')" :after="clientVersion" @click="showVersion"></f7-list-item>
 
-            <!-- Single System Update-style App Update entry -->
+            <!-- Single System Update-style App Update entry (native APK only; web/PWA updates via service worker) -->
             <f7-list-item :title="tt('App Update')"
                           :after="updateRowStatus"
                           link="#"
+                          v-if="isNativePlatform"
                           @click="openAppUpdatePopup"></f7-list-item>
 
             <f7-list-item :title="tt('Build Time')" :after="clientBuildTime" v-if="clientBuildTime"></f7-list-item>
@@ -45,7 +46,7 @@
             © {{ currentYear }} Mahamudul Hassan Khan
         </f7-block>
 
-        <f7-popup push swipe-to-close class="app-update-popup"
+        <f7-popup push swipe-to-close class="app-update-popup" v-if="isNativePlatform"
                   :opened="showAppUpdatePopup"
                   @popup:closed="showAppUpdatePopup = false">
             <f7-page>
@@ -149,16 +150,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
+import { Capacitor } from '@capacitor/core';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isiOSHomeScreenMode, showLoading, hideLoading } from '@/lib/ui/mobile.ts';
 import { useAboutPageBase } from '@/views/base/AboutPageBase.ts';
 import { useSettingsStore } from '@/stores/setting.ts';
+import { useAppUpdateStore } from '@/stores/appUpdate.ts';
 
 import { isWebAuthnCompletelySupported } from '@/lib/webauthn.ts';
 import { getStringifiedServerSetting } from '@/lib/server_settings.ts';
-import { checkForUpdate as checkAppUpdate, downloadAPK, installAPK, checkInstallPermission, openInstallPermissionSettings, restartApp, getDefaultUpdateState, type UpdateState } from '@/lib/appUpdate.ts';
+import { checkForUpdateCached, downloadAPK, installAPK, checkInstallPermission, openInstallPermissionSettings, restartApp, getDefaultUpdateState, type UpdateState } from '@/lib/appUpdate.ts';
 
 const { tt } = useI18n();
 const { showAlert, showToast, openExternalUrl } = useI18nUIComponents();
@@ -187,9 +190,40 @@ const autoUpdateEnabled = computed<boolean>({
     set: (value) => settingsStore.setAutoUpdateApp(value),
 });
 
+const appUpdateStore = useAppUpdateStore();
+const isNativePlatform: boolean = Capacitor.isNativePlatform();
+
 const updateState = ref<UpdateState>(getDefaultUpdateState());
 const downloadedFilePath = ref<string>('');
 const showAppUpdatePopup = ref<boolean>(false);
+
+function seedUpdateStateFromStore(): void {
+    const info = appUpdateStore.updateInfo;
+
+    if (!info) {
+        return;
+    }
+
+    updateState.value = {
+        ...updateState.value,
+        updateAvailable: info.available,
+        latestVersion: info.latestVersion,
+        currentVersion: info.currentVersion,
+        downloadUrl: info.downloadUrl,
+        releaseNotes: info.releaseNotes,
+        downloaded: appUpdateStore.isDownloaded,
+        downloading: appUpdateStore.downloading,
+        downloadProgress: appUpdateStore.downloadProgress
+    };
+
+    if (appUpdateStore.isDownloaded && appUpdateStore.downloaded) {
+        downloadedFilePath.value = appUpdateStore.downloaded.filePath;
+    }
+}
+
+seedUpdateStateFromStore();
+
+watch(() => appUpdateStore.updateInfo, () => seedUpdateStateFromStore());
 
 const updateRowStatus = computed<string>(() => {
     if (updateState.value.checking) return tt('Checking...');
@@ -313,6 +347,15 @@ function openAppUpdatePopup(): void {
 function setAutoUpdate(value: boolean): void {
     autoUpdateEnabled.value = value;
     showToast(value ? tt('Auto Update On') : tt('Auto Update Off'));
+
+    // Turning Auto Update on with a pending update downloads it right away (install still needs confirmation)
+    if (value && appUpdateStore.hasUpdate && !appUpdateStore.isDownloaded) {
+        void appUpdateStore.downloadUpdate().then((downloadedOk) => {
+            if (downloadedOk) {
+                seedUpdateStateFromStore();
+            }
+        });
+    }
 }
 
 async function handlePrimaryUpdateAction(): Promise<void> {
@@ -336,7 +379,8 @@ async function handleCheckForUpdate(): Promise<void> {
         installError: null,
     };
 
-    const info = await checkAppUpdate();
+    const info = await checkForUpdateCached(true);
+    appUpdateStore.setUpdateInfo(info);
 
     updateState.value = {
         ...updateState.value,
@@ -385,6 +429,7 @@ async function handleDownloadAPK(): Promise<void> {
         });
 
         downloadedFilePath.value = result.path;
+        appUpdateStore.markDownloaded(updateState.value.latestVersion, result.path);
 
         updateState.value = {
             ...updateState.value,
