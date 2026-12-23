@@ -13,18 +13,40 @@
                 </template>
             </f7-list-item>
 
-            <f7-list-item class="list-item-pincode-input margin-horizontal margin-bottom" v-if="showPinUnlock">
-                <pin-code-input :disabled="unlocking" :secure="true" :length="6" :auto-confirm="true" v-model="pinCode" @pincode:confirm="unlockByPin" />
+            <!-- Device unlock (fingerprint / phone PIN / pattern / password) — shown first for device & device+pin -->
+            <f7-list-button class="login-page-secondary-action margin-top margin-horizontal" :class="{ 'disabled': unlocking }" v-if="showDeviceUnlock"
+                            :text="deviceUnlockButtonText" @click="unlockByDevice"></f7-list-button>
+
+            <!-- PIN lockout message — shown when too many failed attempts -->
+            <f7-list-item v-if="pinLockout">
+                <template #inner>
+                    <div class="display-flex justify-content-center width-100 text-align-center color-red">
+                        {{ pinLockoutMessage }}
+                    </div>
+                </template>
+            </f7-list-item>
+
+            <!-- App PIN input — shown for pin-only, or device+pin after device unlock fails -->
+            <f7-list-item class="list-item-pincode-input margin-horizontal margin-bottom" v-if="showPinUnlock && !pinLockout">
+                <pin-code-input :disabled="unlocking || pinLockout" :secure="true" :length="6" :auto-confirm="true" v-model="pinCode" @pincode:confirm="unlockByPin" />
             </f7-list-item>
 
             <f7-list-button class="login-page-primary-action margin-horizontal" :class="{ 'disabled': unlocking || !isPinCodeValid(pinCode) }" v-if="showPinUnlock"
                             :text="tt('Unlock with PIN Code')" @click="unlockByPin"></f7-list-button>
-            <f7-list-button class="login-page-secondary-action margin-top margin-horizontal" :class="{ 'disabled': unlocking }" v-else-if="showDeviceUnlock"
-                            :text="deviceUnlockButtonText" @click="unlockByDevice"></f7-list-button>
-            <f7-list-button class="login-page-secondary-action margin-top margin-horizontal" :class="{ 'disabled': unlocking }" v-if="showDeviceUnlock && showPinUnlock"
-                            :text="deviceUnlockButtonText" @click="unlockByDevice"></f7-list-button>
+
             <f7-list-button class="login-page-secondary-action margin-top margin-horizontal" :class="{ 'disabled': unlocking }" v-if="showReloginEscape"
                             :text="tt('Device unlock is no longer available. Log in again')" @click="resetAndRelogin"></f7-list-button>
+
+            <!-- No lock type configured — safe fallback instead of blank screen -->
+            <f7-list-item v-if="effectiveLockType === 'none'">
+                <template #inner>
+                    <div class="display-flex justify-content-center width-100 text-align-center color-gray">
+                        {{ tt('No lock type configured. Please enable App Lock in Settings.') }}
+                    </div>
+                </template>
+            </f7-list-item>
+            <f7-list-button class="login-page-primary-action margin-horizontal" v-if="effectiveLockType === 'none'"
+                            :text="tt('Continue')" @click="props.f7router.back()"></f7-list-button>
 
             <f7-block-footer class="padding-bottom">
             </f7-block-footer>
@@ -72,7 +94,7 @@ import {
     verifyWebAuthnCredential
 } from '@/lib/webauthn.ts';
 import { decryptSecretWithDeviceLock } from '@/lib/deviceLock.ts';
-import { isDeviceApplicationLockType, isPinApplicationLockType } from '@/core/setting.ts';
+import { isDeviceApplicationLockType } from '@/core/setting.ts';
 import {
     unlockTokenByWebAuthn,
     unlockTokenByPinCode,
@@ -81,7 +103,13 @@ import {
     getWebAuthnCredentialId,
     getDeviceLockConfig,
     hasDeviceLockConfig,
-    clearLockedTokenForRelogin
+    clearLockedTokenForRelogin,
+    isPinLockedOut,
+    getPinLockoutRemainingSeconds,
+    getPinFailedAttempts,
+    recordPinFailedAttempt,
+    resetPinFailedAttempts,
+    MAX_PIN_FAILED_ATTEMPTS
 } from '@/lib/userstate.ts';
 import { isModalShowing } from '@/lib/ui/mobile.ts';
 import logger from '@/lib/logger.ts';
@@ -99,17 +127,40 @@ const userStore = useUserStore();
 
 const unlocking = ref<boolean>(false);
 const showReloginEscape = ref<boolean>(false);
+const pinLockout = ref<boolean>(false);
+const pinLockoutRemaining = ref<number>(0);
+const pinFailedAttempts = ref<number>(0);
 
 const isNativePlatform: boolean = Capacitor.isNativePlatform();
 
 // Legacy installs (lock enabled before lock types existed) fall back to PIN
 const effectiveLockType = computed<string>(() => {
     const type = settingsStore.appSettings.applicationLockType;
-    return (!type || type === 'none') ? 'pin' : type;
+    return (!type || type === 'none') ? 'none' : type;
 });
-const showPinUnlock = computed<boolean>(() => isPinApplicationLockType(effectiveLockType.value));
-const showDeviceUnlock = computed<boolean>(() => isDeviceApplicationLockType(effectiveLockType.value) && (isNativePlatform ? hasDeviceLockConfig() : isWebAuthnAvailable.value));
+
+// Track whether device unlock was attempted and failed (for device+pin fallback)
+const deviceUnlockFailed = ref<boolean>(false);
+
+const showPinUnlock = computed<boolean>(() => {
+    const type = effectiveLockType.value;
+    if (type === 'pin') return true;
+    if (type === 'device+pin') return deviceUnlockFailed.value;
+    return false;
+});
+
+const showDeviceUnlock = computed<boolean>(() => {
+    const type = effectiveLockType.value;
+    if (type === 'device' || type === 'device+pin') {
+        return (isNativePlatform ? hasDeviceLockConfig() : isWebAuthnAvailable.value) && !deviceUnlockFailed.value;
+    }
+    return false;
+});
 const deviceUnlockButtonText = computed<string>(() => tt(isNativePlatform ? 'Unlock with Device Screen Lock' : 'Unlock with WebAuthn'));
+
+const pinLockoutMessage = computed<string>(() => {
+    return tt('Too many failed attempts. Try again in {{remaining}} second(s).', { remaining: pinLockoutRemaining.value });
+});
 
 function handleUnlocked(): void {
     unlocking.value = true;
@@ -165,8 +216,12 @@ function unlockByDevice(): void {
         logger.error('failed to unlock with device screen lock', error);
         showToast('Failed to authenticate with device screen lock');
 
+        // For device+pin, fall back to App PIN input
+        if (effectiveLockType.value === 'device+pin') {
+            deviceUnlockFailed.value = true;
+        }
         // Device-only lock has no PIN fallback; offer the re-login escape hatch
-        if (effectiveLockType.value === 'device') {
+        else if (effectiveLockType.value === 'device') {
             showReloginEscape.value = true;
         }
     });
@@ -180,8 +235,13 @@ function resetAndRelogin(): void {
 }
 
 onMounted(() => {
+    // Initialize lockout state
+    pinLockout.value = isPinLockedOut();
+    pinLockoutRemaining.value = getPinLockoutRemainingSeconds();
+    pinFailedAttempts.value = getPinFailedAttempts();
+
     // Native: present the device prompt immediately; web needs a user gesture
-    if (isNativePlatform && isDeviceApplicationLockType(effectiveLockType.value) && hasDeviceLockConfig()) {
+    if (isNativePlatform && isDeviceApplicationLockType(effectiveLockType.value) && hasDeviceLockConfig() && !pinLockout.value) {
         unlockByDevice();
     }
 });
@@ -264,6 +324,12 @@ function unlockByPin(pinCode: string): void {
         return;
     }
 
+    // Block if currently locked out
+    if (pinLockout.value) {
+        showToast(`Too many failed attempts. Try again in ${pinLockoutRemaining.value} second(s).`);
+        return;
+    }
+
     const router = props.f7router;
     const user = userStore.currentUserBasicInfo;
 
@@ -274,6 +340,12 @@ function unlockByPin(pinCode: string): void {
 
     try {
         if (unlockTokenByPinCode(user.username, pinCode)) {
+            // Successful unlock — reset failed attempts
+            resetPinFailedAttempts();
+            pinLockout.value = false;
+            pinLockoutRemaining.value = 0;
+            pinFailedAttempts.value = 0;
+
             unlocking.value = true;
             showLoading(() => unlocking.value);
 
@@ -294,8 +366,19 @@ function unlockByPin(pinCode: string): void {
                 hideLoading();
             });
         } else {
-            logger.error('failed to unlock with pin code');
-            showToast('Incorrect PIN code');
+            // Failed attempt — record and check lockout
+            const isLockedOut = recordPinFailedAttempt();
+            pinFailedAttempts.value = getPinFailedAttempts();
+
+            if (isLockedOut) {
+                pinLockout.value = true;
+                pinLockoutRemaining.value = getPinLockoutRemainingSeconds();
+                showToast(`Incorrect PIN code. Too many failed attempts. Try again in ${pinLockoutRemaining.value} second(s).`);
+            } else {
+                const remaining = MAX_PIN_FAILED_ATTEMPTS - pinFailedAttempts.value;
+                logger.error('failed to unlock with pin code');
+                showToast(`Incorrect PIN code. ${remaining} attempt(s) remaining before lockout.`);
+            }
         }
     } catch (ex) {
         logger.error('failed to unlock with pin code', ex);

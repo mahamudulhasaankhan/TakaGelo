@@ -663,6 +663,9 @@ import {
     getElementBoundingRect,
     onInfiniteScrolling
 } from '@/lib/ui/mobile.ts';
+
+import { unlockTokenByPinCode, getUserAppLockState } from '@/lib/userstate.ts';
+import { useUserStore } from '@/stores/user.ts';
 import { TransactionListPageType, useTransactionListPageBase } from '@/views/base/transactions/TransactionListPageBase.ts';
 
 import { useEnvironmentsStore } from '@/stores/environment.ts';
@@ -716,6 +719,7 @@ import {
     transactionTypeToCategoryType
 } from '@/lib/category.ts';
 import { allTransactionPictures } from '@/lib/transaction.ts';
+import logger from '@/lib/logger.ts';
 
 const props = defineProps<{
     f7route: Router.Route;
@@ -793,6 +797,9 @@ const accountsStore = useAccountsStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
 const transactionTagsStore = useTransactionTagsStore();
 const transactionsStore = useTransactionsStore();
+const userStore = useUserStore();
+
+const { showPrompt } = useI18nUIComponents();
 
 const loadingError = ref<unknown | null>(null);
 const loadingMore = ref<boolean>(false);
@@ -1499,25 +1506,57 @@ function remove(transaction: Transaction | null, confirm: boolean): void {
         return;
     }
 
-    showDeleteActionSheet.value = false;
-    transactionToDelete.value = null;
-    showLoading();
+    // Sensitive action re-lock: require PIN re-entry before deleting
+    const user = userStore.currentUserBasicInfo;
+    const appLockState = getUserAppLockState();
 
-    transactionsStore.deleteTransaction({
-        transaction: transaction,
-        defaultCurrency: selectedAccountDefaultCurrency.value,
-        beforeResolve: (done) => {
-            onSwipeoutDeleted(getTransactionDomId(transaction), done);
-        }
-    }).then(() => {
-        hideLoading();
-    }).catch(error => {
-        hideLoading();
+    if (!user || !user.username || !appLockState) {
+        showAlert('An error occurred');
+        return;
+    }
 
-        if (!error.processed) {
-            showToast(error.message || error);
+    showPrompt(
+        tt('Enter your App PIN to confirm deletion'),
+        '',
+        (pinCode) => {
+            if (!pinCode || pinCode.length !== 6) {
+                showToast('Invalid PIN code');
+                return;
+            }
+
+            try {
+                unlockTokenByPinCode(user.username, pinCode);
+                // PIN verified — proceed with deletion
+                showDeleteActionSheet.value = false;
+                transactionToDelete.value = null;
+                showLoading();
+
+                transactionsStore.deleteTransaction({
+                    transaction: transaction,
+                    defaultCurrency: selectedAccountDefaultCurrency.value,
+                    beforeResolve: (done) => {
+                        onSwipeoutDeleted(getTransactionDomId(transaction), done);
+                    }
+                }).then(() => {
+                    hideLoading();
+                }).catch(error => {
+                    hideLoading();
+
+                    if (!error.processed) {
+                        showToast(error.message || error);
+                    }
+                });
+            } catch (ex) {
+                logger.error('failed to verify PIN for deletion', ex);
+                showToast('Incorrect PIN code');
+            }
+        },
+        () => {
+            // User cancelled
+            showDeleteActionSheet.value = false;
+            transactionToDelete.value = null;
         }
-    });
+    );
 }
 
 function collapseTransactionMonthList(monthList: TransactionMonthList, collapse: boolean): void {

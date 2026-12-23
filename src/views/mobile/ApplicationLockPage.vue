@@ -182,9 +182,23 @@ async function applyLockType(type: string, pinCode: string | null): Promise<void
             hideLoading();
 
             if (type === 'device+pin') {
-                settingsStore.setApplicationLockType('pin');
-                clearDeviceUnlock();
-                showToast('Device Screen Lock is not available, App PIN has been enabled');
+                // Ask the user before silently falling back to App PIN only
+                showConfirm(
+                    tt('Device Screen Lock could not be set up. Enable App PIN only instead?'),
+                    () => {
+                        settingsStore.setApplicationLockType('pin');
+                        clearDeviceUnlock();
+                        showToast('App PIN has been enabled');
+                    },
+                    () => {
+                        // User declined — disable the lock entirely
+                        decryptToken();
+                        settingsStore.setApplicationLockType('none');
+                        settingsStore.setEnableApplicationLock(false);
+                        clearDeviceUnlock();
+                        showToast('Application lock is disabled');
+                    }
+                );
             } else {
                 decryptToken();
                 settingsStore.setApplicationLockType('none');

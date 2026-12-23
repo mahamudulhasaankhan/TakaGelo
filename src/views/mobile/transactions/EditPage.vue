@@ -530,6 +530,7 @@ import { Transaction } from '@/models/transaction.ts';
 
 import { isDefined } from '@/lib/common.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
+import { getUserAppLockState, unlockTokenByPinCode } from '@/lib/userstate.ts';
 import {
     getTimezoneOffset,
     getTimezoneOffsetMinutes,
@@ -569,7 +570,7 @@ const {
     parseAmountFromLocalizedNumerals,
     formatCoordinate
 } = useI18n();
-const { showAlert, showConfirm, showCancelableLoading, showToast, routeBackOnError } = useI18nUIComponents();
+const { showAlert, showConfirm, showPrompt, showCancelableLoading, showToast, routeBackOnError } = useI18nUIComponents();
 
 const {
     mode,
@@ -1120,12 +1121,45 @@ function save(afterAction: AfterSaveAction): void {
             });
         };
 
+        // Sensitive action re-lock: require PIN re-entry before saving/editing transaction
+        const user = useUserStore().currentUserBasicInfo;
+        const appLockState = getUserAppLockState();
+
+        const verifyPinAndSubmit = (): void => {
+            if (!user || !user.username || !appLockState) {
+                showAlert('An error occurred');
+                return;
+            }
+
+            showPrompt(
+                tt('Enter your App PIN to confirm saving'),
+                '',
+                (pinCode) => {
+                    if (!pinCode || pinCode.length !== 6) {
+                        showToast('Invalid PIN code');
+                        return;
+                    }
+
+                    try {
+                        unlockTokenByPinCode(user.username, pinCode);
+                        doSubmit();
+                    } catch (ex) {
+                        logger.error('failed to verify PIN for saving transaction', ex);
+                        showToast('Incorrect PIN code');
+                    }
+                },
+                () => {
+                    // User cancelled
+                }
+            );
+        };
+
         if (transaction.value.sourceAmount === 0) {
             showConfirm('Are you sure you want to save this transaction with a zero amount?', () => {
-                doSubmit();
+                verifyPinAndSubmit();
             });
         } else {
-            doSubmit();
+            verifyPinAndSubmit();
         }
     } else if (pageTypeAndMode?.type === TransactionEditPageType.Template && (mode.value === TransactionEditPageMode.Add || mode.value === TransactionEditPageMode.Edit)) {
         submitting.value = true;

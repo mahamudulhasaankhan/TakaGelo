@@ -58,20 +58,15 @@ public class DeviceLockPlugin extends Plugin {
             .setInvalidatedByBiometricEnrollment(true);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // setAllowedAuthenticationProperties is not exposed in all compile SDK stubs;
-            // call it reflectively so device-credential auth can unlock the key where supported.
-            try {
-                java.lang.reflect.Method method = builder.getClass().getMethod(
-                    "setAllowedAuthenticationProperties",
-                    int.class
-                );
-                method.invoke(
-                    builder,
-                    KeyProperties.AUTH_BIOMETRIC_STRONG | KeyProperties.AUTH_DEVICE_CREDENTIAL
-                );
-            } catch (Exception ignored) {
-                // Fall back to the default (biometric) authentication properties
-            }
+            // setUserAuthenticationParameters is available on Android 11 (API 30)+;
+            // compileSdk is API 30+, so call it directly (no reflection needed).
+            // validForDurationSeconds = 0 => require authentication on every use.
+            // AUTH_BIOMETRIC_STRONG | AUTH_DEVICE_CREDENTIAL => fingerprint
+            // AND phone PIN/pattern/password can both unlock the key.
+            builder.setUserAuthenticationParameters(
+                0,
+                KeyProperties.AUTH_BIOMETRIC_STRONG | KeyProperties.AUTH_DEVICE_CREDENTIAL
+            );
         }
 
         keyGenerator.init(builder.build());

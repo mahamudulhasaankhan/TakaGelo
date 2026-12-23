@@ -397,7 +397,7 @@ class LocalApi {
             useLastReconciledTime: false,
             transactionEditScope: 1,
             language: '',
-            defaultCurrency: 'USD',
+            defaultCurrency: 'BDT',
             firstDayOfWeek: 0,
             fiscalYearStart: 0,
             calendarDisplayType: 0,
@@ -499,7 +499,7 @@ class LocalApi {
             }
 
             const account = this.store.get(COLLECTIONS.accounts, str(tx['sourceAccountId']));
-            const currency = account ? str(account['currency'], 'USD') : 'USD';
+            const currency = account ? str(account['currency'], 'BDT') : 'BDT';
             const entry = byCurrency.get(currency) ?? { income: 0, expense: 0 };
 
             if (type === TX_INCOME) {
@@ -593,7 +593,7 @@ class LocalApi {
             icon: str(body['icon']),
             iconType: num(body['iconType']),
             color: str(body['color']),
-            currency: str(body['currency'], 'USD'),
+            currency: str(body['currency'], 'BDT'),
             balance: str(body['balance'], '0'),
             balanceTime: num(body['balanceTime'], Math.floor(Date.now() / 1000)),
             comment: str(body['comment']),
@@ -689,8 +689,7 @@ class LocalApi {
 
             if (path === 'v1/users/profile/update.json') {
                 return {
-                    ...await this.ensureUserProfile(body),
-                    // server returns the profile again in some flows; harmless extra fields are ignored
+                    user: await this.ensureUserProfile(body)
                 };
             }
 
@@ -727,7 +726,7 @@ class LocalApi {
                     dataSource: 'local',
                     referenceUrl: '',
                     updateTime: this.store.getKv<number>('customExchangeRatesUpdatedAt') ?? 0,
-                    baseCurrency: str(profile['defaultCurrency'], 'USD'),
+                    baseCurrency: str(profile['defaultCurrency'], 'BDT'),
                     exchangeRates: rates
                 };
             }

@@ -18,6 +18,12 @@ const webauthnConfigLocalStorageKey: string = 'ebk_user_webauthn_config';
 const userInfoLocalStorageKey: string = 'ebk_user_info';
 const transactionDraftLocalStorageKey: string = 'ebk_user_draft_transaction';
 
+// Failed PIN attempt tracking (brute force protection)
+const pinFailedAttemptsLocalStorageKey: string = 'ebk_pin_failed_attempts';
+const pinLockoutUntilLocalStorageKey: string = 'ebk_pin_lockout_until';
+export const MAX_PIN_FAILED_ATTEMPTS = 5;
+const PIN_LOCKOUT_DURATION_MS = 30 * 1000; // 30 seconds
+
 const tokenSessionStorageKey: string = 'ebk_user_session_token';
 const encryptedTokenSessionStorageKey: string = 'ebk_user_session_encrypted_token';
 const appLockStateSessionStorageKey: string = 'ebk_user_app_lock_state'; // { 'username': '', secret: '' }
@@ -430,4 +436,72 @@ export function clearCurrentTokenAndUserInfo(clearAppLockState: boolean): void {
     localStorage.removeItem(tokenLocalStorageKey);
     clearUserTransactionDraft();
     clearCurrentUserInfo();
+}
+
+/**
+ * Returns true if the user is currently locked out due to too many failed PIN attempts.
+ */
+export function isPinLockedOut(): boolean {
+    const lockoutUntil = localStorage.getItem(pinLockoutUntilLocalStorageKey);
+    if (!lockoutUntil) {
+        return false;
+    }
+    const expiry = parseInt(lockoutUntil, 10);
+    if (isNaN(expiry) || Date.now() > expiry) {
+        // Lockout expired; clean up
+        localStorage.removeItem(pinLockoutUntilLocalStorageKey);
+        localStorage.removeItem(pinFailedAttemptsLocalStorageKey);
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Returns the remaining lockout time in seconds (0 if not locked out).
+ */
+export function getPinLockoutRemainingSeconds(): number {
+    const lockoutUntil = localStorage.getItem(pinLockoutUntilLocalStorageKey);
+    if (!lockoutUntil) {
+        return 0;
+    }
+    const expiry = parseInt(lockoutUntil, 10);
+    if (isNaN(expiry) || Date.now() > expiry) {
+        return 0;
+    }
+    return Math.ceil((expiry - Date.now()) / 1000);
+}
+
+/**
+ * Returns the number of failed PIN attempts so far.
+ */
+export function getPinFailedAttempts(): number {
+    const attempts = localStorage.getItem(pinFailedAttemptsLocalStorageKey);
+    if (!attempts) {
+        return 0;
+    }
+    return parseInt(attempts, 10) || 0;
+}
+
+/**
+ * Records a failed PIN attempt. Returns true if the user should now be locked out.
+ */
+export function recordPinFailedAttempt(): boolean {
+    const current = getPinFailedAttempts();
+    const next = current + 1;
+    localStorage.setItem(pinFailedAttemptsLocalStorageKey, String(next));
+
+    if (next >= MAX_PIN_FAILED_ATTEMPTS) {
+        const lockoutUntil = Date.now() + PIN_LOCKOUT_DURATION_MS;
+        localStorage.setItem(pinLockoutUntilLocalStorageKey, String(lockoutUntil));
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Resets the failed PIN attempt counter (called on successful unlock).
+ */
+export function resetPinFailedAttempts(): void {
+    localStorage.removeItem(pinFailedAttemptsLocalStorageKey);
+    localStorage.removeItem(pinLockoutUntilLocalStorageKey);
 }
