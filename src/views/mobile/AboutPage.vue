@@ -10,8 +10,22 @@
             </f7-nav-right>
         </f7-navbar>
 
-        <f7-block-title class="margin-top">{{ tt('global.app.title') }}</f7-block-title>
-        <f7-block class="about-page-tagline">{{ tt('global.app.tagline') }}</f7-block>
+        <f7-block strong inset class="about-hero text-align-center">
+            <div class="about-hero-title">{{ tt('global.app.title') }}</div>
+            <div class="about-hero-tagline">{{ tt('global.app.tagline') }}</div>
+            <div class="about-hero-version">v{{ clientVersion }} · GPL-3.0</div>
+        </f7-block>
+
+        <f7-block-title>Developer</f7-block-title>
+        <f7-list strong inset dividers>
+            <f7-list-item title="Name" after="Mahamudul Hassan Khan"></f7-list-item>
+            <f7-list-item title="GitHub" after="@mahamudulhasaankhan" link="#"
+                          @click="openExternalUrl('https://github.com/mahamudulhasaankhan')"></f7-list-item>
+            <f7-list-item title="Email" after="mahamudulhassank@gmail.com" link="#"
+                          @click="openExternalUrl('mailto:mahamudulhassank@gmail.com')"></f7-list-item>
+        </f7-list>
+
+        <f7-block-title>App</f7-block-title>
         <f7-list strong inset dividers>
             <f7-list-item :title="tt('Version')" :after="clientVersion" @click="showVersion"></f7-list-item>
 
@@ -24,22 +38,12 @@
             <f7-list-item :title="tt('Build Time')" :after="clientBuildTime" v-if="clientBuildTime"></f7-list-item>
             <f7-list-item :title="tt('Official Website')" link="#" @click="openExternalUrl('https://github.com/mahamudulhasaankhan/TakaGelo')"></f7-list-item>
             <f7-list-item :title="tt('Report Issue')" link="#" @click="openExternalUrl('https://github.com/mahamudulhasaankhan/TakaGelo/issues')"></f7-list-item>
-            <f7-list-item :title="tt('License')" link="#" popup-open=".license-popup"></f7-list-item>
+            <f7-list-item :title="tt('License')" after="GPL-3.0" link="#" popup-open=".license-popup"></f7-list-item>
         </f7-list>
 
-        <f7-block-title class="margin-top" v-if="exchangeRatesData && !isUserCustomExchangeRates">{{ tt('Exchange Rates Data') }}</f7-block-title>
-        <f7-list strong inset dividers v-if="exchangeRatesData && !isUserCustomExchangeRates">
-            <f7-list-item :title="tt('Provider')" :after="exchangeRatesData.dataSource" link="#"
-                          @click="openExternalUrl(exchangeRatesData.referenceUrl)" v-if="exchangeRatesData.referenceUrl"></f7-list-item>
-            <f7-list-item :title="tt('Provider')" :after="exchangeRatesData.dataSource" v-if="!exchangeRatesData.referenceUrl"></f7-list-item>
-        </f7-list>
-
-        <f7-block-title class="margin-top" v-if="mapProviderName">{{ tt('Map') }}</f7-block-title>
-        <f7-list strong inset dividers v-if="mapProviderName">
-            <f7-list-item :title="tt('Provider')" :after="mapProviderName" link="#"
-                          @click="openExternalUrl(mapProviderWebsite)" v-if="mapProviderWebsite"></f7-list-item>
-            <f7-list-item :title="tt('Provider')" :after="mapProviderName" v-if="!mapProviderWebsite"></f7-list-item>
-        </f7-list>
+        <f7-block class="about-footer text-align-center">
+            © {{ currentYear }} Mahamudul Hassan Khan
+        </f7-block>
 
         <f7-popup push swipe-to-close class="app-update-popup"
                   :opened="showAppUpdatePopup"
@@ -164,14 +168,12 @@ const {
     clientVersionMatchServerVersion,
     serverDisplayVersion,
     clientBuildTime,
-    exchangeRatesData,
-    isUserCustomExchangeRates,
-    mapProviderName,
-    mapProviderWebsite,
     licenseLines,
     refreshBrowserCache,
     init
 } = useAboutPageBase();
+
+const currentYear = new Date().getFullYear();
 
 const showDiagnosisActionSheet = ref<boolean>(false);
 const versionClickCount = ref<number>(0);
@@ -440,9 +442,39 @@ init();
 </script>
 
 <style>
-.about-page-tagline {
-    margin: 0 16px 8px;
-    padding: 0;
+.about-hero {
+    margin-top: 16px;
+    padding: 24px 16px;
+
+    .about-hero-title {
+        font-size: 24px;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .about-hero-tagline {
+        margin-top: 6px;
+        font-size: 14px;
+        color: var(--f7-block-footer-text-color);
+    }
+
+    .about-hero-version {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--f7-list-strong-bg-color, rgba(0, 0, 0, 0.06));
+        color: var(--f7-theme-color);
+        border: 1px solid var(--f7-list-item-border-color, rgba(128, 128, 128, 0.2));
+    }
+}
+
+.about-footer {
+    margin-top: 8px;
+    margin-bottom: 24px;
+    font-size: 12px;
     color: var(--f7-block-footer-text-color);
 }
 
