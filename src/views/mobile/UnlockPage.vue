@@ -16,7 +16,7 @@
             <!-- Device unlock (fingerprint / phone PIN / pattern / password) — shown first for device & device+pin -->
             <f7-list-button class="login-page-secondary-action margin-top margin-horizontal" :class="{ 'disabled': unlocking }" v-if="showDeviceUnlock"
                             :text="deviceUnlockButtonText" @click="unlockByDevice"></f7-list-button>
-            <f7-list-button class="login-page-secondary-action margin-horizontal" :class="{ 'disabled': unlocking }" v-if="effectiveLockType === 'device+pin' && showDeviceUnlock"
+            <f7-list-button class="login-page-secondary-action margin-horizontal" :class="{ 'disabled': unlocking }" v-if="effectiveLockType === 'device+pin' && showDeviceUnlock && !deviceUnlockFailed"
                             :text="tt('Unlock with PIN Code')" @click="deviceUnlockFailed = true"></f7-list-button>
 
             <!-- PIN lockout message — shown when too many failed attempts -->
@@ -165,7 +165,7 @@ const showPinUnlock = computed<boolean>(() => {
 const showDeviceUnlock = computed<boolean>(() => {
     const type = effectiveLockType.value;
     if (type === 'device' || type === 'device+pin') {
-        return (isNativePlatform ? hasDeviceLockConfig() : isWebAuthnAvailable.value) && !deviceUnlockFailed.value;
+        return isNativePlatform ? hasDeviceLockConfig() : isWebAuthnAvailable.value;
     }
     return false;
 });
@@ -244,9 +244,10 @@ function unlockByDevice(): void {
     }).catch(error => {
         unlocking.value = false;
         logger.error('failed to unlock with device screen lock', error);
-        showToast('Failed to authenticate with device screen lock');
+        const detail = error instanceof Error ? error.message : String(error || '');
+        showToast(detail ? `${tt('Failed to authenticate with device screen lock')}: ${detail}` : tt('Failed to authenticate with device screen lock'));
 
-        // For device+pin, fall back to App PIN input
+        // For device+pin, fall back to App PIN input (keep device unlock button visible to retry)
         if (effectiveLockType.value === 'device+pin') {
             deviceUnlockFailed.value = true;
         }
@@ -270,9 +271,13 @@ onMounted(() => {
     pinLockoutRemaining.value = getPinLockoutRemainingSeconds();
     pinFailedAttempts.value = getPinFailedAttempts();
 
-    // Native: present the device prompt immediately; web needs a user gesture
+    // Native: wait briefly so FragmentActivity is fully resumed before showing BiometricPrompt
     if (isNativePlatform && isDeviceApplicationLockType(effectiveLockType.value) && hasDeviceLockConfig() && !pinLockout.value) {
-        unlockByDevice();
+        setTimeout(() => {
+            if (!unlocking.value) {
+                unlockByDevice();
+            }
+        }, 250);
     }
 });
 
