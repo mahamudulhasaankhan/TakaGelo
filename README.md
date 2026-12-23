@@ -5,6 +5,8 @@ TakaGelo is an open source, powerful, self-hosted personal finance app that is e
 
 TakaGelo offers tailored interfaces for mobile and desktop devices. With PWA (Progressive Web Apps) support, you can add it to your mobile home screen and use it like a native app.
 
+This repository is a customized build for personal use in Bangladesh: the Android app ships with a native shell, in-app updates, device screen lock (fingerprint/face), and Bangladesh Standard Time (Asia/Dhaka, GMT+06:00) applied throughout — no timezone selection needed.
+
 ## Features
 - **Open Source & Self-Hosted**
     - Built for privacy and control
@@ -34,18 +36,29 @@ TakaGelo offers tailored interfaces for mobile and desktop devices. With PWA (Pr
 - **Localization & Internationalization**
     - Multi-language and multi-currency support
     - Multiple exchange rate sources with automatic updates
-    - Multi-timezone support
+    - Bangladesh Standard Time (Asia/Dhaka, GMT+06:00) in the Android app
     - Custom formats for dates, numbers and currencies
 - **Security**
     - Two-factor authentication (2FA)
     - OIDC external authentication
     - Login rate limiting
-    - Application lock (PIN code / WebAuthn)
+    - Application lock with your choice of: Device Screen Lock (fingerprint / face / phone PIN or pattern), a separate app PIN, or both (WebAuthn on web)
+- **Android App**
+    - Native Android app (Capacitor) with an offline local profile
+    - In-app updates: checked once a day on startup, with a badge on the About row, a "Later" snooze (3 days) and optional automatic download
+    - Updates install in place over the previous version (fixed release signing key); Android still shows its standard installer confirmation
 - **Data Import & Export**
     - Import CSV, Excel, OFX, QFX, QIF, IIF, Camt.052, Camt.053, MT940, GnuCash, Firefly III, Beancount and more
     - Custom column mapping, rules and scripts for CSV / Excel imports
 
 ## Installation
+### Android App (APK)
+Download `TakaGelo.apk` from the [latest release](https://github.com/mahamudulhasaankhan/TakaGelo/releases/latest) and install it (allow "install unknown apps" for your browser/file manager if Android asks).
+
+The app checks for updates on startup (at most once a day). When a new version is available you will see a red badge on **Settings → About** and an **Update Available** prompt — tap **Update** to download and install in place, or **Cancel** to snooze for 3 days. You can also check manually anytime in **About → App Update**, and turn on **Auto Update** there to download new versions automatically in the background (Android still asks you to confirm the install).
+
+> Note for existing users: builds before 1.1.6 were signed with ephemeral debug keys. Installing 1.1.6 over them will be refused by Android ("App not installed") — uninstall the old app first (back up your data via Settings → Data Management export or Drive sync), then install 1.1.6. Every release after that updates in place.
+
 ### Run with Docker
 Visit [Docker Hub](https://hub.docker.com/r/mahamudulhasaankhan/TakaGelo) to see all images and tags.
 
@@ -73,29 +86,24 @@ Download the latest release: [https://github.com/mahamudulhasaankhan/TakaGelo/re
 By default, TakaGelo listens on port 8080. You can then visit `http://{YOUR_HOST_ADDRESS}:8080/` .
 
 ### Build from Source
-Make sure you have [Golang](https://golang.org/), [GCC](https://gcc.gnu.org/), [Node.js](https://nodejs.org/) and [NPM](https://www.npmjs.com/) installed. Then download the source code, and follow these steps:
+Make sure you have [Node.js](https://nodejs.org/) and [NPM](https://www.npmjs.com/) installed. Then download the source code, and follow these steps:
 
-**Linux / macOS / FreeBSD**
+**Web (frontend)**
 
-    $ ./build.sh package -o TakaGelo.tar.gz
+    $ npm ci
+    $ npm run build
 
-All the files will be packaged in `TakaGelo.tar.gz`.
+The production web build is output to `dist/`. For development:
 
-**Windows**
+    $ npm run serve
 
-    > .\build.bat package -o TakaGelo.zip
+**Android (APK)**
 
-or
+Building the APK additionally requires a JDK and the Android SDK. Then run:
 
-    PS > .\build.ps1 package -Output TakaGelo.zip
+    $ npm run android:apk
 
-All the files will be packaged in `TakaGelo.zip`.
-
-You can also build a Docker image. Make sure you have [Docker](https://www.docker.com/) installed, then follow these steps:
-
-**Linux**
-
-    $ ./build.sh docker
+Release APKs in CI are signed with a fixed personal release keystore (supplied via GitHub Secrets: `KEYSTORE_BASE64`, `KEY_ALIAS`, `KEY_PASSWORD`, `STORE_PASSWORD`) so updates install in place. Without those secrets, local release builds fall back to the debug key and will not update a store-signed install — that is expected for local builds only; never distribute debug-signed builds as updates.
 
 ## Contributing
 We welcome contributions of all kinds.
