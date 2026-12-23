@@ -265,11 +265,8 @@ async function initNativeAppUpdateFlow(): Promise<void> {
             const downloadedOk = await appUpdateStore.downloadUpdate();
 
             if (downloadedOk) {
-                showConfirm(
-                    tt('Update downloaded. Install now?'),
-                    () => { void installDownloadedAppUpdate(); },
-                    () => appUpdateStore.snoozeCurrentUpdate()
-                );
+                // User already tapped Update: go straight to the system installer
+                void installDownloadedAppUpdate();
             } else {
                 showAlert(`${tt('Download failed')}<br/>${appUpdateStore.downloadError || ''}`);
             }
