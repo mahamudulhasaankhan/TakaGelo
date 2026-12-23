@@ -158,17 +158,12 @@ async function setupDeviceUnlock(): Promise<boolean> {
 }
 
 async function applyLockType(type: string, pinCode: string | null): Promise<void> {
-    const user = userStore.currentUserBasicInfo;
-
-    if (!user || !user.username) {
-        showToast('An error occurred');
-        return;
-    }
+    const username = userStore.currentUserBasicInfo?.username || 'user';
 
     if (type === 'device') {
-        encryptTokenWithSecret(user.username, generateAppLockSecret());
+        encryptTokenWithSecret(username, generateAppLockSecret());
     } else {
-        encryptToken(user.username, pinCode as string);
+        encryptToken(username, pinCode as string);
     }
 
     settingsStore.setApplicationLockType(type);

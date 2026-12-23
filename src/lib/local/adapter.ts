@@ -389,7 +389,7 @@ class LocalApi {
     private async ensureUserProfile(patch: JsonRecord = {}): Promise<JsonRecord> {
         const existing = this.store.getKv<JsonRecord>('userProfile');
         const profile: JsonRecord = {
-            username: '',
+            username: 'user',
             email: '',
             nickname: '',
             avatar: '',

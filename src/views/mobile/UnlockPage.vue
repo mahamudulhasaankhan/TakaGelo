@@ -145,6 +145,7 @@ const pinLockoutRemaining = ref<number>(0);
 const pinFailedAttempts = ref<number>(0);
 
 const isNativePlatform: boolean = Capacitor.isNativePlatform();
+const effectiveUsername = computed<string>(() => userStore.currentUserBasicInfo?.username || 'user');
 
 // Legacy installs (lock enabled before lock types existed) fall back to PIN
 const effectiveLockType = computed<string>(() => {
@@ -224,10 +225,10 @@ function unlockByDevice(): void {
         return;
     }
 
-    const user = userStore.currentUserBasicInfo;
+    const username = effectiveUsername.value;
     const config = getDeviceLockConfig();
 
-    if (!user?.username || !config) {
+    if (!config) {
         showToast('Device Screen Lock is not set up on this device');
         return;
     }
@@ -235,7 +236,7 @@ function unlockByDevice(): void {
     unlocking.value = true;
 
     decryptSecretWithDeviceLock(config).then(secret => {
-        if (unlockTokenBySecret(user.username as string, secret)) {
+        if (unlockTokenBySecret(username, secret)) {
             handleUnlocked();
         } else {
             unlocking.value = false;
@@ -366,15 +367,10 @@ function unlockByPin(pinCode: string): void {
     }
 
     const router = props.f7router;
-    const user = userStore.currentUserBasicInfo;
-
-    if (!user || !user.username) {
-        showToast('An error occurred');
-        return;
-    }
+    const username = effectiveUsername.value;
 
     try {
-        if (unlockTokenByPinCode(user.username, pinCode)) {
+        if (unlockTokenByPinCode(username, pinCode)) {
             // Successful unlock — reset failed attempts
             resetPinFailedAttempts();
             pinLockout.value = false;
