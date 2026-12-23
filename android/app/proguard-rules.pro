@@ -5,8 +5,9 @@
 # For more details, see
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
-# Keep AppUpdate plugin class (custom Capacitor plugin)
--keep class com.takagelo.personal.plugins.AppUpdatePlugin { *; }
+# Keep all custom Capacitor plugin classes (AppUpdatePlugin, DeviceLockPlugin, etc.)
+-keep class com.takagelo.personal.plugins.** { *; }
+-keepclassmembers class com.takagelo.personal.plugins.** { *; }
 
 # If your project uses WebView with JS, uncomment the following
 # and specify the fully qualified class name to the JavaScript interface
