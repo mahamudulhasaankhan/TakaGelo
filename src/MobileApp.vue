@@ -25,11 +25,12 @@
                     :label="tt('Name')"
                     :placeholder="tt('Your name')"
                     v-model:value="setupName"
+                    @keyup.enter="saveSetupName"
                 ></f7-list-input>
             </f7-list>
-            <f7-list-item>
-                <f7-button fill color="primary" @click="saveSetupName">{{ tt('Save') }}</f7-button>
-            </f7-list-item>
+            <div class="setup-popup-action">
+                <f7-button fill large color="primary" :disabled="!setupName.trim() || setupSaving" @click="saveSetupName">{{ tt('Next') }}</f7-button>
+            </div>
         </div>
     </f7-popup>
 </template>
@@ -409,6 +410,44 @@ watch(currentNotificationContent, (newValue) => {
     }
 });
 
+function getOnboardingRouteFromStep(step: string | null): string {
+    switch (step) {
+        case 'expense':
+        case '2':
+            return '/setup/category/expense';
+        case 'income':
+            return '/setup/category/income';
+        case 'transfer':
+            return '/setup/category/transfer';
+        case 'welcome':
+        case '3':
+            return '/setup/welcome';
+        case 'account':
+        case '1':
+        default:
+            return '/setup/account';
+    }
+}
+
+function redirectToOnboardingIfNeeded(nickname: string | undefined): void {
+    const onboardingCompleted = localStorage.getItem('takagelo_onboarding_completed') === 'true';
+
+    if (!nickname || !nickname.trim()) {
+        showSetupPopup.value = true;
+        return;
+    }
+
+    if (!onboardingCompleted) {
+        const targetRoute = getOnboardingRouteFromStep(localStorage.getItem('takagelo_onboarding_step'));
+        f7ready((f7) => {
+            f7.views.main.router.navigate(targetRoute, {
+                clearPreviousHistory: true,
+                browserHistory: false,
+            });
+        });
+    }
+}
+
 function saveSetupName(): void {
     const name = (setupName.value || '').trim();
 
@@ -424,10 +463,12 @@ function saveSetupName(): void {
         nickname: name,
         username: name || 'user'
     }).then(response => {
-        showToast('Name saved successfully');
+        if (response.user) {
+            userStore.storeUserBasicInfo(response.user);
+        }
         showSetupPopup.value = false;
         setupName.value = '';
-        localStorage.setItem('takagelo_onboarding_step', '1');
+        localStorage.setItem('takagelo_onboarding_step', 'account');
         f7ready((f7) => {
             f7.views.main.router.navigate('/setup/account', {
                 clearPreviousHistory: true,
@@ -477,32 +518,7 @@ if (isUserLogined()) {
             }).finally(() => {
                 if (user) {
                     setExpenseAndIncomeAmountColor(user.expenseAmountColor, user.incomeAmountColor);
-
-                    // First-time onboarding flow
-                    const onboardingCompleted = localStorage.getItem('takagelo_onboarding_completed') === 'true';
-
-                    if (!user.nickname || !user.nickname.trim()) {
-                        // No name yet — show name popup
-                        showSetupPopup.value = true;
-                    } else if (!onboardingCompleted) {
-                        // Has name but onboarding not completed — go to setup step
-                        const step = localStorage.getItem('takagelo_onboarding_step');
-                        if (step === '1' || step === '2') {
-                            f7ready((f7) => {
-                                f7.views.main.router.navigate('/setup/category', {
-                                    clearPreviousHistory: true,
-                                    browserHistory: false,
-                                });
-                            });
-                        } else {
-                            f7ready((f7) => {
-                                f7.views.main.router.navigate('/setup/account', {
-                                    clearPreviousHistory: true,
-                                    browserHistory: false,
-                                });
-                            });
-                        }
-                    }
+                    redirectToOnboardingIfNeeded(user.nickname);
 
                     if (response.notificationContent) {
                         rootStore.setNotificationContent(response.notificationContent);
@@ -524,31 +540,7 @@ if (isUserLogined()) {
     rootStore.authorize({ loginName: 'user', password: '' }).then(authResponse => {
         if (authResponse.user) {
             setExpenseAndIncomeAmountColor(authResponse.user.expenseAmountColor, authResponse.user.incomeAmountColor);
-
-            const onboardingCompleted = localStorage.getItem('takagelo_onboarding_completed') === 'true';
-
-            if (!authResponse.user.nickname || !authResponse.user.nickname.trim()) {
-                // No name yet — show name popup
-                showSetupPopup.value = true;
-            } else if (!onboardingCompleted) {
-                // Has name but onboarding not completed — go to setup step
-                const step = localStorage.getItem('takagelo_onboarding_step');
-                if (step === '2' || step === '3') {
-                    f7ready((f7) => {
-                        f7.views.main.router.navigate('/setup/category', {
-                            clearPreviousHistory: true,
-                            browserHistory: false,
-                        });
-                    });
-                } else {
-                    f7ready((f7) => {
-                        f7.views.main.router.navigate('/setup/account', {
-                            clearPreviousHistory: true,
-                            browserHistory: false,
-                        });
-                    });
-                }
-            }
+            redirectToOnboardingIfNeeded(authResponse.user.nickname);
         }
     }).catch(error => {
         logger.error('failed to create local profile', error);
@@ -602,11 +594,14 @@ if (isUserLogined()) {
     margin-bottom: 8px;
 }
 
+.setup-popup-action {
+    padding: 8px 16px 0;
+}
+
 .setup-popup-content .button {
     width: 100%;
     font-size: 16px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.3px;
 }
 </style>

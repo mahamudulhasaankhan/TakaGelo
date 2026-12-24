@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.28
+- feat(setup): প্রথমবারের onboarding ফ্লো আলাদা আলাদা ধাপে ভাগ করা (Name → Account → Expense → Income → Transfer → Welcome → Home)
+- feat(setup): প্রতিটা ধাপে স্টেপ ইন্ডিকেটর, প্রগ্রেস বার, Back ও Skip বাটন এবং Welcome পেজে অ্যানিমেটেড বড় নাম যোগ করা
+- fix(setup): Account ও Category সেটআপে সঠিক আইকন/কালার, CategoryType ম্যাপিং, duplicate চেক এবং স্টোর সিঙ্ক ঠিক করা
+
 ## v1.2.27
 - fixer(setup): নামের পপ-আপ আকর্ষণীয় মোডালে রূপান্তর, লোগো + বড় টাইটেল + সেন্টারাইজড লেআউট, পেছনে কিছুই দেখাবে না
 - fixer(setup): ফ্রেশ ইনস্টলেশনে Skip বাটন কার্যকরী করা, ಲোকাল মোডে onboarding ফ্লো আরও মজবুত করা

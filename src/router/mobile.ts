@@ -291,6 +291,14 @@ const routes: Router.RouteParameters[] = [
         }
     },
     {
+        path: '/setup/category/:type',
+        async: asyncResolve(CategorySetupPage),
+        beforeEnter: [checkLogin],
+        options: {
+            animate: false,
+        }
+    },
+    {
         path: '/setup/welcome',
         async: asyncResolve(WelcomePage),
         beforeEnter: [checkLogin],
