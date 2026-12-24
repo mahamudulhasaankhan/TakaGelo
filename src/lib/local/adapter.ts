@@ -649,13 +649,25 @@ class LocalApi {
         const route = async (): Promise<unknown> => {
             // auth / user
             if (path === 'authorize.json' || path === 'register.json' || path === 'oauth2/authorize.json') {
-                const username = str(body['username']) || str(body['email']) || 'user';
-                // Only patch the nickname when one was actually provided.
-                // Defaulting it to the username here would set nickname='user'
-                // on every launch: it would overwrite a saved nickname and
-                // break first-install detection (empty nickname = setup form).
+                // Only patch fields the caller actually provided. Defaulting
+                // nickname/username here would overwrite saved values on
+                // every launch (nickname back to 'user', breaking
+                // first-install detection; a chosen username back to 'user').
+                // ensureUserProfile already defaults username to 'user' and
+                // nickname to '' for a brand-new profile.
+                const providedUsername = str(body['username']) || str(body['email']);
                 const nickname = str(body['nickname']);
-                const profile = await this.ensureUserProfile(nickname ? { username, nickname } : { username });
+                const patch: JsonRecord = {};
+
+                if (providedUsername) {
+                    patch['username'] = providedUsername;
+                }
+
+                if (nickname) {
+                    patch['nickname'] = nickname;
+                }
+
+                const profile = await this.ensureUserProfile(patch);
                 return path === 'register.json'
                     ? { ...this.authResponse(profile), needVerifyEmail: false, presetCategoriesSaved: false }
                     : this.authResponse(profile);

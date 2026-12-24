@@ -211,6 +211,7 @@ export interface UserResendVerifyEmailRequest {
 }
 
 export interface UserProfileUpdateRequest {
+    readonly username?: string;
     readonly email?: string;
     readonly nickname?: string;
     readonly password?: string;

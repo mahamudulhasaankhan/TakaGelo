@@ -89,14 +89,16 @@ const fullName = ref<string>('');
 const nicknameManuallyEdited = ref<boolean>(false);
 
 function suggestNickname(name: string): string {
-    const trimmed = name.trim().toLowerCase();
+    return name.trim().replace(/\s+/g, ' ');
+}
 
-    if (!trimmed) {
-        return '';
-    }
+function deriveUsername(nickname: string): string {
+    const firstWord = nickname.trim().toLowerCase().split(/\s+/)[0] ?? '';
+    return firstNameSlug(firstWord);
+}
 
-    const firstName = trimmed.split(/\s+/)[0] ?? '';
-    return firstName.replace(/[^a-z0-9]/g, '');
+function firstNameSlug(firstWord: string): string {
+    return firstWord.replace(/[^a-z0-9]/g, '');
 }
 
 watch(fullName, (name) => {
@@ -137,10 +139,16 @@ function save(): void {
         return;
     }
 
+    const username = deriveUsername(newProfile.value.nickname);
+
+    if (username) {
+        newProfile.value.username = username;
+    }
+
     saving.value = true;
     showLoading(() => saving.value);
 
-    rootStore.updateUserProfile(newProfile.value.toProfileUpdateRequest('')).then(response => {
+    rootStore.updateUserProfile({ ...newProfile.value.toProfileUpdateRequest(''), username: newProfile.value.username }).then(response => {
 
         doAfterProfileUpdate(response.user).then(() => {
             showToast('Your profile has been successfully updated');
