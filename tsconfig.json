@@ -17,6 +17,7 @@
     },
     "include": [
         "src/**/*",
+        "capacitor.config.ts",
         "vite.config.mts",
         "vitest.config.mts"
     ]
