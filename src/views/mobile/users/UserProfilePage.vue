@@ -59,9 +59,11 @@
                 class="list-item-with-header-and-title list-item-no-item-after"
                 :header="tt('Name')"
                 :title="newProfile.nickname || tt('Your name')"
-                link="#"
-                popover-open=".edit-name-popover"
-            ></f7-list-item>
+            >
+                <template #after>
+                    <f7-link icon-f7="edit" @click.stop="openEditName"></f7-link>
+                </template>
+            </f7-list-item>
 
             <f7-popover class="edit-name-popover" v-model:opened="editNamePopoverOpened" @popover:open="openEditName">
                 <f7-list strong inset dividers class="margin-vertical-half">

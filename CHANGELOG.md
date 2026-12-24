@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.22
+- fixer(profile): User Profile পেজে নামের পাশে Edit বাটন (পেন্সিল আইকন) যোগ করা; শুধু বাটন ক্লিক করলে নাম পরিবর্তন করা যাবে, নামের টেক্সটে ক্লিক করলেই আর কিছু হবে না
+
 ## v1.2.21
 - fixé(profile): setup পেজে শুধু Name ফিল্ড, Username/Email সরি ফেলা
 - fixer(profile): User Profile পেজে Edit Name পপআপ যোগ করা
