@@ -202,6 +202,31 @@ public class AppUpdatePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void deleteDownloadedAPK(PluginCall call) {
+        String fileName = call.getString("fileName", "TakaGelo.apk");
+
+        Context context = getContext();
+        if (context == null) {
+            call.resolve(new JSObject() {{
+                put("deleted", false);
+            }});
+            return;
+        }
+
+        File outputDir = context.getExternalFilesDir(null);
+        if (outputDir == null) {
+            outputDir = context.getFilesDir();
+        }
+
+        File outputFile = new File(outputDir, fileName);
+        boolean deleted = !outputFile.exists() || outputFile.delete();
+
+        call.resolve(new JSObject() {{
+            put("deleted", deleted);
+        }});
+    }
+
+    @PluginMethod
     public void checkInstallPermission(PluginCall call) {
         Context context = getContext();
         if (context == null) {

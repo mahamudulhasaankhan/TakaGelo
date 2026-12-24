@@ -10,6 +10,7 @@ interface AppUpdateCapacitorPlugin {
     removeListener(event: string, cb: (data: unknown) => void): void;
     getDownloadProgress(options: { downloadId: number }): Promise<{ percent?: number }>;
     installAPK(options: { filePath: string }): Promise<void>;
+    deleteDownloadedAPK?(options: { fileName?: string }): Promise<{ deleted?: boolean }>;
     checkInstallPermission(options: Record<string, never>): Promise<{ canInstall?: boolean | string }>;
     openUnknownSourcesSettings(options: Record<string, never>): Promise<void>;
 }
@@ -383,6 +384,28 @@ export async function installAPK(filePath: string): Promise<void> {
     } catch (error) {
         logger.error('failed to install APK via plugin', error);
         throw error;
+    }
+}
+
+/**
+ * Delete the previously downloaded update APK from the app's files folder.
+ * Only call this once the downloaded version is no longer needed (for example
+ * after the update has been installed and the app relaunched), never right
+ * after launching the installer, which still needs to read the file.
+ */
+export async function deleteDownloadedAPK(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) {
+        return;
+    }
+
+    try {
+        const appUpdatePlugin = getAppUpdatePlugin();
+
+        if (appUpdatePlugin?.deleteDownloadedAPK) {
+            await appUpdatePlugin.deleteDownloadedAPK({ fileName: DOWNLOAD_FILE_NAME });
+        }
+    } catch (error) {
+        logger.warn('failed to delete downloaded app update APK', error);
     }
 }
 

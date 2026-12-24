@@ -11,6 +11,7 @@ import {
     getAppUpdateSnooze,
     isAppUpdateSnoozed,
     snoozeAppUpdate,
+    deleteDownloadedAPK,
     type UpdateInfo
 } from '@/lib/appUpdate.ts';
 import { useSettingsStore } from '@/stores/setting.ts';
@@ -54,7 +55,7 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
     const showBadge = computed<boolean>(() => hasUpdate.value && !isSnoozed.value);
     const isDownloaded = computed<boolean>(() => hasUpdate.value && !!downloaded.value && downloaded.value.version === latestVersion.value && latestVersion.value.length > 0);
 
-    function clearDownloaded(): void {
+    function clearDownloaded(deleteFile: boolean = false): void {
         downloaded.value = null;
 
         try {
@@ -62,16 +63,21 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
         } catch {
             // storage unavailable
         }
+
+        if (deleteFile) {
+            void deleteDownloadedAPK();
+        }
     }
 
     function setUpdateInfo(info: UpdateInfo): void {
         updateInfo.value = info;
 
         // A downloaded APK for a version that is no longer newer than the
-        // installed app was already installed; forget it so the UI does not
-        // keep offering to install the current version again.
+        // installed app was already installed; forget it (record and file)
+        // so the UI does not keep offering to install the current version
+        // again and the APK does not linger in storage.
         if (!info.available && downloaded.value) {
-            clearDownloaded();
+            clearDownloaded(true);
         }
     }
 
@@ -137,7 +143,10 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
         }
 
         await installAPK(downloaded.value.filePath);
-        clearDownloaded();
+        // Keep the record and file until the next launch proves the new
+        // version is installed (setUpdateInfo then clears both); deleting
+        // here could race the system installer still reading the APK, and
+        // a cancelled install should stay retryable.
         return true;
     }
 

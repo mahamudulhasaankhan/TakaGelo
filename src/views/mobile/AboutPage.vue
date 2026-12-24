@@ -458,7 +458,8 @@ async function handleInstallUpdate(): Promise<void> {
 
     try {
         await installAPK(downloadedFilePath.value || 'TakaGelo.apk');
-        appUpdateStore.clearDownloaded();
+        // Record and APK file are cleaned up on the next launch's update
+        // check, once the installed version proves the update is in place.
 
         updateState.value = {
             ...updateState.value,
