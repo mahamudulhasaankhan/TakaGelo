@@ -11,8 +11,8 @@
         <f7-block>{{ tt('Please enter your personal information to get started.') }}</f7-block>
 
         <f7-list strong inset dividers class="margin-vertical-half skeleton-text" v-if="loading">
-            <f7-list-input label="Your name" placeholder="Your full name"></f7-list-input>
-            <f7-list-input label="Nickname" placeholder="Your nickname"></f7-list-input>
+            <f7-list-input label="Name" placeholder="Your full name"></f7-list-input>
+            <f7-list-input label="Username" placeholder="Your username"></f7-list-input>
             <f7-list-input label="E-mail" placeholder="Your email address"></f7-list-input>
         </f7-list>
 
@@ -21,19 +21,19 @@
                 type="text"
                 autocomplete="name"
                 clear-button
-                :label="tt('Your name')"
+                :label="tt('Name')"
                 :placeholder="tt('Your name')"
-                v-model:value="fullName"
+                v-model:value="newProfile.nickname"
             ></f7-list-input>
 
             <f7-list-input
                 type="text"
-                autocomplete="nickname"
+                autocomplete="username"
                 clear-button
-                :label="tt('Nickname')"
-                :placeholder="tt('Your nickname')"
-                v-model:value="newProfile.nickname"
-                @input="nicknameManuallyEdited = true"
+                :label="tt('Username')"
+                :placeholder="tt('Username')"
+                v-model:value="newProfile.username"
+                @input="usernameManuallyEdited = true"
             ></f7-list-input>
 
             <f7-list-input
@@ -85,25 +85,16 @@ const rootStore = useRootStore();
 const userStore = useUserStore();
 
 const loadingError = ref<unknown | null>(null);
-const fullName = ref<string>('');
-const nicknameManuallyEdited = ref<boolean>(false);
+const usernameManuallyEdited = ref<boolean>(false);
 
-function suggestNickname(name: string): string {
-    return name.trim().replace(/\s+/g, ' ');
-}
-
-function deriveUsername(nickname: string): string {
-    const firstWord = nickname.trim().toLowerCase().split(/\s+/)[0] ?? '';
-    return firstNameSlug(firstWord);
-}
-
-function firstNameSlug(firstWord: string): string {
+function deriveUsername(name: string): string {
+    const firstWord = name.trim().toLowerCase().split(/\s+/)[0] ?? '';
     return firstWord.replace(/[^a-z0-9]/g, '');
 }
 
-watch(fullName, (name) => {
-    if (!nicknameManuallyEdited.value) {
-        newProfile.value.nickname = suggestNickname(name);
+watch(() => newProfile.value.nickname, (name) => {
+    if (!usernameManuallyEdited.value) {
+        newProfile.value.username = deriveUsername(name || '');
     }
 });
 
@@ -113,6 +104,12 @@ function init(): void {
     userStore.getCurrentUserProfile().then(profile => {
         const userProfile = profile as UserProfileResponse;
         setCurrentUserProfile(userProfile);
+
+        // Start clean on first-install setup if username is still the default placeholder
+        if (!userProfile.nickname && userProfile.username === 'user') {
+            newProfile.value.username = '';
+        }
+
         loading.value = false;
 
         if (userProfile.nickname && userProfile.nickname.trim()) {
@@ -139,17 +136,22 @@ function save(): void {
         return;
     }
 
-    const username = deriveUsername(newProfile.value.nickname);
+    const cleanedName = (newProfile.value.nickname || '').trim();
+    const cleanedUsername = (newProfile.value.username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')
+        || deriveUsername(cleanedName)
+        || 'user';
 
-    if (username) {
-        newProfile.value.username = username;
-    }
+    newProfile.value.nickname = cleanedName;
+    newProfile.value.username = cleanedUsername;
 
     saving.value = true;
     showLoading(() => saving.value);
 
-    rootStore.updateUserProfile({ ...newProfile.value.toProfileUpdateRequest(''), username: newProfile.value.username }).then(response => {
-
+    rootStore.updateUserProfile({
+        ...newProfile.value.toProfileUpdateRequest(''),
+        nickname: cleanedName,
+        username: cleanedUsername
+    }).then(response => {
         doAfterProfileUpdate(response.user).then(() => {
             showToast('Your profile has been successfully updated');
         }).catch(() => {
