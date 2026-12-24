@@ -10,6 +10,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSObject;
@@ -66,7 +67,6 @@ public class AppUpdatePlugin extends Plugin {
             request.setDescription("Downloading APK...");
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             request.setDestinationInExternalFilesDir(context, null, fileName);
-            request.allowScanningByMediaScanner();
             request.setMimeType("application/vnd.android.package-archive");
 
             DownloadManager downloadManager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
@@ -82,11 +82,7 @@ public class AppUpdatePlugin extends Plugin {
 
             // Register receiver for download completion
             IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(DownloadCompletionReceiver.getReceiver(), filter, Context.RECEIVER_EXPORTED);
-            } else {
-                context.registerReceiver(DownloadCompletionReceiver.getReceiver(), filter);
-            }
+            ContextCompat.registerReceiver(context, DownloadCompletionReceiver.getReceiver(), filter, ContextCompat.RECEIVER_EXPORTED);
 
             // Resolve immediately with downloadId; completion will be signaled to JS via plugin call save
             call.resolve(new JSObject() {{

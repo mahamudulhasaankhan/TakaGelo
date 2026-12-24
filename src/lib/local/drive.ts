@@ -17,6 +17,7 @@ export const DRIVE_SYNC_FILE_NAME = 'takagelo-backup.json';
 export const GOOGLE_CLIENT_ID_STORAGE_KEY = 'takagelo_google_client_id';
 export const DRIVE_CONNECTED_EMAIL_KEY = 'takagelo_drive_email';
 export const DRIVE_AUTO_BACKUP_KEY = 'takagelo_drive_auto_backup';
+export const DRIVE_PASSPHRASE_STORAGE_KEY = 'takagelo_drive_passphrase';
 export const DRIVE_ACCESS_TOKEN_KEY = 'takagelo_drive_access_token';
 export const DRIVE_ACCESS_TOKEN_EXPIRY_KEY = 'takagelo_drive_access_token_expiry';
 export const DRIVE_SYNC_SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -63,6 +64,26 @@ export function getDriveConnectionState(): DriveConnectionState {
     }
 }
 
+export function getDrivePassphrase(): string {
+    try {
+        return localStorage.getItem(DRIVE_PASSPHRASE_STORAGE_KEY) ?? '';
+    } catch {
+        return '';
+    }
+}
+
+export function setDrivePassphrase(passphrase: string): void {
+    try {
+        if (passphrase) {
+            localStorage.setItem(DRIVE_PASSPHRASE_STORAGE_KEY, passphrase);
+        } else {
+            localStorage.removeItem(DRIVE_PASSPHRASE_STORAGE_KEY);
+        }
+    } catch {
+        // ignore storage errors
+    }
+}
+
 export function setDriveAutoBackupEnabled(enabled: boolean): void {
     try {
         localStorage.setItem(DRIVE_AUTO_BACKUP_KEY, enabled ? '1' : '0');
@@ -91,6 +112,7 @@ export function disconnectGoogleDrive(): void {
         localStorage.removeItem(DRIVE_CONNECTED_EMAIL_KEY);
         localStorage.removeItem(DRIVE_ACCESS_TOKEN_KEY);
         localStorage.removeItem(DRIVE_ACCESS_TOKEN_EXPIRY_KEY);
+        localStorage.removeItem(DRIVE_PASSPHRASE_STORAGE_KEY);
     } catch {
         // ignore storage errors
     }
@@ -249,6 +271,31 @@ export interface DriveBackupInfo {
     readonly exists: boolean;
     readonly modifiedAt?: number;
     readonly sizeBytes?: number;
+}
+
+function isEncryptedDrivePayload(raw: string): boolean {
+    try {
+        const parsed = JSON.parse(raw) as { format?: unknown };
+        return !!parsed && parsed.format === 'takagelo-drive-sync';
+    } catch {
+        return false;
+    }
+}
+
+async function parseRemoteSnapshot(raw: string, passphrase?: string): Promise<LocalSnapshot> {
+    if (isEncryptedDrivePayload(raw)) {
+        if (!passphrase) {
+            throw new Error('This Google Drive backup is encrypted. Enter your backup passphrase in Google Drive Sync settings, then try again.');
+        }
+
+        try {
+            return await decryptJson<LocalSnapshot>(raw, passphrase);
+        } catch {
+            throw new Error('Could not decrypt the Google Drive backup. Check your backup passphrase and try again.');
+        }
+    }
+
+    return JSON.parse(raw) as LocalSnapshot;
 }
 
 function backupInfoFromFile(file: DriveSyncFileInfo | null): DriveBackupInfo {
@@ -419,9 +466,7 @@ export async function syncWithDrive(store: LocalStore, options: DriveSyncOptions
     if (remoteFile !== null) {
         hadRemote = true;
         const raw = await client.downloadFile(remoteFile.id);
-        const remoteSnapshot = options.passphrase
-            ? await decryptJson<LocalSnapshot>(raw, options.passphrase)
-            : JSON.parse(raw) as LocalSnapshot;
+        const remoteSnapshot = await parseRemoteSnapshot(raw, options.passphrase);
         mergedRecords = await store.mergeSnapshot(remoteSnapshot);
     }
 
@@ -480,9 +525,7 @@ export async function restoreFromDrive(store: LocalStore, options: DriveSyncOpti
     }
 
     const raw = await client.downloadFile(remoteFile.id);
-    const remoteSnapshot = options.passphrase
-        ? await decryptJson<LocalSnapshot>(raw, options.passphrase)
-        : JSON.parse(raw) as LocalSnapshot;
+    const remoteSnapshot = await parseRemoteSnapshot(raw, options.passphrase);
     const mergedRecords = await store.mergeSnapshot(remoteSnapshot);
 
     return {
@@ -510,7 +553,8 @@ export async function runDailyAutoBackupIfNeeded(store: LocalStore): Promise<voi
         }
 
         await syncWithDrive(store, {
-            accessToken: state.accessToken
+            accessToken: state.accessToken,
+            passphrase: getDrivePassphrase() || undefined
         });
     } catch {
         // Silent background task — never interrupt app startup

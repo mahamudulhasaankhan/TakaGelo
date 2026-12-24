@@ -1,15 +1,26 @@
 import fs from 'fs';
-import { resolve } from 'path';
+import { dirname, resolve } from 'path';
+import { fileURLToPath } from 'url';
 import { constants, gzipSync } from 'zlib';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 import { type UserConfig, type Plugin, defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from 'vite-plugin-pwa';
 import Checker from 'vite-plugin-checker';
+import { execSync } from 'child_process';
 import { minify } from 'terser';
-import git from 'git-rev-sync';
 
-import packageFile from './package.json';
+import packageFile from './package.json' with { type: 'json' };
+
+function getShortCommitHash(): string {
+    try {
+        return execSync('git rev-parse --short HEAD', { encoding: 'utf-8' }).trim();
+    } catch {
+        return '';
+    }
+}
 
 const SRC_DIR = resolve(__dirname, './src');
 const PUBLIC_DIR = resolve(__dirname, './public');
@@ -140,7 +151,7 @@ export default defineConfig(() => {
             __TAKAGELO_IS_PRODUCTION__: process.env['NODE_ENV'] === 'production',
             __TAKAGELO_VERSION__: JSON.stringify(packageFile.version),
             __TAKAGELO_BUILD_UNIX_TIME__: JSON.stringify(buildUnixTime),
-            __TAKAGELO_BUILD_COMMIT_HASH__: JSON.stringify(git.short()),
+            __TAKAGELO_BUILD_COMMIT_HASH__: JSON.stringify(getShortCommitHash()),
             __TAKAGELO_LICENSE__: JSON.stringify(licenseContent)
         },
         plugins: [

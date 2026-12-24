@@ -2631,6 +2631,8 @@
     "Last Backup": "Last Backup",
     "Backup Size": "Backup Size",
     "Backup found, restore now?": "Backup found, restore now?",
+    "Backup Passphrase (optional)": "Backup Passphrase (optional)",
+    "Leave blank for a plain backup": "Leave blank for a plain backup",
     "Personal Information": "Personal Information",
     "Welcome": "Welcome",
     "Please enter your personal information to get started.": "Please enter your personal information to get started.",

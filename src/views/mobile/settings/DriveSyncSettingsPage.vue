@@ -62,6 +62,15 @@
                     <f7-toggle :checked="autoBackupEnabled" @toggle:change="onAutoBackupToggle"></f7-toggle>
                 </template>
             </f7-list-item>
+            <f7-list-input
+                type="password"
+                autocomplete="off"
+                clear-button
+                :label="tt('Backup Passphrase (optional)')"
+                :placeholder="tt('Leave blank for a plain backup')"
+                v-model:value="passphrase"
+                @input="onPassphraseInput"
+            ></f7-list-input>
         </f7-list>
 
         <f7-list strong inset dividers class="margin-vertical-half">
@@ -98,10 +107,12 @@ import {
     fetchGoogleUserEmail,
     fetchDriveBackupInfo,
     getDriveConnectionState,
+    getDrivePassphrase,
     requestGoogleDriveAuth,
     restoreFromDrive,
     saveDriveSession,
     setDriveAutoBackupEnabled,
+    setDrivePassphrase,
     syncWithDrive,
     type DriveBackupInfo
 } from '@/lib/local/drive.ts';
@@ -119,6 +130,7 @@ const busy = ref<boolean>(false);
 const lastSyncAt = ref<number | undefined>(store.getLastSyncAt());
 const dirty = ref<boolean>(store.isDirty());
 const backupInfo = ref<DriveBackupInfo>({ exists: false });
+const passphrase = ref<string>(getDrivePassphrase());
 
 const statusText = computed<string>(() => {
     if (!connectedEmail.value) {
@@ -155,6 +167,14 @@ async function refreshStatus(): Promise<void> {
 function onAutoBackupToggle(checked: boolean): void {
     autoBackupEnabled.value = checked;
     setDriveAutoBackupEnabled(checked);
+}
+
+function onPassphraseInput(): void {
+    setDrivePassphrase(passphrase.value);
+}
+
+function currentPassphrase(): string | undefined {
+    return passphrase.value ? passphrase.value : undefined;
 }
 
 async function ensureToken(forcePrompt: boolean = false): Promise<string> {
@@ -197,7 +217,8 @@ async function isLocalStoreEmpty(): Promise<boolean> {
 
 async function doSync(token: string): Promise<void> {
     const result = await syncWithDrive(store, {
-        accessToken: token
+        accessToken: token,
+        passphrase: currentPassphrase()
     });
     lastSyncAt.value = result.lastSyncAt;
     dirty.value = false;
@@ -212,7 +233,8 @@ async function doSync(token: string): Promise<void> {
 
 async function doRestore(token: string): Promise<void> {
     const result = await restoreFromDrive(store, {
-        accessToken: token
+        accessToken: token,
+        passphrase: currentPassphrase()
     });
     backupInfo.value = result.backupInfo;
 
@@ -318,6 +340,8 @@ function disconnect(): void {
     disconnectGoogleDrive();
     connectedEmail.value = '';
     accessToken.value = '';
+    passphrase.value = '';
+    backupInfo.value = { exists: false };
     showToast('Google Drive disconnected');
 }
 
