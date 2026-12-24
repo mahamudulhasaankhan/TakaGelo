@@ -55,29 +55,31 @@
         </f7-list>
 
         <f7-list form strong inset dividers class="margin-vertical-half" v-if="!loading">
-            <f7-list-input
-                type="text"
-                autocomplete="name"
-                clear-button
-                :label="tt('Name')"
-                :placeholder="tt('Your name')"
-                v-model:value="newProfile.nickname"
-            ></f7-list-input>
-
             <f7-list-item
                 class="list-item-with-header-and-title list-item-no-item-after"
-                :header="tt('Username')"
-                :title="newProfile.username || 'user'"
+                :header="tt('Name')"
+                :title="newProfile.nickname || tt('Your name')"
+                link="#"
+                popover-open=".edit-name-popover"
             ></f7-list-item>
 
-            <f7-list-input
-                type="email"
-                autocomplete="email"
-                clear-button
-                :label="tt('E-mail') + ' ' + (emailVerified ? tt('(Verified)') : tt('(Not Verified)'))"
-                :placeholder="tt('Your email address')"
-                v-model:value="newProfile.email"
-            ></f7-list-input>
+            <f7-popover class="edit-name-popover" v-model:opened="editNamePopoverOpened" @popover:open="openEditName">
+                <f7-list strong inset dividers class="margin-vertical-half">
+                    <f7-list-item>
+                        <f7-list-input
+                            type="text"
+                            autocomplete="name"
+                            clear-button
+                            :label="tt('Name')"
+                            :placeholder="tt('Your name')"
+                            v-model:value="editName"
+                        ></f7-list-input>
+                    </f7-list-item>
+                    <f7-list-item>
+                        <f7-button fill color="primary" @click="saveName()">{{ tt('Save') }}</f7-button>
+                    </f7-list-item>
+                </f7-list>
+            </f7-popover>
 
             <f7-list-item class="ebk-list-item-error-info" v-if="inputIsInvalid" :footer="tt(inputInvalidProblemMessage || '')"></f7-list-item>
         </f7-list>
@@ -645,6 +647,8 @@ const userStore = useUserStore();
 const accountsStore = useAccountsStore();
 
 const loadingError = ref<unknown | null>(null);
+const editName = ref<string>('');
+const editNamePopoverOpened = ref<boolean>(false);
 const showAccountSheet = ref<boolean>(false);
 const showEditableTransactionRangePopup = ref<boolean>(false);
 const showLanguagePopup = ref<boolean>(false);
@@ -737,6 +741,48 @@ function save(): void {
     }).catch(error => {
         saving.value = false;
         hideLoading();
+
+        if (!error.processed) {
+            showToast(error.message || error);
+        }
+    });
+}
+
+function openEditName(): void {
+    editName.value = newProfile.value.nickname || '';
+}
+
+function saveName(): void {
+    const name = (editName.value || '').trim();
+
+    if (!name) {
+        showToast(tt('Name cannot be blank'));
+        return;
+    }
+
+    newProfile.value.nickname = name;
+
+    saving.value = true;
+    showLoading(() => saving.value);
+
+    rootStore.updateUserProfile({
+        ...newProfile.value.toProfileUpdateRequest(''),
+        nickname: name,
+        username: name || 'user'
+    }).then(response => {
+        doAfterProfileUpdate(response.user).then(() => {
+            showToast('Name updated successfully');
+        }).catch(() => {
+            showToast('Name updated successfully');
+        }).finally(() => {
+            saving.value = false;
+            hideLoading();
+            editNamePopoverOpened.value = false;
+        });
+    }).catch(error => {
+        saving.value = false;
+        hideLoading();
+        editNamePopoverOpened.value = false;
 
         if (!error.processed) {
             showToast(error.message || error);

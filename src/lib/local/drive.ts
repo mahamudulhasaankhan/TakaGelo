@@ -20,6 +20,7 @@ export const DRIVE_AUTO_BACKUP_KEY = 'takagelo_drive_auto_backup';
 export const DRIVE_PASSPHRASE_STORAGE_KEY = 'takagelo_drive_passphrase';
 export const DRIVE_ACCESS_TOKEN_KEY = 'takagelo_drive_access_token';
 export const DRIVE_ACCESS_TOKEN_EXPIRY_KEY = 'takagelo_drive_access_token_expiry';
+export const DRIVE_REFRESH_TOKEN_KEY = 'takagelo_drive_refresh_token';
 export const DRIVE_SYNC_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const GOOGLE_PROFILE_SCOPE = 'https://www.googleapis.com/auth/userinfo.email';
 export const DAILY_BACKUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -72,6 +73,26 @@ export function getDrivePassphrase(): string {
     }
 }
 
+export function getDriveRefreshToken(): string {
+    try {
+        return localStorage.getItem(DRIVE_REFRESH_TOKEN_KEY) ?? '';
+    } catch {
+        return '';
+    }
+}
+
+export function saveDriveRefreshToken(refreshToken: string): void {
+    try {
+        if (refreshToken) {
+            localStorage.setItem(DRIVE_REFRESH_TOKEN_KEY, refreshToken);
+        } else {
+            localStorage.removeItem(DRIVE_REFRESH_TOKEN_KEY);
+        }
+    } catch {
+        // ignore storage errors
+    }
+}
+
 export function setDrivePassphrase(passphrase: string): void {
     try {
         if (passphrase) {
@@ -92,10 +113,18 @@ export function setDriveAutoBackupEnabled(enabled: boolean): void {
     }
 }
 
-export function saveDriveSession(accessToken: string, email: string, expiresInSeconds: number = 3500): void {
+export function saveDriveSession(
+    accessToken: string,
+    email: string,
+    expiresInSeconds: number = 3500,
+    refreshToken?: string
+): void {
     try {
         localStorage.setItem(DRIVE_ACCESS_TOKEN_KEY, accessToken);
         localStorage.setItem(DRIVE_ACCESS_TOKEN_EXPIRY_KEY, String(Date.now() + expiresInSeconds * 1000));
+        if (refreshToken) {
+            saveDriveRefreshToken(refreshToken);
+        }
         if (email) {
             localStorage.setItem(DRIVE_CONNECTED_EMAIL_KEY, email);
         }
@@ -186,6 +215,7 @@ export async function fetchGoogleUserEmail(accessToken: string): Promise<string>
 export interface GoogleDriveAuthResult {
     readonly accessToken: string;
     readonly expiresIn: number;
+    readonly refreshToken?: string;
 }
 
 /**

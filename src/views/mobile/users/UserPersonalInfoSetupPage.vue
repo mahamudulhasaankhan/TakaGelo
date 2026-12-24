@@ -26,32 +26,13 @@
                 v-model:value="newProfile.nickname"
             ></f7-list-input>
 
-            <f7-list-input
-                type="text"
-                autocomplete="username"
-                clear-button
-                :label="tt('Username')"
-                :placeholder="tt('Username')"
-                v-model:value="newProfile.username"
-                @input="usernameManuallyEdited = true"
-            ></f7-list-input>
-
-            <f7-list-input
-                type="email"
-                autocomplete="email"
-                clear-button
-                :label="tt('E-mail')"
-                :placeholder="tt('Your email address')"
-                v-model:value="newProfile.email"
-            ></f7-list-input>
-
             <f7-list-item class="ebk-list-item-error-info" v-if="personalInfoInputIsInvalid" :footer="tt(personalInfoInputInvalidProblemMessage || '')"></f7-list-item>
         </f7-list>
     </f7-page>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref } from 'vue';
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -85,18 +66,6 @@ const rootStore = useRootStore();
 const userStore = useUserStore();
 
 const loadingError = ref<unknown | null>(null);
-const usernameManuallyEdited = ref<boolean>(false);
-
-function deriveUsername(name: string): string {
-    const firstWord = name.trim().toLowerCase().split(/\s+/)[0] ?? '';
-    return firstWord.replace(/[^a-z0-9]/g, '');
-}
-
-watch(() => newProfile.value.nickname, (name) => {
-    if (!usernameManuallyEdited.value) {
-        newProfile.value.username = deriveUsername(name || '');
-    }
-});
 
 function init(): void {
     loading.value = true;
@@ -137,12 +106,8 @@ function save(): void {
     }
 
     const cleanedName = (newProfile.value.nickname || '').trim();
-    const cleanedUsername = (newProfile.value.username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')
-        || deriveUsername(cleanedName)
-        || 'user';
 
     newProfile.value.nickname = cleanedName;
-    newProfile.value.username = cleanedUsername;
 
     saving.value = true;
     showLoading(() => saving.value);
@@ -150,7 +115,7 @@ function save(): void {
     rootStore.updateUserProfile({
         ...newProfile.value.toProfileUpdateRequest(''),
         nickname: cleanedName,
-        username: cleanedUsername
+        username: cleanedName || 'user'
     }).then(response => {
         doAfterProfileUpdate(response.user).then(() => {
             showToast('Your profile has been successfully updated');

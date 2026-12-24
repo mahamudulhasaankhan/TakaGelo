@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.21
+- fixé(profile): setup পেজে শুধু Name ফিল্ড, Username/Email সরি ফেলা
+- fixer(profile): User Profile পেজে Edit Name পপআপ যোগ করা
+- fixer(drive): accessToken expire হলে অটো-রিফ্রেশ, সাইলেন্ট ডেইলি ব্যাকআপ স্কিপ হবে না
+
 ## v1.1.1 (Unreleased)
 - App Update এবং Update Logs ফিচার যোগ করা
 - বাগ ফিক্স এবং পারফরম্যান্স উন্নতি

@@ -145,10 +145,8 @@ export function useUserProfilePageBase() {
     });
 
     const inputInvalidProblemMessage = computed<string | null>(() => {
-        if (!newProfile.value.email) {
-            return 'Email address cannot be blank';
-        } else if (!newProfile.value.nickname) {
-            return 'Nickname cannot be blank';
+        if (!newProfile.value.nickname) {
+            return 'Name cannot be blank';
         } else if (!newProfile.value.defaultCurrency) {
             return 'Default currency cannot be blank';
         } else {
@@ -169,10 +167,8 @@ export function useUserProfilePageBase() {
     });
 
     const personalInfoInputInvalidProblemMessage = computed<string | null>(() => {
-        if (!newProfile.value.email) {
-            return 'Email address cannot be blank';
-        } else if (!newProfile.value.nickname) {
-            return 'Nickname cannot be blank';
+        if (!newProfile.value.nickname) {
+            return 'Name cannot be blank';
         } else {
             return null;
         }
