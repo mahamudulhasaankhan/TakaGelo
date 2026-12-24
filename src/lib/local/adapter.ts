@@ -650,10 +650,12 @@ class LocalApi {
             // auth / user
             if (path === 'authorize.json' || path === 'register.json' || path === 'oauth2/authorize.json') {
                 const username = str(body['username']) || str(body['email']) || 'user';
-                const profile = await this.ensureUserProfile({
-                    username,
-                    nickname: str(body['nickname'], username)
-                });
+                // Only patch the nickname when one was actually provided.
+                // Defaulting it to the username here would set nickname='user'
+                // on every launch: it would overwrite a saved nickname and
+                // break first-install detection (empty nickname = setup form).
+                const nickname = str(body['nickname']);
+                const profile = await this.ensureUserProfile(nickname ? { username, nickname } : { username });
                 return path === 'register.json'
                     ? { ...this.authResponse(profile), needVerifyEmail: false, presetCategoriesSaved: false }
                     : this.authResponse(profile);
