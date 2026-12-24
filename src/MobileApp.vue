@@ -2,6 +2,34 @@
     <f7-app v-bind="f7params">
         <f7-view id="main-view" main url="/"></f7-view>
     </f7-app>
+
+    <!-- First-time setup popup — shown when user has no name yet -->
+    <f7-popup
+        v-model:opened="showSetupPopup"
+        backdrop
+        close-on-escape="false"
+        close-by-outside-click="false"
+    >
+        <f7-view>
+            <f7-page>
+                <f7-block-title>{{ tt('Welcome') }}</f7-block-title>
+                <f7-block>{{ tt('Please enter your name to get started.') }}</f7-block>
+                <f7-list form strong inset dividers class="margin-vertical-half">
+                    <f7-list-input
+                        type="text"
+                        autocomplete="name"
+                        clear-button
+                        :label="tt('Name')"
+                        :placeholder="tt('Your name')"
+                        v-model:value="setupName"
+                    ></f7-list-input>
+                </f7-list>
+                <f7-list-item>
+                    <f7-button fill color="primary" @click="saveSetupName">{{ tt('Save') }}</f7-button>
+                </f7-list-item>
+            </f7-page>
+        </f7-view>
+    </f7-popup>
 </template>
 
 <script setup lang="ts">
@@ -36,7 +64,7 @@ import { getLocalStore, isLocalModeEnabled } from '@/lib/local/adapter.ts';
 import { runDailyAutoBackupIfNeeded } from '@/lib/local/drive.ts';
 import { updateMapCacheExpiration, updateTransactionPictureCacheExpiration } from '@/lib/cache.ts';
 import { setExpenseAndIncomeAmountColor } from '@/lib/ui/common.ts';
-import { isiOSHomeScreenMode, isModalShowing, setAppFontSize, useI18nUIComponents } from '@/lib/ui/mobile.ts';
+import { isiOSHomeScreenMode, isModalShowing, setAppFontSize, useI18nUIComponents, showLoading, hideLoading } from '@/lib/ui/mobile.ts';
 import logger from '@/lib/logger.ts';
 
 const { tt, getCurrentLanguageInfo, setLanguage, initLocale } = useI18n();
@@ -120,6 +148,11 @@ const f7params = ref<Framework7Parameters>({
 });
 
 const notification = ref<Notification.Notification | null>(null);
+
+// First-time setup popup state
+const showSetupPopup = ref<boolean>(false);
+const setupName = ref<string>('');
+const setupSaving = ref<boolean>(false);
 
 const hasPushPopupBackdrop = ref<boolean | undefined>(undefined);
 const hasBackdrop = ref<boolean | undefined>(undefined);
@@ -374,6 +407,37 @@ watch(currentNotificationContent, (newValue) => {
     }
 });
 
+function saveSetupName(): void {
+    const name = (setupName.value || '').trim();
+
+    if (!name) {
+        showToast(tt('Name cannot be blank'));
+        return;
+    }
+
+    setupSaving.value = true;
+    showLoading(() => setupSaving.value);
+
+    rootStore.updateUserProfile({
+        nickname: name,
+        username: name || 'user'
+    }).then(response => {
+        showToast('Name saved successfully');
+        showSetupPopup.value = false;
+        setupName.value = '';
+    }).catch(error => {
+        setupSaving.value = false;
+        hideLoading();
+
+        if (!error.processed) {
+            showToast(error.message || error);
+        }
+    }).finally(() => {
+        setupSaving.value = false;
+        hideLoading();
+    });
+}
+
 initLocale(userStore.currentUserLanguage, settingsStore.appSettings.timeZone).then(localeDefaultSettings => {
     settingsStore.updateLocalizedDefaultSettings(localeDefaultSettings);
 }).catch(error => {
@@ -404,6 +468,11 @@ if (isUserLogined()) {
             }).finally(() => {
                 if (user) {
                     setExpenseAndIncomeAmountColor(user.expenseAmountColor, user.incomeAmountColor);
+
+                    // Show setup popup if user has no name yet (first-time install)
+                    if (!user.nickname || !user.nickname.trim()) {
+                        showSetupPopup.value = true;
+                    }
 
                     if (response.notificationContent) {
                         rootStore.setNotificationContent(response.notificationContent);
