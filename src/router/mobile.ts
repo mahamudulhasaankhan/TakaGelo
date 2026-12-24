@@ -40,6 +40,10 @@ import UserProfilePage from '@/views/mobile/users/UserProfilePage.vue';
 import UserPersonalInfoSetupPage from '@/views/mobile/users/UserPersonalInfoSetupPage.vue';
 import DataManagementPage from '@/views/mobile/users/DataManagementPage.vue';
 
+import AccountSetupPage from '@/views/mobile/setup/AccountSetupPage.vue';
+import CategorySetupPage from '@/views/mobile/setup/CategorySetupPage.vue';
+import WelcomePage from '@/views/mobile/setup/WelcomePage.vue';
+
 import CategoryAllPage from '@/views/mobile/categories/AllPage.vue';
 import CategoryListPage from '@/views/mobile/categories/ListPage.vue';
 import CategoryEditPage from '@/views/mobile/categories/EditPage.vue';
@@ -269,6 +273,30 @@ const routes: Router.RouteParameters[] = [
         path: '/user/data/management',
         async: asyncResolve(DataManagementPage),
         beforeEnter: [checkLogin]
+    },
+    {
+        path: '/setup/account',
+        async: asyncResolve(AccountSetupPage),
+        beforeEnter: [checkLogin],
+        options: {
+            animate: false,
+        }
+    },
+    {
+        path: '/setup/category',
+        async: asyncResolve(CategorySetupPage),
+        beforeEnter: [checkLogin],
+        options: {
+            animate: false,
+        }
+    },
+    {
+        path: '/setup/welcome',
+        async: asyncResolve(WelcomePage),
+        beforeEnter: [checkLogin],
+        options: {
+            animate: false,
+        }
     },
     {
         path: '/category/all',

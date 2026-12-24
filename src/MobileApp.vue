@@ -425,6 +425,13 @@ function saveSetupName(): void {
         showToast('Name saved successfully');
         showSetupPopup.value = false;
         setupName.value = '';
+        localStorage.setItem('takagelo_onboarding_step', '1');
+        f7ready((f7) => {
+            f7.views.main.router.navigate('/setup/account', {
+                clearPreviousHistory: true,
+                browserHistory: false,
+            });
+        });
     }).catch(error => {
         setupSaving.value = false;
         hideLoading();
@@ -469,9 +476,30 @@ if (isUserLogined()) {
                 if (user) {
                     setExpenseAndIncomeAmountColor(user.expenseAmountColor, user.incomeAmountColor);
 
-                    // Show setup popup if user has no name yet (first-time install)
+                    // First-time onboarding flow
+                    const onboardingCompleted = localStorage.getItem('takagelo_onboarding_completed') === 'true';
+
                     if (!user.nickname || !user.nickname.trim()) {
+                        // No name yet — show name popup
                         showSetupPopup.value = true;
+                    } else if (!onboardingCompleted) {
+                        // Has name but onboarding not completed — go to setup step
+                        const step = localStorage.getItem('takagelo_onboarding_step');
+                        if (step === '1' || step === '2') {
+                            f7ready((f7) => {
+                                f7.views.main.router.navigate('/setup/category', {
+                                    clearPreviousHistory: true,
+                                    browserHistory: false,
+                                });
+                            });
+                        } else {
+                            f7ready((f7) => {
+                                f7.views.main.router.navigate('/setup/account', {
+                                    clearPreviousHistory: true,
+                                    browserHistory: false,
+                                });
+                            });
+                        }
                     }
 
                     if (response.notificationContent) {
@@ -494,6 +522,19 @@ if (isUserLogined()) {
     rootStore.authorize({ loginName: 'user', password: '' }).then(authResponse => {
         if (authResponse.user) {
             setExpenseAndIncomeAmountColor(authResponse.user.expenseAmountColor, authResponse.user.incomeAmountColor);
+
+            const onboardingCompleted = localStorage.getItem('takagelo_onboarding_completed') === 'true';
+
+            if (!authResponse.user.nickname || !authResponse.user.nickname.trim()) {
+                showSetupPopup.value = true;
+            } else if (!onboardingCompleted) {
+                f7ready((f7) => {
+                    f7.views.main.router.navigate('/setup/account', {
+                        clearPreviousHistory: true,
+                        browserHistory: false,
+                    });
+                });
+            }
         }
     }).catch(error => {
         logger.error('failed to create local profile', error);
