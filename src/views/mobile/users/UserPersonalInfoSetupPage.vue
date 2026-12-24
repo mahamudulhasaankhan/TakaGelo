@@ -125,10 +125,19 @@ function save(): void {
             saving.value = false;
             hideLoading();
 
-            router.navigate('/', {
-                clearPreviousHistory: true,
-                browserHistory: false
-            });
+            const onboardingCompleted = localStorage.getItem('takagelo_onboarding_completed') === 'true';
+            if (!onboardingCompleted) {
+                localStorage.setItem('takagelo_onboarding_step', 'account');
+                router.navigate('/setup/account', {
+                    clearPreviousHistory: true,
+                    browserHistory: false
+                });
+            } else {
+                router.navigate('/', {
+                    clearPreviousHistory: true,
+                    browserHistory: false
+                });
+            }
         });
     }).catch(error => {
         saving.value = false;

@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.29
+- fix(setup): HomePage-এর পুরোনো `/user/setup` রিডাইরেক্ট সরানো হয়েছে, তাই ফ্রেশ ইনস্টলে সরাসরি Name পপ-আপ আসবে এবং মাঝের Account/Category/Welcome ধাপগুলো আর স্কিপ হবে না
+- fix(setup): UserPersonalInfoSetupPage থেকে নাম সেভ করার পর হোমে না গিয়ে Account সেটআপ ধাপে পাঠানো হচ্ছে
+
 ## v1.2.28
 - feat(setup): প্রথমবারের onboarding ফ্লো আলাদা আলাদা ধাপে ভাগ করা (Name → Account → Expense → Income → Transfer → Welcome → Home)
 - feat(setup): প্রতিটা ধাপে স্টেপ ইন্ডিকেটর, প্রগ্রেস বার, Back ও Skip বাটন এবং Welcome পেজে অ্যানিমেটেড বড় নাম যোগ করা
