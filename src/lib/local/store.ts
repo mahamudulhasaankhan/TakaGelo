@@ -181,17 +181,13 @@ export class SqlitePersistenceAdapter implements PersistenceAdapter {
     private async saveSerialized(snapshot: LocalSnapshot): Promise<void> {
         const { db } = await this.openDatabase();
 
-        await db.execute('BEGIN TRANSACTION;');
-        try {
-            await db.run(
-                'INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;',
-                ['snapshot', JSON.stringify(snapshot)]
-            );
-            await db.execute('COMMIT;');
-        } catch (error) {
-            await db.execute('ROLLBACK;').catch(() => undefined);
-            throw error;
-        }
+        // @capacitor-community/sqlite wraps db.run() in its own transaction by default,
+        // so calling manual BEGIN TRANSACTION; / COMMIT; causes nested transaction errors.
+        await db.run(
+            'INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;',
+            ['snapshot', JSON.stringify(snapshot)],
+            true
+        );
     }
 
     public async save(snapshot: LocalSnapshot): Promise<void> {
@@ -260,16 +256,26 @@ export class FallbackPersistenceAdapter implements PersistenceAdapter {
     }
 
     public async save(snapshot: LocalSnapshot): Promise<void> {
+        let primaryFailed = false;
+
         if (!this.usingFallback) {
             try {
                 await this.primary.save(snapshot);
-                return;
             } catch (error) {
+                primaryFailed = true;
                 this.activateFallback(error);
             }
         }
 
-        await this.fallback.save(snapshot);
+        // Always mirror the snapshot to localStorage so data survives across restarts
+        // even if the native SQLite driver throws or resets unexpectedly.
+        try {
+            await this.fallback.save(snapshot);
+        } catch (fallbackError) {
+            if (primaryFailed || this.usingFallback) {
+                throw fallbackError;
+            }
+        }
     }
 }
 
