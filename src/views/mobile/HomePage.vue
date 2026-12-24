@@ -224,19 +224,24 @@ function openTransactionTemplatePopover(): void {
 }
 
 function init(): void {
+    // Runs even before the local profile/token exists (clean install): the
+    // local adapter creates the profile on demand, so an empty nickname here
+    // means the first-install personal info form should be shown. This must
+    // stay outside the logined/unlocked gate below, otherwise on a clean
+    // install the check is skipped and never re-run.
+    userStore.getCurrentUserProfile().then(profile => {
+        if ((!profile.nickname || !profile.nickname.trim()) && props.f7router.currentRoute.path !== '/user/setup') {
+            props.f7router.navigate('/user/setup', {
+                clearPreviousHistory: true,
+                browserHistory: false
+            });
+        }
+    }).catch(() => {
+        // profile check is best-effort; the home page still loads normally
+    });
+
     if (isUserLogined() && isUserUnlocked()) {
         loading.value = true;
-
-        userStore.getCurrentUserProfile().then(profile => {
-            if (!profile.nickname || !profile.nickname.trim()) {
-                props.f7router.navigate('/user/setup', {
-                    clearPreviousHistory: true,
-                    browserHistory: false
-                });
-            }
-        }).catch(() => {
-            // profile check is best-effort; the home page still loads normally
-        });
 
         const promises: Promise<unknown>[] = [
             getShareCacheImageBlob(),
