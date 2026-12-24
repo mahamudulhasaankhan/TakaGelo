@@ -7,6 +7,8 @@
 // exported, encrypted and synced (see ./drive.ts); merging is per-record
 // last-write-wins with tombstones, which is safe for a single user.
 
+import type { SQLiteConnection, SQLiteDBConnection } from '@capacitor-community/sqlite';
+
 export type JsonRecord = Record<string, unknown>;
 
 export interface KvEntry<T = unknown> {
@@ -107,23 +109,52 @@ export class LocalStoragePersistenceAdapter implements PersistenceAdapter {
 // still happens on the in-memory snapshot (see LocalStore.mergeSnapshot).
 export class SqlitePersistenceAdapter implements PersistenceAdapter {
     private readonly databaseName: string;
+    private connection: SQLiteConnection | null = null;
+    private db: SQLiteDBConnection | null = null;
+
+    // Serialises concurrent save() calls so two BEGIN TRANSACTION; statements
+    // never overlap (which would throw "cannot start a transaction within a transaction").
+    private saveQueue: Promise<void> = Promise.resolve();
 
     public constructor(databaseName: string = 'takagelo') {
         this.databaseName = databaseName;
     }
 
-    private async openDatabase() {
+    private async openDatabase(): Promise<{ connection: SQLiteConnection; db: SQLiteDBConnection }> {
+        // Reuse existing open connection so we never hit "Connection takagelo already exists".
+        if (this.connection !== null && this.db !== null) {
+            return { connection: this.connection, db: this.db };
+        }
+
         const { CapacitorSQLite, SQLiteConnection } = await import('@capacitor-community/sqlite');
         const connection = new SQLiteConnection(CapacitorSQLite);
-        const db = await connection.createConnection(
-            this.databaseName,
-            false,
-            'no-encryption',
-            1,
-            false
-        );
-        await db.open();
+
+        let db: SQLiteDBConnection;
+        try {
+            db = await connection.createConnection(
+                this.databaseName,
+                false,
+                'no-encryption',
+                1,
+                false
+            );
+        } catch {
+            // Connection already registered globally (e.g. from a previous adapter instance) — retrieve it.
+            db = await connection.retrieveConnection(this.databaseName, false);
+        }
+
+        // Only open if the underlying DB is not already open (avoids redundant open()
+        // on connections retrieved via retrieveConnection()).
+        const isOpenResult = await db.isDBOpen();
+        if (!isOpenResult.result) {
+            await db.open();
+        }
+
         await db.execute('CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);');
+
+        this.connection = connection;
+        this.db = db;
+
         return { connection, db };
     }
 
@@ -139,23 +170,40 @@ export class SqlitePersistenceAdapter implements PersistenceAdapter {
 
             return JSON.parse(result.values[0].value as string) as LocalSnapshot;
         } finally {
-            await db.close().catch(() => undefined);
+            // Intentionally do NOT close the database here. Closing it would leave the
+            // connection registered globally and the next openDatabase() call would fail
+            // with "Connection takagelo already exists". The connection stays open for
+            // the lifetime of the adapter (the app session).
         }
     }
 
-    public async save(snapshot: LocalSnapshot): Promise<void> {
+    /** Single write against SQLite, executed inside the serialised save queue. */
+    private async saveSerialized(snapshot: LocalSnapshot): Promise<void> {
         const { db } = await this.openDatabase();
 
+        await db.execute('BEGIN TRANSACTION;');
         try {
-            await db.execute('BEGIN TRANSACTION;');
             await db.run(
                 'INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;',
                 ['snapshot', JSON.stringify(snapshot)]
             );
             await db.execute('COMMIT;');
-        } finally {
-            await db.close().catch(() => undefined);
+        } catch (error) {
+            await db.execute('ROLLBACK;').catch(() => undefined);
+            throw error;
         }
+    }
+
+    public async save(snapshot: LocalSnapshot): Promise<void> {
+        // Chain each save onto the previous queue so writes never overlap.
+        const enqueued = this.saveQueue.then(async () => {
+            await this.saveSerialized(snapshot);
+        });
+
+        // Keep the chain alive even if this save fails so subsequent saves still run.
+        this.saveQueue = enqueued.catch(() => undefined);
+
+        return enqueued;
     }
 }
 
@@ -185,7 +233,24 @@ export class FallbackPersistenceAdapter implements PersistenceAdapter {
     public async load(): Promise<LocalSnapshot | null> {
         if (!this.usingFallback) {
             try {
-                return await this.primary.load();
+                const primaryResult = await this.primary.load();
+                if (primaryResult !== null) {
+                    return primaryResult;
+                }
+
+                // Primary returned null (empty DB) — check the fallback so data
+                // previously saved to localStorage is not lost.
+                const fallbackResult = await this.fallback.load();
+                if (fallbackResult !== null) {
+                    // Migrate localStorage data into SQLite so subsequent loads
+                    // read from the primary store.
+                    try {
+                        await this.primary.save(fallbackResult);
+                    } catch {
+                        // If migration fails, we still return the fallback data.
+                    }
+                    return fallbackResult;
+                }
             } catch (error) {
                 this.activateFallback(error);
             }
