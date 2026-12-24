@@ -13,10 +13,15 @@ export { encryptJson, decryptJson, encryptText, decryptText, type EncryptedPaylo
 export {
     DriveRestClient,
     syncWithDrive,
+    restoreFromDrive,
+    fetchDriveBackupInfo,
     requestGoogleDriveAccessToken,
     DRIVE_SYNC_FILE_NAME,
     GOOGLE_CLIENT_ID_STORAGE_KEY,
     type DriveSyncFileClient,
+    type DriveSyncFileInfo,
+    type DriveBackupInfo,
+    type DriveRestoreResult,
     type DriveSyncOptions,
     type DriveSyncResult
 } from './drive.ts';

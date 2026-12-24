@@ -233,10 +233,36 @@ export async function requestGoogleDriveAuth(clientId: string = getGoogleClientI
     });
 }
 
+export interface DriveSyncFileInfo {
+    readonly id: string;
+    readonly modifiedTime?: string;
+    readonly size?: number;
+}
+
 export interface DriveSyncFileClient {
-    findSyncFile(): Promise<{ readonly id: string } | null>;
+    findSyncFile(): Promise<DriveSyncFileInfo | null>;
     downloadFile(fileId: string): Promise<string>;
     uploadSyncFile(existingFileId: string | null, content: string): Promise<void>;
+}
+
+export interface DriveBackupInfo {
+    readonly exists: boolean;
+    readonly modifiedAt?: number;
+    readonly sizeBytes?: number;
+}
+
+function backupInfoFromFile(file: DriveSyncFileInfo | null): DriveBackupInfo {
+    if (!file) {
+        return { exists: false };
+    }
+
+    const modifiedAt = file.modifiedTime ? Date.parse(file.modifiedTime) : undefined;
+
+    return {
+        exists: true,
+        modifiedAt: modifiedAt !== undefined && !Number.isNaN(modifiedAt) ? modifiedAt : undefined,
+        sizeBytes: file.size
+    };
 }
 
 export class DriveRestClient implements DriveSyncFileClient {
@@ -300,22 +326,26 @@ export class DriveRestClient implements DriveSyncFileClient {
         return created.id;
     }
 
-    public async findSyncFile(): Promise<{ readonly id: string } | null> {
+    public async findSyncFile(): Promise<DriveSyncFileInfo | null> {
         const folderId = await this.findOrCreateBackupFolder();
         const query = encodeURIComponent(
             `name = '${DRIVE_SYNC_FILE_NAME}' and '${folderId}' in parents and trashed = false`
         );
         const response = await this.authorizedFetch(
-            `https://www.googleapis.com/drive/v3/files?spaces=drive&q=${query}&fields=files(id,name,modifiedTime)`
+            `https://www.googleapis.com/drive/v3/files?spaces=drive&q=${query}&fields=files(id,name,modifiedTime,size)`
         );
-        const data = await response.json() as { files?: { id: string }[] };
+        const data = await response.json() as { files?: { id: string; modifiedTime?: string; size?: string | number }[] };
         const firstFile = data.files?.[0];
 
         if (!firstFile) {
             return null;
         }
 
-        return { id: firstFile.id };
+        return {
+            id: firstFile.id,
+            modifiedTime: firstFile.modifiedTime,
+            size: firstFile.size !== undefined ? Number(firstFile.size) : undefined
+        };
     }
 
     public async downloadFile(fileId: string): Promise<string> {
@@ -411,6 +441,54 @@ export async function syncWithDrive(store: LocalStore, options: DriveSyncOptions
         mergedRecords,
         uploaded: shouldUpload,
         lastSyncAt: store.getLastSyncAt() ?? Date.now()
+    };
+}
+
+/**
+ * Look up the remote backup file's metadata (last backup date + size)
+ * without downloading or merging anything.
+ */
+export async function fetchDriveBackupInfo(options: DriveSyncOptions): Promise<DriveBackupInfo> {
+    const client = options.client ?? new DriveRestClient(options.accessToken);
+    const remoteFile = await client.findSyncFile();
+
+    return backupInfoFromFile(remoteFile);
+}
+
+export interface DriveRestoreResult {
+    readonly restored: boolean;
+    readonly mergedRecords: number;
+    readonly backupInfo: DriveBackupInfo;
+}
+
+/**
+ * Restore from Google Drive: download the remote snapshot (if any) and
+ * per-record merge it into the local store. Unlike syncWithDrive this
+ * never uploads, so a restore can never overwrite the backup with local
+ * state; a following backup/sync pushes the merged result when needed.
+ */
+export async function restoreFromDrive(store: LocalStore, options: DriveSyncOptions): Promise<DriveRestoreResult> {
+    const client = options.client ?? new DriveRestClient(options.accessToken);
+    const remoteFile = await client.findSyncFile();
+
+    if (remoteFile === null) {
+        return {
+            restored: false,
+            mergedRecords: 0,
+            backupInfo: backupInfoFromFile(null)
+        };
+    }
+
+    const raw = await client.downloadFile(remoteFile.id);
+    const remoteSnapshot = options.passphrase
+        ? await decryptJson<LocalSnapshot>(raw, options.passphrase)
+        : JSON.parse(raw) as LocalSnapshot;
+    const mergedRecords = await store.mergeSnapshot(remoteSnapshot);
+
+    return {
+        restored: true,
+        mergedRecords,
+        backupInfo: backupInfoFromFile(remoteFile)
     };
 }
 

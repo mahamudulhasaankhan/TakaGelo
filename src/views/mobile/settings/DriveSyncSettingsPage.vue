@@ -38,6 +38,22 @@
                     <span>{{ lastSyncText }}</span>
                 </template>
             </f7-list-item>
+            <f7-list-item v-if="connectedEmail">
+                <template #title>
+                    <span>{{ tt('Last Backup') }}</span>
+                </template>
+                <template #after>
+                    <span>{{ backupDateText }}</span>
+                </template>
+            </f7-list-item>
+            <f7-list-item v-if="connectedEmail">
+                <template #title>
+                    <span>{{ tt('Backup Size') }}</span>
+                </template>
+                <template #after>
+                    <span>{{ backupSizeText }}</span>
+                </template>
+            </f7-list-item>
         </f7-list>
 
         <f7-list strong inset dividers class="margin-vertical-half">
@@ -54,6 +70,9 @@
             </f7-list-button>
             <f7-list-button v-if="connectedEmail" :class="{ disabled: busy }" @click="backupNow">
                 {{ tt('Back Up Now') }}
+            </f7-list-button>
+            <f7-list-button v-if="connectedEmail" :class="{ disabled: busy }" @click="restoreNow">
+                {{ tt('Restore from Google Drive') }}
             </f7-list-button>
             <f7-list-button v-if="connectedEmail" color="red" :class="{ disabled: busy }" @click="disconnect">
                 {{ tt('Disconnect') }}
@@ -77,15 +96,18 @@ import {
     DRIVE_SYNC_FILE_NAME,
     disconnectGoogleDrive,
     fetchGoogleUserEmail,
+    fetchDriveBackupInfo,
     getDriveConnectionState,
     requestGoogleDriveAuth,
+    restoreFromDrive,
     saveDriveSession,
     setDriveAutoBackupEnabled,
-    syncWithDrive
+    syncWithDrive,
+    type DriveBackupInfo
 } from '@/lib/local/drive.ts';
 
 const { tt } = useI18n();
-const { showToast } = useI18nUIComponents();
+const { showToast, showConfirm } = useI18nUIComponents();
 
 const store = getLocalStore();
 const initialState = getDriveConnectionState();
@@ -96,6 +118,7 @@ const accessToken = ref<string>(initialState.tokenValid ? initialState.accessTok
 const busy = ref<boolean>(false);
 const lastSyncAt = ref<number | undefined>(store.getLastSyncAt());
 const dirty = ref<boolean>(store.isDirty());
+const backupInfo = ref<DriveBackupInfo>({ exists: false });
 
 const statusText = computed<string>(() => {
     if (!connectedEmail.value) {
@@ -106,6 +129,22 @@ const statusText = computed<string>(() => {
 });
 
 const lastSyncText = computed<string>(() => lastSyncAt.value ? new Date(lastSyncAt.value).toLocaleString() : '-');
+
+const backupDateText = computed<string>(() => backupInfo.value.modifiedAt ? new Date(backupInfo.value.modifiedAt).toLocaleString() : '-');
+
+const backupSizeText = computed<string>(() => backupInfo.value.sizeBytes !== undefined ? formatBytes(backupInfo.value.sizeBytes) : '-');
+
+function formatBytes(bytes: number): string {
+    if (!Number.isFinite(bytes) || bytes < 0) {
+        return '-';
+    } else if (bytes < 1024) {
+        return `${bytes} B`;
+    } else if (bytes < 1024 * 1024) {
+        return `${(bytes / 1024).toFixed(1)} KB`;
+    } else {
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+}
 
 async function refreshStatus(): Promise<void> {
     await store.ready();
@@ -135,22 +174,69 @@ async function ensureToken(forcePrompt: boolean = false): Promise<string> {
     return auth.accessToken;
 }
 
+async function refreshBackupInfo(token?: string): Promise<void> {
+    const accessToken = token || getDriveConnectionState().accessToken;
+
+    if (!accessToken) {
+        return;
+    }
+
+    try {
+        backupInfo.value = await fetchDriveBackupInfo({ accessToken });
+    } catch {
+        // Backup info is best-effort; keep showing '-'
+    }
+}
+
+async function isLocalStoreEmpty(): Promise<boolean> {
+    await store.ready();
+    const snapshot = store.exportSnapshot();
+
+    return Object.values(snapshot.collections).every(records => records.length === 0);
+}
+
+async function doSync(token: string): Promise<void> {
+    const result = await syncWithDrive(store, {
+        accessToken: token
+    });
+    lastSyncAt.value = result.lastSyncAt;
+    dirty.value = false;
+    showToast(result.uploaded ? 'Backup completed to Google Drive' : 'Already up to date');
+
+    if (result.mergedRecords > 0) {
+        setTimeout(() => location.reload(), 800);
+    }
+
+    await refreshBackupInfo(token);
+}
+
+async function doRestore(token: string): Promise<void> {
+    const result = await restoreFromDrive(store, {
+        accessToken: token
+    });
+    backupInfo.value = result.backupInfo;
+
+    if (!result.restored) {
+        showToast('No backup found in Google Drive');
+        return;
+    }
+
+    showToast(result.mergedRecords > 0 ? 'Restore completed from Google Drive' : 'Already up to date');
+
+    if (result.mergedRecords > 0) {
+        setTimeout(() => location.reload(), 800);
+    }
+
+    await refreshStatus();
+}
+
 async function performBackup(forceAccountPrompt: boolean): Promise<void> {
     busy.value = true;
     showLoading(() => busy.value);
 
     try {
         const token = await ensureToken(forceAccountPrompt);
-        const result = await syncWithDrive(store, {
-            accessToken: token
-        });
-        lastSyncAt.value = result.lastSyncAt;
-        dirty.value = false;
-        showToast(result.uploaded ? 'Backup completed to Google Drive' : 'Already up to date');
-
-        if (result.mergedRecords > 0) {
-            setTimeout(() => location.reload(), 800);
-        }
+        await doSync(token);
     } catch (error) {
         showToast(error instanceof Error ? error.message : String(error));
     } finally {
@@ -161,11 +247,71 @@ async function performBackup(forceAccountPrompt: boolean): Promise<void> {
 }
 
 async function connectAndBackup(): Promise<void> {
-    await performBackup(true);
+    busy.value = true;
+    showLoading(() => busy.value);
+
+    try {
+        const token = await ensureToken(true);
+        const info = await fetchDriveBackupInfo({ accessToken: token });
+        backupInfo.value = info;
+
+        if (info.exists && await isLocalStoreEmpty()) {
+            busy.value = false;
+            hideLoading();
+
+            showConfirm(
+                `${tt('Backup found, restore now?')}\n${tt('Last Backup')}: ${backupDateText.value}\n${tt('Backup Size')}: ${backupSizeText.value}`,
+                () => {
+                    void (async (): Promise<void> => {
+                        busy.value = true;
+                        showLoading(() => busy.value);
+
+                        try {
+                            await doRestore(token);
+                        } catch (error) {
+                            showToast(error instanceof Error ? error.message : String(error));
+                        } finally {
+                            busy.value = false;
+                            hideLoading();
+                            await refreshStatus();
+                        }
+                    })();
+                },
+                () => {
+                    showToast('Google Drive connected');
+                }
+            );
+            return;
+        }
+
+        await doSync(token);
+    } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error));
+    } finally {
+        busy.value = false;
+        hideLoading();
+        await refreshStatus();
+    }
 }
 
 async function backupNow(): Promise<void> {
     await performBackup(false);
+}
+
+async function restoreNow(): Promise<void> {
+    busy.value = true;
+    showLoading(() => busy.value);
+
+    try {
+        const token = await ensureToken(false);
+        await doRestore(token);
+    } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error));
+    } finally {
+        busy.value = false;
+        hideLoading();
+        await refreshStatus();
+    }
 }
 
 function disconnect(): void {
@@ -176,4 +322,5 @@ function disconnect(): void {
 }
 
 void refreshStatus();
+void refreshBackupInfo();
 </script>
