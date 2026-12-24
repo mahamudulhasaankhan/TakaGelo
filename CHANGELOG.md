@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.30
+- fix(accounts): Account Setup ও Default Accounts পেজে `loadAllAccounts({ force: true })`-এর `isUpToDate` রিজেকশনের কারণে `[object Object]` দেখানো ফিক্স করা হয়েছে, এখন একবার Next দিলেই পরের ধাপে যাবে
+- fix(setup): Category Setup পেজেও `isUpToDate` ও এরর মেসেজ হ্যান্ডলিং ঠিক করা হয়েছে
+
 ## v1.2.29
 - fix(setup): HomePage-এর পুরোনো `/user/setup` রিডাইরেক্ট সরানো হয়েছে, তাই ফ্রেশ ইনস্টলে সরাসরি Name পপ-আপ আসবে এবং মাঝের Account/Category/Welcome ধাপগুলো আর স্কিপ হবে না
 - fix(setup): UserPersonalInfoSetupPage থেকে নাম সেভ করার পর হোমে না গিয়ে Account সেটআপ ধাপে পাঠানো হচ্ছে

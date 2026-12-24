@@ -139,11 +139,19 @@ async function save(): Promise<void> {
             createdCount++;
         }
 
-        await accountsStore.loadAllAccounts({ force: true });
         showToast(`${createdCount} accounts added`);
         props.f7router.back();
     } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error);
+        if (error && typeof error === 'object' && 'isUpToDate' in error && (error as { isUpToDate?: boolean }).isUpToDate) {
+            showToast(`${createdCount} accounts added`);
+            props.f7router.back();
+            return;
+        }
+        const message = error instanceof Error
+            ? error.message
+            : (error && typeof error === 'object' && 'message' in error && typeof (error as { message?: unknown }).message === 'string')
+                ? (error as { message: string }).message
+                : String(error);
         showToast(message || 'Failed to add accounts');
     } finally {
         submitting.value = false;

@@ -173,10 +173,17 @@ async function next(): Promise<void> {
             });
         }
 
-        await accountsStore.loadAllAccounts({ force: true });
         goNextStep();
     } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error);
+        if (error && typeof error === 'object' && 'isUpToDate' in error && (error as { isUpToDate?: boolean }).isUpToDate) {
+            goNextStep();
+            return;
+        }
+        const message = error instanceof Error
+            ? error.message
+            : (error && typeof error === 'object' && 'message' in error && typeof (error as { message?: unknown }).message === 'string')
+                ? (error as { message: string }).message
+                : String(error);
         showToast(message || 'Failed to save accounts');
     } finally {
         submitting.value = false;
