@@ -35,15 +35,13 @@ import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
 
-import { useRootStore } from '@/stores/index.ts';
+import { getLocalStore, COLLECTIONS } from '@/lib/local/adapter.ts';
 
 const props = defineProps<{
     f7router: Router.Router;
 }>();
 
 const { tt } = useI18n();
-
-const rootStore = useRootStore();
 
 const defaultAccounts = ref([
     { id: 'cash', name: 'Cash', currency: 'BDT' },
@@ -64,40 +62,30 @@ function toggleAccount(id: string): void {
 
 async function next(): Promise<void> {
     const now = Math.floor(Date.now() / 1000);
-    const created: string[] = [];
+    const store = getLocalStore();
+
+    await store.ready();
 
     for (const account of defaultAccounts.value) {
         if (!selectedAccounts.value.includes(account.id)) {
             continue;
         }
 
-        try {
-            await rootStore.updateUserProfile({}); // ensure profile exists
-            // Create account via local adapter
-            const response = await fetch('v1/accounts/add.json', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    name: account.name,
-                    category: 1,
-                    type: 1,
-                    icon: '',
-                    iconType: 0,
-                    color: '',
-                    currency: account.currency,
-                    balance: '0',
-                    balanceTime: now,
-                    comment: '',
-                }),
-            });
-
-            const data = await response.json();
-            if (data.success && data.result) {
-                created.push(data.result.id);
-            }
-        } catch (error) {
-            console.error('Failed to create account', account.name, error);
-        }
+        await store.put(COLLECTIONS.accounts, {
+            id: account.id,
+            name: account.name,
+            category: 1,
+            type: 1,
+            icon: '',
+            iconType: 0,
+            color: '',
+            currency: account.currency,
+            balance: '0',
+            balanceTime: now,
+            comment: '',
+            displayOrder: 1,
+            hidden: false,
+        });
     }
 
     localStorage.setItem('takagelo_onboarding_step', '2');

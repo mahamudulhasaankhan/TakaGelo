@@ -84,6 +84,8 @@ import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
 
+import { getLocalStore, COLLECTIONS } from '@/lib/local/adapter.ts';
+
 const props = defineProps<{
     f7router: Router.Router;
 }>();
@@ -121,6 +123,9 @@ function toggleCategory(group: string, name: string): void {
 }
 
 async function next(): Promise<void> {
+    const store = getLocalStore();
+    await store.ready();
+
     const typeMap: Record<string, number> = {
         expense: 3,
         income: 2,
@@ -133,28 +138,24 @@ async function next(): Promise<void> {
         ...defaultTransferCategories.value.map(c => ({ name: c, type: 'transfer' })),
     ];
 
+    let order = 1;
     for (const cat of allCategories) {
         if (!selectedCategories.value.includes(cat.name)) {
             continue;
         }
 
-        try {
-            await fetch('v1/transaction/categories/add.json', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    name: cat.name,
-                    type: typeMap[cat.type],
-                    parentId: '0',
-                    icon: '',
-                    iconType: 0,
-                    color: '',
-                    comment: '',
-                }),
-            });
-        } catch (error) {
-            console.error('Failed to create category', cat.name, error);
-        }
+        await store.put(COLLECTIONS.categories, {
+            id: cat.name.toLowerCase().replace(/\s+/g, '_'),
+            name: cat.name,
+            type: typeMap[cat.type],
+            parentId: '0',
+            icon: '',
+            iconType: 0,
+            color: '',
+            comment: '',
+            displayOrder: order++,
+            hidden: false,
+        });
     }
 
     localStorage.setItem('takagelo_onboarding_step', '3');
