@@ -117,6 +117,7 @@ import { useAccountsStore } from '@/stores/account.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import { useTransactionTemplatesStore } from '@/stores/transactionTemplate.ts';
 import { useOverviewStore } from '@/stores/overview.ts';
+import { useUserStore } from '@/stores/user.ts';
 
 import type { PartialRecord } from '@/core/base.ts';
 import {
@@ -165,6 +166,7 @@ const accountsStore = useAccountsStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
 const transactionTemplatesStore = useTransactionTemplatesStore();
 const overviewStore = useOverviewStore();
+const userStore = useUserStore();
 
 const aiImageRecognitionSheet = useTemplateRef<AIImageRecognitionSheetType>('aiImageRecognitionSheet');
 
@@ -224,6 +226,17 @@ function openTransactionTemplatePopover(): void {
 function init(): void {
     if (isUserLogined() && isUserUnlocked()) {
         loading.value = true;
+
+        userStore.getCurrentUserProfile().then(profile => {
+            if (!profile.nickname || !profile.nickname.trim()) {
+                props.f7router.navigate('/user/setup', {
+                    clearPreviousHistory: true,
+                    browserHistory: false
+                });
+            }
+        }).catch(() => {
+            // profile check is best-effort; the home page still loads normally
+        });
 
         const promises: Promise<unknown>[] = [
             getShareCacheImageBlob(),

@@ -52,10 +52,27 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
     const latestVersion = computed<string>(() => updateInfo.value?.latestVersion || '');
     const isSnoozed = computed<boolean>(() => !!latestVersion.value && snoozedVersion.value === latestVersion.value && isAppUpdateSnoozed(latestVersion.value));
     const showBadge = computed<boolean>(() => hasUpdate.value && !isSnoozed.value);
-    const isDownloaded = computed<boolean>(() => !!downloaded.value && downloaded.value.version === latestVersion.value && latestVersion.value.length > 0);
+    const isDownloaded = computed<boolean>(() => hasUpdate.value && !!downloaded.value && downloaded.value.version === latestVersion.value && latestVersion.value.length > 0);
+
+    function clearDownloaded(): void {
+        downloaded.value = null;
+
+        try {
+            localStorage.removeItem(APP_UPDATE_DOWNLOADED_KEY);
+        } catch {
+            // storage unavailable
+        }
+    }
 
     function setUpdateInfo(info: UpdateInfo): void {
         updateInfo.value = info;
+
+        // A downloaded APK for a version that is no longer newer than the
+        // installed app was already installed; forget it so the UI does not
+        // keep offering to install the current version again.
+        if (!info.available && downloaded.value) {
+            clearDownloaded();
+        }
     }
 
     function markDownloaded(version: string, filePath: string): void {
@@ -120,6 +137,7 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
         }
 
         await installAPK(downloaded.value.filePath);
+        clearDownloaded();
         return true;
     }
 
@@ -132,7 +150,7 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
 
         try {
             const info = await checkForUpdateCached();
-            updateInfo.value = info;
+            setUpdateInfo(info);
 
             // Auto Update on = silently download in the background; installing still needs user confirmation.
             if (info.available && settingsStore.appSettings.autoUpdateApp && info.downloadUrl && !isDownloaded.value) {
@@ -165,6 +183,7 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
         // functions
         setUpdateInfo,
         markDownloaded,
+        clearDownloaded,
         snoozeCurrentUpdate,
         downloadUpdate,
         installDownloaded,

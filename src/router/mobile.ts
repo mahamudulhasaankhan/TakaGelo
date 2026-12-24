@@ -37,6 +37,8 @@ import ExchangeRatesUpdatePage from '@/views/mobile/exchangerates/UpdatePage.vue
 import AboutPage from '@/views/mobile/AboutPage.vue';
 
 import UserProfilePage from '@/views/mobile/users/UserProfilePage.vue';
+import UserPreferencesPage from '@/views/mobile/users/UserPreferencesPage.vue';
+import UserPersonalInfoSetupPage from '@/views/mobile/users/UserPersonalInfoSetupPage.vue';
 import DataManagementPage from '@/views/mobile/users/DataManagementPage.vue';
 
 import CategoryAllPage from '@/views/mobile/categories/AllPage.vue';
@@ -255,6 +257,19 @@ const routes: Router.RouteParameters[] = [
         path: '/user/profile',
         async: asyncResolve(UserProfilePage),
         beforeEnter: [checkLogin]
+    },
+    {
+        path: '/user/preferences',
+        async: asyncResolve(UserPreferencesPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/user/setup',
+        async: asyncResolve(UserPersonalInfoSetupPage),
+        beforeEnter: [checkLogin],
+        options: {
+            animate: false,
+        }
     },
     {
         path: '/user/data/management',

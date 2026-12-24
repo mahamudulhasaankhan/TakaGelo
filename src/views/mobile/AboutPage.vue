@@ -390,6 +390,7 @@ async function handleCheckForUpdate(): Promise<void> {
         currentVersion: info.currentVersion,
         downloadUrl: info.downloadUrl,
         releaseNotes: info.releaseNotes,
+        downloaded: appUpdateStore.isDownloaded,
         checkingError: info.error,
     };
 
@@ -457,6 +458,7 @@ async function handleInstallUpdate(): Promise<void> {
 
     try {
         await installAPK(downloadedFilePath.value || 'TakaGelo.apk');
+        appUpdateStore.clearDownloaded();
 
         updateState.value = {
             ...updateState.value,

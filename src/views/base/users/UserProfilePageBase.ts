@@ -168,6 +168,59 @@ export function useUserProfilePageBase() {
         return null;
     });
 
+    const personalInfoInputInvalidProblemMessage = computed<string | null>(() => {
+        if (!newProfile.value.email) {
+            return 'Email address cannot be blank';
+        } else if (!newProfile.value.nickname) {
+            return 'Nickname cannot be blank';
+        } else {
+            return null;
+        }
+    });
+
+    const personalInfoIsNotChangedProblemMessage = computed<string | null>(() => {
+        if (newProfile.value.email === oldProfile.value.email &&
+            newProfile.value.nickname === oldProfile.value.nickname) {
+            return 'Nothing has been modified';
+        } else {
+            return null;
+        }
+    });
+
+    const preferencesIsNotChangedProblemMessage = computed<string | null>(() => {
+        if (newProfile.value.defaultAccountId === oldProfile.value.defaultAccountId &&
+            newProfile.value.useLastReconciledTime === oldProfile.value.useLastReconciledTime &&
+            newProfile.value.transactionEditScope === oldProfile.value.transactionEditScope &&
+            newProfile.value.language === oldProfile.value.language &&
+            newProfile.value.defaultCurrency === oldProfile.value.defaultCurrency &&
+            newProfile.value.fiscalYearStart === oldProfile.value.fiscalYearStart &&
+            newProfile.value.firstDayOfWeek === oldProfile.value.firstDayOfWeek &&
+            newProfile.value.calendarDisplayType === oldProfile.value.calendarDisplayType &&
+            newProfile.value.dateDisplayType === oldProfile.value.dateDisplayType &&
+            newProfile.value.longDateFormat === oldProfile.value.longDateFormat &&
+            newProfile.value.shortDateFormat === oldProfile.value.shortDateFormat &&
+            newProfile.value.longTimeFormat === oldProfile.value.longTimeFormat &&
+            newProfile.value.shortTimeFormat === oldProfile.value.shortTimeFormat &&
+            newProfile.value.fiscalYearFormat === oldProfile.value.fiscalYearFormat &&
+            newProfile.value.currencyDisplayType === oldProfile.value.currencyDisplayType &&
+            newProfile.value.numeralSystem === oldProfile.value.numeralSystem &&
+            newProfile.value.decimalSeparator === oldProfile.value.decimalSeparator &&
+            newProfile.value.digitGroupingSymbol === oldProfile.value.digitGroupingSymbol &&
+            newProfile.value.digitGrouping === oldProfile.value.digitGrouping &&
+            newProfile.value.coordinateDisplayType === oldProfile.value.coordinateDisplayType &&
+            newProfile.value.expenseAmountColor === oldProfile.value.expenseAmountColor &&
+            newProfile.value.incomeAmountColor === oldProfile.value.incomeAmountColor) {
+            return 'Nothing has been modified';
+        } else {
+            return null;
+        }
+    });
+
+    const personalInfoInputIsInvalid = computed<boolean>(() => !!personalInfoInputInvalidProblemMessage.value);
+    const personalInfoIsNotChanged = computed<boolean>(() => !!personalInfoIsNotChangedProblemMessage.value);
+    const preferencesInputIsInvalid = computed<boolean>(() => !!langAndRegionInputInvalidProblemMessage.value);
+    const preferencesIsNotChanged = computed<boolean>(() => !!preferencesIsNotChangedProblemMessage.value);
+
     const inputIsNotChanged = computed<boolean>(() => !!inputIsNotChangedProblemMessage.value);
     const inputIsInvalid = computed<boolean>(() => !!inputInvalidProblemMessage.value);
     const langAndRegionInputIsInvalid = computed<boolean>(() => !!langAndRegionInputInvalidProblemMessage.value);
@@ -242,6 +295,13 @@ export function useUserProfilePageBase() {
         inputIsInvalid,
         langAndRegionInputIsInvalid,
         extendInputIsInvalid,
+        personalInfoInputInvalidProblemMessage,
+        personalInfoIsNotChangedProblemMessage,
+        preferencesIsNotChangedProblemMessage,
+        personalInfoInputIsInvalid,
+        personalInfoIsNotChanged,
+        preferencesInputIsInvalid,
+        preferencesIsNotChanged,
         // functions
         setCurrentUserProfile,
         reset,
