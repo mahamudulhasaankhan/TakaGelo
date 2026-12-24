@@ -2,7 +2,7 @@
     <f7-page>
         <f7-navbar>
             <f7-nav-title>{{ tt('Setup Categories') }}</f7-nav-title>
-            <f7-nav-right>{{ tt('Skip') }}</f7-nav-right>
+            <f7-nav-right @click="skip()">{{ tt('Skip') }}</f7-nav-right>
         </f7-navbar>
 
         <f7-block-title>{{ tt('Choose default categories') }}</f7-block-title>
@@ -120,6 +120,14 @@ function toggleCategory(group: string, name: string): void {
     } else {
         selectedCategories.value.push(name);
     }
+}
+
+function skip(): void {
+    localStorage.setItem('takagelo_onboarding_step', '3');
+    props.f7router.navigate('/setup/welcome', {
+        clearPreviousHistory: true,
+        browserHistory: false,
+    });
 }
 
 async function next(): Promise<void> {

@@ -2,7 +2,7 @@
     <f7-page>
         <f7-navbar>
             <f7-nav-title>{{ tt('Setup Account') }}</f7-nav-title>
-            <f7-nav-right>{{ tt('Skip') }}</f7-nav-right>
+            <f7-nav-right @click="skip()">{{ tt('Skip') }}</f7-nav-right>
         </f7-navbar>
 
         <f7-block-title>{{ tt('Choose your default accounts') }}</f7-block-title>
@@ -58,6 +58,14 @@ function toggleAccount(id: string): void {
     } else {
         selectedAccounts.value.push(id);
     }
+}
+
+function skip(): void {
+    localStorage.setItem('takagelo_onboarding_step', '2');
+    props.f7router.navigate('/setup/category', {
+        clearPreviousHistory: true,
+        browserHistory: false,
+    });
 }
 
 async function next(): Promise<void> {

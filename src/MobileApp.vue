@@ -526,14 +526,26 @@ if (isUserLogined()) {
             const onboardingCompleted = localStorage.getItem('takagelo_onboarding_completed') === 'true';
 
             if (!authResponse.user.nickname || !authResponse.user.nickname.trim()) {
+                // No name yet — show name popup
                 showSetupPopup.value = true;
             } else if (!onboardingCompleted) {
-                f7ready((f7) => {
-                    f7.views.main.router.navigate('/setup/account', {
-                        clearPreviousHistory: true,
-                        browserHistory: false,
+                // Has name but onboarding not completed — go to setup step
+                const step = localStorage.getItem('takagelo_onboarding_step');
+                if (step === '2' || step === '3') {
+                    f7ready((f7) => {
+                        f7.views.main.router.navigate('/setup/category', {
+                            clearPreviousHistory: true,
+                            browserHistory: false,
+                        });
                     });
-                });
+                } else {
+                    f7ready((f7) => {
+                        f7.views.main.router.navigate('/setup/account', {
+                            clearPreviousHistory: true,
+                            browserHistory: false,
+                        });
+                    });
+                }
             }
         }
     }).catch(error => {
