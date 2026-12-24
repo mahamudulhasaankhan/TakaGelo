@@ -3,32 +3,34 @@
         <f7-view id="main-view" main url="/"></f7-view>
     </f7-app>
 
-    <!-- First-time setup popup — shown when user has no name yet -->
+    <!-- First-time setup popup — attractive modal, covers whole screen, nothing behind -->
     <f7-popup
         v-model:opened="showSetupPopup"
         backdrop
         close-on-escape="false"
         close-by-outside-click="false"
+        class="setup-popup"
     >
-        <f7-view>
-            <f7-page>
-                <f7-block-title>{{ tt('Welcome') }}</f7-block-title>
-                <f7-block>{{ tt('Please enter your name to get started.') }}</f7-block>
-                <f7-list form strong inset dividers class="margin-vertical-half">
-                    <f7-list-input
-                        type="text"
-                        autocomplete="name"
-                        clear-button
-                        :label="tt('Name')"
-                        :placeholder="tt('Your name')"
-                        v-model:value="setupName"
-                    ></f7-list-input>
-                </f7-list>
-                <f7-list-item>
-                    <f7-button fill color="primary" @click="saveSetupName">{{ tt('Save') }}</f7-button>
-                </f7-list-item>
-            </f7-page>
-        </f7-view>
+        <div class="setup-popup-content">
+            <div class="setup-popup-header">
+                <img :src="APPLICATION_LOGO_PATH" alt="logo" class="setup-logo" />
+                <h1 class="setup-title">{{ tt('Welcome') }}</h1>
+            </div>
+            <p class="setup-subtitle">{{ tt('Please enter your name to get started.') }}</p>
+            <f7-list form strong inset dividers class="margin-vertical-half">
+                <f7-list-input
+                    type="text"
+                    autocomplete="name"
+                    clear-button
+                    :label="tt('Name')"
+                    :placeholder="tt('Your name')"
+                    v-model:value="setupName"
+                ></f7-list-input>
+            </f7-list>
+            <f7-list-item>
+                <f7-button fill color="primary" @click="saveSetupName">{{ tt('Save') }}</f7-button>
+            </f7-list-item>
+        </div>
     </f7-popup>
 </template>
 
@@ -553,3 +555,58 @@ if (isUserLogined()) {
     });
 }
 </script>
+
+<style scoped>
+.setup-popup {
+    --f7-popup-bg-color: #ffffff;
+}
+
+.setup-popup-content {
+    text-align: center;
+    padding: 32px 24px;
+    max-width: 400px;
+    margin: 0 auto;
+}
+
+.setup-popup-header {
+    margin-bottom: 24px;
+}
+
+.setup-logo {
+    width: 80px;
+    height: 80px;
+    border-radius: 20px;
+    margin-bottom: 16px;
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.setup-title {
+    font-size: 28px;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin: 0 0 8px 0;
+    letter-spacing: -0.5px;
+}
+
+.setup-subtitle {
+    font-size: 16px;
+    color: #666666;
+    margin: 0 0 24px 0;
+    line-height: 1.5;
+}
+
+.setup-popup-content .list-input {
+    margin-bottom: 8px;
+}
+
+.setup-popup-content .button {
+    width: 100%;
+    font-size: 16px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+</style>
