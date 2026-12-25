@@ -52,10 +52,23 @@ android {
         release {
             minifyEnabled true
             shrinkResources true
-            // Use the fixed release key when available; fall back to debug for local builds only
-            signingConfig System.getenv("KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
+            // Fixed release key only (validated above for release tasks); never the debug key
+            signingConfig signingConfigs.release
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+// Release builds MUST be signed with the fixed release key; otherwise
+// Android refuses in-place updates. Fail fast instead of silently
+// falling back to the debug key. Debug builds are unaffected.
+def requestedTaskNames = gradle.startParameter.taskNames.collect { it.toLowerCase() }
+def isReleaseBuild = requestedTaskNames.any { it.contains('release') }
+if (isReleaseBuild) {
+    def missingReleaseEnv = ['KEYSTORE_FILE', 'KEY_ALIAS', 'KEY_PASSWORD', 'STORE_PASSWORD'].findAll { !System.getenv(it) }
+    if (!missingReleaseEnv.isEmpty()) {
+        throw new GradleException("Missing required release signing env var(s): ${missingReleaseEnv.join(', ')}. " +
+            "Set them via GitHub Secrets in CI, or build the debug variant locally.")
     }
 }
 
