@@ -67,6 +67,7 @@ import { getFirstVisibleCategoryId } from '@/lib/category.ts';
 import { clearTransactionPictureCache, deleteTransactionPictureCacheEntries } from '@/lib/cache.ts';
 import { isTransactionsEquals } from '@/lib/transaction.ts';
 import services, { type ApiResponsePromise } from '@/lib/services.ts';
+import { syncHomeWidgetSummary } from '@/lib/widgetSync.ts';
 import logger from '@/lib/logger.ts';
 
 export interface TransactionListPartialFilter {
@@ -1299,6 +1300,7 @@ export const useTransactionsStore = defineStore('transactions', () => {
                     explorer: true
                 });
 
+                void syncHomeWidgetSummary();
                 resolve(transaction);
             }).catch(error => {
                 logger.error('failed to save transaction', error);
@@ -1588,6 +1590,7 @@ export const useTransactionsStore = defineStore('transactions', () => {
                     });
                 }
 
+                void syncHomeWidgetSummary();
                 resolve(data.result);
             }).catch(error => {
                 logger.error('failed to delete transaction', error);

@@ -64,6 +64,7 @@ import { getTheme, isEnableSwipeBack, isEnableAnimate } from '@/lib/settings.ts'
 import { initMapProvider } from '@/lib/map/index.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { getLocalStore, isLocalModeEnabled } from '@/lib/local/adapter.ts';
+import { syncHomeWidgetSummary } from '@/lib/widgetSync.ts';
 import { runDailyAutoBackupIfNeeded } from '@/lib/local/drive.ts';
 import { updateMapCacheExpiration, updateTransactionPictureCacheExpiration } from '@/lib/cache.ts';
 import { setExpenseAndIncomeAmountColor } from '@/lib/ui/common.ts';
@@ -340,6 +341,12 @@ onMounted(() => {
     initWebAppUpdatePrompt();
     setAppFontSize(settingsStore.appSettings.fontSize);
     void runDailyAutoBackupIfNeeded(getLocalStore());
+    void syncHomeWidgetSummary();
+    void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) {
+            void syncHomeWidgetSummary();
+        }
+    });
 
     f7ready((f7) => {
         environmentsStore.framework7DarkMode = f7.darkMode;

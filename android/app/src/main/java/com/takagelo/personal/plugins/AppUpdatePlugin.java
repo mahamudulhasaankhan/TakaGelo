@@ -15,6 +15,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.takagelo.personal.widgets.TakaGeloWidgetProvider;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -139,6 +140,15 @@ public class AppUpdatePlugin extends Plugin {
             put("filePath", downloadFilePath);
             put("status", "downloading");
         }});
+    }
+
+    @PluginMethod
+    public void refreshHomeWidget(PluginCall call) {
+        Context context = getContext();
+        if (context != null) {
+            TakaGeloWidgetProvider.refreshAll(context);
+        }
+        call.resolve();
     }
 
     @PluginMethod
