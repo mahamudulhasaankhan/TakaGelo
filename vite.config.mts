@@ -141,6 +141,10 @@ function compressStaticFiles(): Plugin {
 export default defineConfig(() => {
     const licenseContent = fs.readFileSync('./LICENSE', { encoding: 'utf-8' });
     const buildUnixTime = process.env['buildUnixTime'] || '';
+    // Low-memory escape hatches (keep separate: skipping type-check must never
+    // silently ship an unminified build, and vice versa).
+    const skipTypecheck = process.env['TAKAGELO_SKIP_TYPECHECK'] === '1';
+    const skipMinify = process.env['TAKAGELO_SKIP_MINIFY'] === '1';
 
     const options: UserConfig = {
         root: SRC_DIR,
@@ -190,7 +194,7 @@ export default defineConfig(() => {
                 ]
             }),
             // TAKAGELO_SKIP_TYPECHECK=1 skips the vue-tsc checker (low-memory environments)
-            ...(process.env['TAKAGELO_SKIP_TYPECHECK'] === '1' ? [] : [Checker({
+            ...(skipTypecheck ? [] : [Checker({
                 vueTsc: true
             })]),
             VitePWA({
@@ -258,8 +262,8 @@ export default defineConfig(() => {
             compressStaticFiles()
         ],
         worker: {
-            // Skipped together with terser in low-memory builds (TAKAGELO_SKIP_TYPECHECK=1)
-            plugins: () => process.env['TAKAGELO_SKIP_TYPECHECK'] === '1' ? [] : [
+            // Skipped together with terser in low-memory builds (TAKAGELO_SKIP_MINIFY=1)
+            plugins: () => skipMinify ? [] : [
                 minifyWorkerWithTerser()
             ],
             rolldownOptions: {
@@ -284,8 +288,8 @@ export default defineConfig(() => {
                 'firefox128',
                 'safari16.4'
             ],
-            // TAKAGELO_SKIP_TYPECHECK=1 also skips terser minification (low-memory environments)
-            minify: process.env['TAKAGELO_SKIP_TYPECHECK'] === '1' ? false as const : 'terser',
+            // TAKAGELO_SKIP_MINIFY=1 also skips terser minification (low-memory environments)
+            minify: skipMinify ? false as const : 'terser',
             outDir: BUILD_DIR,
             sourcemap: false,
             assetsInlineLimit: 0,
