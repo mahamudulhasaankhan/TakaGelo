@@ -19,6 +19,9 @@
                             <span>{{ budgetCategoryName(item.categoryId) }}</span>
                             <span>{{ formatBudgetAmount(item.spent) }} / {{ formatBudgetAmount(item.budget) }}</span>
                         </div>
+                        <div class="margin-top-half">
+                            <f7-button small fill outline @click="addBudgetWidgetToHomeScreen">{{ tt('Add Monthly Expense Widget') }}</f7-button>
+                        </div>
                     </div>
                 </template>
             </f7-list-item>
@@ -163,6 +166,7 @@ import { parseBanglaVoiceTransaction } from '@/lib/local/voiceParser.ts';
 import { type BudgetProgress, calculateBudgetProgress } from '@/lib/budget.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
+import { pinHomeWidget } from '@/lib/widgetSync.ts';
 import { centerButtonAction } from '@/lib/quick_action.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
 import {
@@ -273,6 +277,22 @@ async function refreshBudgetSummary(): Promise<void> {
         getLocalStore().getAll(COLLECTIONS.transactions),
         parentMap
     );
+}
+
+async function addBudgetWidgetToHomeScreen(): Promise<void> {
+    try {
+        const result = await pinHomeWidget();
+
+        if (result.requested) {
+            showToast(tt('Confirm on your home screen to add the widget'));
+        } else if (result.supported) {
+            showToast(tt('Widget pin request was not accepted'));
+        } else {
+            showToast(tt('Long press your home screen, open Widgets and add Monthly Expense'));
+        }
+    } catch {
+        showToast(tt('Long press your home screen, open Widgets and add Monthly Expense'));
+    }
 }
 
 function init(): void {
