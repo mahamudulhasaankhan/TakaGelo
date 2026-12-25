@@ -22,6 +22,12 @@ export interface CommonIconProps {
     size?: string | number;
 }
 
+// Only built-in system SVGs may be rendered via v-html ('fixed' icon type).
+const KNOWN_FIXED_ICON_SVGS = new Set<string>([
+    ...Object.values(ALL_ACCOUNT_ICONS),
+    ...Object.values(ALL_CATEGORY_ICONS),
+].map(iconInfo => iconInfo.icon));
+
 export function useItemIconBase(props: CommonIconProps) {
     const customIconsStore = useUserCustomIconsStore();
 
@@ -75,6 +81,11 @@ export function useItemIconBase(props: CommonIconProps) {
         }
 
         return iconInfo.icon;
+    }
+
+    function getFixedIcon(iconId: string | number): string {
+        const svg = iconId.toString();
+        return KNOWN_FIXED_ICON_SVGS.has(svg) ? svg : '';
     }
 
     function getAccountIconStyle(color?: ColorValue, defaultColor?: ColorStyleValue, additionalColorAttr?: string): Record<IconItemStyleName, IconItemStyleValue> {
@@ -153,6 +164,7 @@ export function useItemIconBase(props: CommonIconProps) {
         style,
         customIconUrl,
         getAccountIcon,
-        getCategoryIcon
+        getCategoryIcon,
+        getFixedIcon
     }
 }

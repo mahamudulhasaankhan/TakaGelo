@@ -14,7 +14,7 @@ import { computed } from 'vue';
 import { type CommonIconProps, useItemIconBase } from '@/components/base/ItemIconBase.ts';
 
 const props = defineProps<CommonIconProps>();
-const { style, customIconUrl, getAccountIcon, getCategoryIcon } = useItemIconBase(props);
+const { style, customIconUrl, getAccountIcon, getCategoryIcon, getFixedIcon } = useItemIconBase(props);
 
 const f7IconValue = computed<string>(() => {
     if (props.iconType === 'fixed-f7') {
@@ -30,7 +30,7 @@ const icon = computed<string>(() => {
     } else if (props.iconType === 'category') {
         return getCategoryIcon(props.iconId);
     } else if (props.iconType === 'fixed') {
-        return props.iconId.toString();
+        return getFixedIcon(props.iconId);
     } else {
         return '';
     }
