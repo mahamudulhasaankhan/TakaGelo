@@ -13,7 +13,8 @@
             <f7-list-item>
                 <template #title>
                     <div class="display-flex align-items-center">
-                        <span class="flex-1">{{ tt('Total Budget') }}</span>
+                        <span class="flex-1">{{ tt('Total Budget') }} :</span>
+                        <span class="margin-inline-end-half">৳</span>
                         <f7-input type="number" inputmode="decimal" min="0" placeholder="0"
                                   style="width: 130px; text-align: right"
                                   v-model:value="totalBudgetText" />
@@ -40,7 +41,8 @@
             <f7-list-item v-for="category in expenseCategories" :key="category.id">
                 <template #title>
                     <div class="display-flex align-items-center">
-                        <span class="flex-1">{{ category.name }}</span>
+                        <span class="flex-1">{{ category.name }} :</span>
+                        <span class="margin-inline-end-half">৳</span>
                         <f7-input type="number" inputmode="decimal" min="0" placeholder="0"
                                   style="width: 130px; text-align: right"
                                   v-model:value="categoryBudgetTexts[category.id]" />

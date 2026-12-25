@@ -6,7 +6,7 @@
 
         <overview-dashboard :layout="layout" :loading="loading" @navigate="onNavigate" />
 
-        <f7-list strong inset dividers v-if="budgetProgress && budgetStore.hasAnyBudget()">
+        <f7-list strong inset dividers v-if="budgetProgress && budgetProgress.totalBudget > 0">
             <f7-list-item link="/settings/budget" :title="tt('Monthly Budget')"
                           :after="`${formatBudgetAmount(budgetProgress.totalSpent)} / ${formatBudgetAmount(budgetProgress.totalBudget)}`"></f7-list-item>
             <f7-list-item>
@@ -256,7 +256,9 @@ function budgetCategoryName(categoryId: string): string {
 async function refreshBudgetSummary(): Promise<void> {
     await budgetStore.loadBudgets();
 
-    if (!budgetStore.hasAnyBudget()) {
+    // Home card is only for the total monthly budget; category-only
+    // budgets still show their progress on the Budget settings page.
+    if (budgetStore.budgets.total <= 0) {
         budgetProgress.value = null;
         return;
     }
