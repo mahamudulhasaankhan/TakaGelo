@@ -532,8 +532,7 @@ import { TransactionAmountType, TransactionQuickSaveButtonStyle } from '@/core/t
 import { DEFAULT_RECONCILIATION_STATEMENT_DATE_RANGE_IN_MOBILE } from '@/core/statistics.ts';
 
 import { findNameByValue, findDisplayNameByType } from '@/lib/common.ts';
-import { requestPinHomeWidget } from '@/lib/appUpdate.ts';
-import { syncHomeWidgetSummary } from '@/lib/widgetSync.ts';
+import { pinHomeWidget } from '@/lib/widgetSync.ts';
 import { isDefaultMobileOverviewLayout, parseMobileOverviewLayout } from '@/lib/overview_layout.ts';
 
 const {
@@ -633,8 +632,7 @@ const reconciliationStatementPageDefaultDateRangeTypeInMobile = computed<number>
 
 async function addHomeScreenWidget(): Promise<void> {
     try {
-        await syncHomeWidgetSummary();
-        const result = await requestPinHomeWidget();
+        const result = await pinHomeWidget();
 
         if (result.requested) {
             showToast(tt('Confirm on your home screen to add the widget'));

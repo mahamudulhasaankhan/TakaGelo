@@ -13,29 +13,6 @@ interface AppUpdateCapacitorPlugin {
     deleteDownloadedAPK?(options: { fileName?: string }): Promise<{ deleted?: boolean }>;
     checkInstallPermission(options: Record<string, never>): Promise<{ canInstall?: boolean | string }>;
     openUnknownSourcesSettings(options: Record<string, never>): Promise<void>;
-    refreshHomeWidget?(options: Record<string, never>): Promise<void>;
-    requestPinHomeWidget?(options: Record<string, never>): Promise<{ supported?: boolean; requested?: boolean }>;
-}
-
-export async function requestPinHomeWidget(): Promise<{ supported: boolean; requested: boolean }> {
-    const plugin = getAppUpdatePlugin();
-    if (!plugin?.requestPinHomeWidget) {
-        return { supported: false, requested: false };
-    }
-
-    const result = await plugin.requestPinHomeWidget({});
-    return {
-        supported: result?.supported === true,
-        requested: result?.requested === true
-    };
-}
-
-export async function refreshHomeWidget(): Promise<void> {
-    try {
-        await getAppUpdatePlugin()?.refreshHomeWidget?.({});
-    } catch {
-        // Widget refresh is best-effort (e.g. older installed build).
-    }
 }
 
 function getAppUpdatePlugin(): AppUpdateCapacitorPlugin | null {
