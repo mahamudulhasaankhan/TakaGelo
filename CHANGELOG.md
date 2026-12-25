@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.31
+- ci: push ও pull request-এ auto lint/test/build CI যোগ করা হয়েছে
+- fix(android): `allowBackup` বন্ধ করা হয়েছে, তাই অ্যাপ ডেটা backup দিয়ে বের হবে না
+- fix(android): release build এখন fixed release key ছাড়া fail হবে, debug key fallback সরানো হয়েছে
+
 ## v1.2.30
 - fix(accounts): Account Setup ও Default Accounts পেজে `loadAllAccounts({ force: true })`-এর `isUpToDate` রিজেকশনের কারণে `[object Object]` দেখানো ফিক্স করা হয়েছে, এখন একবার Next দিলেই পরের ধাপে যাবে
 - fix(setup): Category Setup পেজেও `isUpToDate` ও এরর মেসেজ হ্যান্ডলিং ঠিক করা হয়েছে
