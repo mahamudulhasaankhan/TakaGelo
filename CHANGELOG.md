@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.40
+- ui(numpad): নাম্বার প্যাডে `1 2 3` প্রথম সারিতে ও `7 8 9` তৃতীয় সারিতে আনা হয়েছে (Expense, Income, Transfer সহ সব জায়গায় প্রযোজ্য)
+
 ## v1.2.39
 - fix(transactions): Local adapter-এ `min_time`/`max_time`-এর seconds vs milliseconds মিলমিশ, `"All Time"` (`0`) truthy বাগ, এবং `timeSequenceId` pagination ফিক্স করা হয়েছে — এখন Details পেজে সব ট্রানজেকশন সঠিকভাবে দেখা যাবে
 

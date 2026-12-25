@@ -19,14 +19,14 @@
             </f7-popover>
 
             <div class="numpad-buttons">
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(7)">
-                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[7] }}</span>
+                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(1)">
+                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[1] }}</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(8)">
-                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[8] }}</span>
+                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(2)">
+                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[2] }}</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(9)">
-                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[9] }}</span>
+                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(3)">
+                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[3] }}</span>
                 </f7-button>
                 <f7-button class="numpad-button numpad-button-function no-right-border" @pointerup="setSymbol('×')">
                     <span class="numpad-button-text numpad-button-text-normal">&times;</span>
@@ -43,14 +43,14 @@
                 <f7-button class="numpad-button numpad-button-function no-right-border" @pointerup="setSymbol('−')">
                     <span class="numpad-button-text numpad-button-text-normal">&minus;</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(1)">
-                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[1] }}</span>
+                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(7)">
+                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[7] }}</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(2)">
-                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[2] }}</span>
+                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(8)">
+                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[8] }}</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(3)">
-                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[3] }}</span>
+                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(9)">
+                    <span class="numpad-button-text numpad-button-text-normal">{{ digits[9] }}</span>
                 </f7-button>
                 <f7-button class="numpad-button numpad-button-function no-right-border" @pointerup="setSymbol('+')">
                     <span class="numpad-button-text numpad-button-text-normal">&plus;</span>
