@@ -1,5 +1,12 @@
 # TakaGelo Changelog
 
+## v1.2.32
+- fix(icons): fixed icon এখন শুধু built-in SVG allowlist থেকে render হয়, বাইরের markup `v-html`-এ যাবে না
+- chore(vite): `TAKAGELO_SKIP_TYPECHECK` ও `TAKAGELO_SKIP_MINIFY` আলাদা flag করা হয়েছে
+- chore(deps): vite, vue-router ও chardet-এর patch version update
+- refactor(local): adapter-এর helpers ও output mappers আলাদা module-এ ভাগ করা (behavior অপরিবর্তিত), unit test যোগ করা হয়েছে
+- docs(changelog): পুরনো typo ঠিক ও missing v1.2.23–v1.2.26 entry যোগ করা হয়েছে
+
 ## v1.2.31
 - ci: push ও pull request-এ auto lint/test/build CI যোগ করা হয়েছে
 - fix(android): `allowBackup` বন্ধ করা হয়েছে, তাই অ্যাপ ডেটা backup দিয়ে বের হবে না
