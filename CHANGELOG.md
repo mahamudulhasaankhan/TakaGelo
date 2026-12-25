@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.34
+- feat(budget): Monthly Budget যোগ করা হয়েছে — Settings থেকে total ও category-wise monthly budget set করা যাবে, Home-এ progress card দেখাবে (80%+ orange, 100%+ red)
+- feat(widget): Android home-screen widget যোগ করা হয়েছে — আজকের খরচ, এই মাসের খরচ ও balance/budget left দেখায়
+
 ## v1.2.33
 - fix(update): in-app update download এখন Android DownloadManager ছেড়ে সরাসরি streaming download করে; progress ও completion signal নির্ভরযোগ্য করা হয়েছে (আগে 0%-এ আটকে থাকতে পারত)
 
