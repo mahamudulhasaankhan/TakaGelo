@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.33
+- fix(update): in-app update download এখন Android DownloadManager ছেড়ে সরাসরি streaming download করে; progress ও completion signal নির্ভরযোগ্য করা হয়েছে (আগে 0%-এ আটকে থাকতে পারত)
+
 ## v1.2.32
 - fix(icons): fixed icon এখন শুধু built-in SVG allowlist থেকে render হয়, বাইরের markup `v-html`-এ যাবে না
 - chore(vite): `TAKAGELO_SKIP_TYPECHECK` ও `TAKAGELO_SKIP_MINIFY` আলাদা flag করা হয়েছে
