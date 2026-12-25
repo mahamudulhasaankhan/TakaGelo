@@ -1,5 +1,7 @@
 package com.takagelo.personal.plugins;
 
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -140,6 +142,48 @@ public class AppUpdatePlugin extends Plugin {
             put("filePath", downloadFilePath);
             put("status", "downloading");
         }});
+    }
+
+    @PluginMethod
+    public void requestPinHomeWidget(PluginCall call) {
+        Context context = getContext();
+        if (context == null) {
+            call.resolve(new JSObject() {{
+                put("supported", false);
+                put("requested", false);
+            }});
+            return;
+        }
+
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                call.resolve(new JSObject() {{
+                    put("supported", false);
+                    put("requested", false);
+                }});
+                return;
+            }
+
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            boolean supported = manager.isRequestPinAppWidgetSupported();
+            boolean requested = false;
+
+            if (supported) {
+                ComponentName provider = new ComponentName(context, TakaGeloWidgetProvider.class);
+                requested = manager.requestPinAppWidget(provider, null, null);
+            }
+
+            boolean finalRequested = requested;
+            call.resolve(new JSObject() {{
+                put("supported", supported);
+                put("requested", finalRequested);
+            }});
+        } catch (Exception e) {
+            call.resolve(new JSObject() {{
+                put("supported", false);
+                put("requested", false);
+            }});
+        }
     }
 
     @PluginMethod

@@ -5,4 +5,5 @@
     <string name="package_name">com.takagelo.personal</string>
     <string name="custom_url_scheme">com.takagelo.personal</string>
     <string name="widget_description">Today expense, this month expense and balance</string>
+    <string name="widget_name">Monthly Expense</string>
 </resources>

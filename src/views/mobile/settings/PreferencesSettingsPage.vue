@@ -466,6 +466,20 @@
             </f7-list-item>
         </f7-list>
 
+        <f7-block-title>{{ tt('Home Screen Widget') }}</f7-block-title>
+        <f7-list strong inset dividers class="settings-list">
+            <f7-list-item
+                link="#"
+                @click="addHomeScreenWidget">
+                <template #after-title>
+                    {{ tt('Add Monthly Expense Widget') }}
+                </template>
+                <template #after>
+                    <f7-icon f7="plus_square"></f7-icon>
+                </template>
+            </f7-list-item>
+        </f7-list>
+
         <f7-block-title>{{ tt('Exchange Rates Data Page') }}</f7-block-title>
         <f7-list strong inset dividers class="settings-list">
             <f7-list-item
@@ -518,6 +532,8 @@ import { TransactionAmountType, TransactionQuickSaveButtonStyle } from '@/core/t
 import { DEFAULT_RECONCILIATION_STATEMENT_DATE_RANGE_IN_MOBILE } from '@/core/statistics.ts';
 
 import { findNameByValue, findDisplayNameByType } from '@/lib/common.ts';
+import { requestPinHomeWidget } from '@/lib/appUpdate.ts';
+import { syncHomeWidgetSummary } from '@/lib/widgetSync.ts';
 import { isDefaultMobileOverviewLayout, parseMobileOverviewLayout } from '@/lib/overview_layout.ts';
 
 const {
@@ -614,6 +630,23 @@ const reconciliationStatementPageDefaultDateRangeTypeInMobile = computed<number>
     get: () => getValidReconciliationStatementPageDefaultDateRangeType(settingsStore.appSettings.reconciliationStatementPageDefaultDateRangeTypeInMobile, DEFAULT_RECONCILIATION_STATEMENT_DATE_RANGE_IN_MOBILE.type),
     set: (value: number) => settingsStore.setReconciliationStatementPageDefaultDateRangeTypeInMobile(value)
 });
+
+async function addHomeScreenWidget(): Promise<void> {
+    try {
+        await syncHomeWidgetSummary();
+        const result = await requestPinHomeWidget();
+
+        if (result.requested) {
+            showToast(tt('Confirm on your home screen to add the widget'));
+        } else if (result.supported) {
+            showToast(tt('Widget pin request was not accepted'));
+        } else {
+            showToast(tt('Long press your home screen, open Widgets and add Monthly Expense'));
+        }
+    } catch {
+        showToast(tt('Long press your home screen, open Widgets and add Monthly Expense'));
+    }
+}
 
 function init(): void {
     loadingAccounts.value = true;
