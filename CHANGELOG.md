@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.42
+- feat(numpad): নাম্বার প্যাডে `:backdrop="false"` ও smart auto-close যোগ করা হয়েছে — এখন কিপ্যাড খোলা থাকা অবস্থাতেই Category/Account/Date/Save এক ট্যাপেই কাজ করবে এবং নিচে scroll padding থাকায় সব ফিল্ড দেখা যাবে
+
 ## v1.2.41
 - feat(numpad): `×`, `−`, `+` ও `OK`/`Done` বাটন সরিয়ে clean 4×3 কিপ্যাড (`1-2-3 / 4-5-6 / 7-8-9 / . 0 ⌫`) করা হয়েছে এবং ডিজিট চাপার সাথে সাথেই live amount আপডেট হবে
 

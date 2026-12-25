@@ -1,6 +1,8 @@
 <template>
     <f7-sheet swipe-to-close swipe-handler=".swipe-handler" class="numpad-sheet" style="height: auto"
-              :opened="show" @sheet:open="onSheetOpen" @sheet:closed="onSheetClosed">
+              :data-numpad-id="sheetInstanceId"
+              :backdrop="false"
+              :opened="show" @sheet:open="onSheetOpen" @sheet:close="onSheetClose" @sheet:closed="onSheetClosed">
         <div class="swipe-handler"></div>
         <f7-page-content class="margin-top no-padding-top">
             <div class="margin-top padding-horizontal" v-if="hint">
@@ -68,7 +70,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue';
+import type { Sheet, Popover } from 'framework7/types';
+import { f7ready } from 'framework7-vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isiOS } from '@/lib/ui/mobile.ts';
@@ -107,10 +111,14 @@ const {
 const { showToast } = useI18nUIComponents();
 
 const isSupportClipboard = !!navigator.clipboard;
+const sheetInstanceId = `numpad-${Math.random().toString(36).slice(2, 10)}`;
 
 const currentValue = ref<string>(getInitedStringValue(props.modelValue, props.flipNegative));
 const pastingAmount = ref<boolean>(false);
 const showPastePopover = ref<boolean>(false);
+
+let listenersAttached = false;
+let hasAppliedPadding = false;
 
 const numeralSystem = computed<NumeralSystem>(() => getCurrentNumeralSystemType());
 
@@ -338,13 +346,172 @@ function close(): void {
     emit('update:show', false);
 }
 
+function getActivePageContent(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('.view-main .page-current > .page-content')
+        || document.querySelector<HTMLElement>('.page-current > .page-content');
+}
+
+function applyPageBottomPadding(): void {
+    if (hasAppliedPadding) {
+        return;
+    }
+
+    hasAppliedPadding = true;
+
+    nextTick(() => {
+        requestAnimationFrame(() => {
+            if (!hasAppliedPadding) {
+                return;
+            }
+
+            const sheetEl = document.querySelector<HTMLElement>(`.numpad-sheet[data-numpad-id="${sheetInstanceId}"]`);
+            const height = sheetEl?.offsetHeight || 296;
+            const pageContent = getActivePageContent();
+
+            if (!pageContent) {
+                return;
+            }
+
+            if (activeNumpadPaddingState.count === 0) {
+                activeNumpadPaddingState.el = pageContent;
+                activeNumpadPaddingState.originalPaddingBottom = pageContent.style.paddingBottom || '';
+            }
+
+            activeNumpadPaddingState.count++;
+            if (activeNumpadPaddingState.el) {
+                activeNumpadPaddingState.el.style.paddingBottom = `${height + 16}px`;
+            }
+        });
+    });
+}
+
+function clearPageBottomPadding(): void {
+    if (!hasAppliedPadding) {
+        return;
+    }
+
+    hasAppliedPadding = false;
+
+    if (activeNumpadPaddingState.count > 0) {
+        activeNumpadPaddingState.count--;
+    }
+
+    if (activeNumpadPaddingState.count === 0 && activeNumpadPaddingState.el) {
+        activeNumpadPaddingState.el.style.paddingBottom = activeNumpadPaddingState.originalPaddingBottom;
+        activeNumpadPaddingState.el = null;
+        activeNumpadPaddingState.originalPaddingBottom = '';
+    }
+}
+
+function onOtherSheetOpen(sheet: Sheet.Sheet): void {
+    if (sheet?.el?.dataset?.['numpadId'] === sheetInstanceId) {
+        return;
+    }
+
+    close();
+}
+
+function onOtherPopoverOpen(popover: Popover.Popover): void {
+    if (popover?.el?.classList?.contains('paste-context-menu-popover')) {
+        return;
+    }
+
+    close();
+}
+
+function onOtherModalOpen(): void {
+    close();
+}
+
+function onDocumentFocusIn(event: FocusEvent): void {
+    const target = event.target as HTMLElement | null;
+
+    if (!target) {
+        return;
+    }
+
+    if (target.closest('.numpad-sheet')) {
+        return;
+    }
+
+    const tagName = target.tagName.toLowerCase();
+
+    if (tagName === 'input' || tagName === 'textarea' || target.isContentEditable) {
+        close();
+    }
+}
+
+function attachListeners(): void {
+    if (listenersAttached) {
+        return;
+    }
+
+    listenersAttached = true;
+    document.addEventListener('focusin', onDocumentFocusIn, true);
+
+    f7ready((f7) => {
+        f7.on('sheetOpen', onOtherSheetOpen);
+        f7.on('popoverOpen', onOtherPopoverOpen);
+        f7.on('popupOpen', onOtherModalOpen);
+        f7.on('actionsOpen', onOtherModalOpen);
+        f7.on('dialogOpen', onOtherModalOpen);
+        f7.on('pageBeforeOut', onOtherModalOpen);
+    });
+}
+
+function detachListeners(): void {
+    if (!listenersAttached) {
+        return;
+    }
+
+    listenersAttached = false;
+    document.removeEventListener('focusin', onDocumentFocusIn, true);
+
+    f7ready((f7) => {
+        f7.off('sheetOpen', onOtherSheetOpen);
+        f7.off('popoverOpen', onOtherPopoverOpen);
+        f7.off('popupOpen', onOtherModalOpen);
+        f7.off('actionsOpen', onOtherModalOpen);
+        f7.off('dialogOpen', onOtherModalOpen);
+        f7.off('pageBeforeOut', onOtherModalOpen);
+    });
+}
+
 function onSheetOpen(): void {
     currentValue.value = getInitedStringValue(props.modelValue, props.flipNegative);
+    attachListeners();
+    applyPageBottomPadding();
+}
+
+function onSheetClose(): void {
+    detachListeners();
+    clearPageBottomPadding();
 }
 
 function onSheetClosed(): void {
+    detachListeners();
+    clearPageBottomPadding();
     close();
 }
+
+onBeforeUnmount(() => {
+    detachListeners();
+    clearPageBottomPadding();
+});
+
+const numpadPaddingKey = '__takagelo_numpad_padding_state__';
+const globalPaddingHost = globalThis as typeof globalThis & {
+    [numpadPaddingKey]?: {
+        count: number;
+        el: HTMLElement | null;
+        originalPaddingBottom: string;
+    };
+};
+const activeNumpadPaddingState = globalPaddingHost[numpadPaddingKey] ?? (globalPaddingHost[numpadPaddingKey] = {
+    count: 0,
+    el: null,
+    originalPaddingBottom: ''
+});
 
 function onDisplayValueClick(): void {
     if (!isSupportClipboard) {
@@ -366,6 +533,11 @@ watch(() => props.flipNegative, (newValue) => {
 <style>
 .numpad-sheet {
     height: auto;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.14);
+}
+
+.dark .numpad-sheet {
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
 }
 
 .numpad-values {
