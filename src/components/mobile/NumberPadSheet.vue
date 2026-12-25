@@ -25,11 +25,8 @@
                 <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(2)">
                     <span class="numpad-button-text numpad-button-text-normal">{{ digits[2] }}</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(3)">
+                <f7-button class="numpad-button numpad-button-num no-right-border" @pointerup="inputNum(3)">
                     <span class="numpad-button-text numpad-button-text-normal">{{ digits[3] }}</span>
-                </f7-button>
-                <f7-button class="numpad-button numpad-button-function no-right-border" @pointerup="setSymbol('×')">
-                    <span class="numpad-button-text numpad-button-text-normal">&times;</span>
                 </f7-button>
                 <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(4)">
                     <span class="numpad-button-text numpad-button-text-normal">{{ digits[4] }}</span>
@@ -37,11 +34,8 @@
                 <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(5)">
                     <span class="numpad-button-text numpad-button-text-normal">{{ digits[5] }}</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(6)">
+                <f7-button class="numpad-button numpad-button-num no-right-border" @pointerup="inputNum(6)">
                     <span class="numpad-button-text numpad-button-text-normal">{{ digits[6] }}</span>
-                </f7-button>
-                <f7-button class="numpad-button numpad-button-function no-right-border" @pointerup="setSymbol('−')">
-                    <span class="numpad-button-text numpad-button-text-normal">&minus;</span>
                 </f7-button>
                 <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(7)">
                     <span class="numpad-button-text numpad-button-text-normal">{{ digits[7] }}</span>
@@ -49,30 +43,24 @@
                 <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(8)">
                     <span class="numpad-button-text numpad-button-text-normal">{{ digits[8] }}</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(9)">
+                <f7-button class="numpad-button numpad-button-num no-right-border" @pointerup="inputNum(9)">
                     <span class="numpad-button-text numpad-button-text-normal">{{ digits[9] }}</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-function no-right-border" @pointerup="setSymbol('+')">
-                    <span class="numpad-button-text numpad-button-text-normal">&plus;</span>
-                </f7-button>
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputDecimalSeparator()"
+                <f7-button class="numpad-button numpad-button-num no-bottom-border" @pointerup="inputDecimalSeparator()"
                         v-if="supportDecimalSeparator">
                     <span class="numpad-button-text numpad-button-text-normal">{{ decimalSeparator }}</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputDoubleNum(0)"
+                <f7-button class="numpad-button numpad-button-num no-bottom-border" @pointerup="inputDoubleNum(0)"
                         v-if="!supportDecimalSeparator">
                     <span class="numpad-button-text numpad-button-text-normal">{{ `${digits[0]}${digits[0]}` }}</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-num" @pointerup="inputNum(0)">
+                <f7-button class="numpad-button numpad-button-num no-bottom-border" @pointerup="inputNum(0)">
                     <span class="numpad-button-text numpad-button-text-normal">{{ digits[0] }}</span>
                 </f7-button>
-                <f7-button class="numpad-button numpad-button-num" :aria-label="tt('Delete')" @pointerup="backspace" @taphold="clear()">
+                <f7-button class="numpad-button numpad-button-num no-right-border no-bottom-border" :aria-label="tt('Delete')" @pointerup="backspace" @taphold="clear()">
                     <span class="numpad-button-text numpad-button-text-normal">
                         <f7-icon class="icon-with-direction" f7="delete_left"></f7-icon>
                     </span>
-                </f7-button>
-                <f7-button class="numpad-button numpad-button-confirm no-right-border no-bottom-border" fill @click="confirm()">
-                    <span :class="{ 'numpad-button-text': true, 'numpad-button-text-confirm': !currentSymbol }">{{ confirmText }}</span>
                 </f7-button>
             </div>
         </f7-page-content>
@@ -86,10 +74,9 @@ import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isiOS } from '@/lib/ui/mobile.ts';
 
 import { type BigDecimal, NumeralSystem } from '@/core/numeral.ts';
-import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
 import { ALL_CURRENCIES } from '@/consts/currency.ts';
 import { isNumber } from '@/lib/common.ts';
-import { BIG_DECIMAL_ZERO, parseBigDecimal, isBigDecimal } from '@/lib/numeral.ts';
+import { parseBigDecimal, isBigDecimal } from '@/lib/numeral.ts';
 import logger from '@/lib/logger.ts';
 
 const props = defineProps<{
@@ -121,8 +108,6 @@ const { showToast } = useI18nUIComponents();
 
 const isSupportClipboard = !!navigator.clipboard;
 
-const previousValue = ref<string>('');
-const currentSymbol = ref<string>('');
 const currentValue = ref<string>(getInitedStringValue(props.modelValue, props.flipNegative));
 const pastingAmount = ref<boolean>(false);
 const showPastePopover = ref<boolean>(false);
@@ -141,7 +126,6 @@ const supportDecimalSeparator = computed<boolean>(() => {
 });
 
 const currentDisplay = computed<string>(() => {
-    const finalPreviousValue = appendDigitGroupingSymbolAndDecimalSeparator(numeralSystem.value.replaceWesternArabicDigitsToLocalizedDigits(previousValue.value));
     let finalCurrentValue = currentValue.value;
     let currentValueSuffix = '';
 
@@ -156,11 +140,7 @@ const currentDisplay = computed<string>(() => {
         finalCurrentValue += currentValueSuffix;
     }
 
-    if (currentSymbol.value) {
-        return `${finalPreviousValue} ${currentSymbol.value} ${finalCurrentValue}`;
-    } else {
-        return finalCurrentValue;
-    }
+    return finalCurrentValue;
 });
 
 const currentDisplayNumClass = computed<string>(() => {
@@ -175,13 +155,19 @@ const currentDisplayNumClass = computed<string>(() => {
     }
 });
 
-const confirmText = computed<string>(() => {
-    if (currentSymbol.value) {
-        return '=';
-    } else {
-        return tt('OK');
+function emitLiveValue(): void {
+    let value: number = parseAmountFromWesternArabicNumerals(currentValue.value);
+
+    if (Number.isNaN(value) || !Number.isFinite(value)) {
+        value = 0;
     }
-});
+
+    if (props.flipNegative) {
+        value = -value;
+    }
+
+    emit('update:modelValue', value);
+}
 
 function getInitedStringValue(value: number, flipNegative?: boolean): string {
     if (flipNegative) {
@@ -231,20 +217,13 @@ function getStringValue(value: BigDecimal, hideZero: boolean): string {
 }
 
 function inputNum(num: number): void {
-    if (!previousValue.value && currentSymbol.value === '−') {
-        if (isNumber(props.minValue) && props.minValue >= 0) {
-            return;
-        }
-
-        currentValue.value = '-' + currentValue.value;
-        currentSymbol.value = '';
-    }
-
     if (currentValue.value === NumeralSystem.WesternArabicNumerals.digitZero) {
         currentValue.value = num.toString();
+        emitLiveValue();
         return;
     } else if (currentValue.value === `-${NumeralSystem.WesternArabicNumerals.digitZero}`) {
         currentValue.value = '-' + num.toString();
+        emitLiveValue();
         return;
     }
 
@@ -273,6 +252,7 @@ function inputNum(num: number): void {
     }
 
     currentValue.value = newValue;
+    emitLiveValue();
 }
 
 function inputDoubleNum(num: number): void {
@@ -285,11 +265,6 @@ function inputDecimalSeparator(): void {
         return;
     }
 
-    if (!previousValue.value && currentSymbol.value === '−') {
-        currentValue.value = '-' + currentValue.value;
-        currentSymbol.value = '';
-    }
-
     if (currentValue.value.length < 1) {
         currentValue.value = NumeralSystem.WesternArabicNumerals.digitZero;
     } else if (currentValue.value === '-') {
@@ -297,43 +272,21 @@ function inputDecimalSeparator(): void {
     }
 
     currentValue.value = currentValue.value + decimalSeparator.value;
-}
-
-function setSymbol(symbol: string): void {
-    if (currentValue.value) {
-        if (currentSymbol.value) {
-            const lastFormulaCalcResult = confirm();
-
-            if (!lastFormulaCalcResult) {
-                return;
-            }
-        }
-
-        previousValue.value = currentValue.value;
-        currentValue.value = '';
-    }
-
-    currentSymbol.value = symbol;
+    emitLiveValue();
 }
 
 function backspace(): void {
     if (!currentValue.value || currentValue.value.length < 1) {
-        if (currentSymbol.value) {
-            currentValue.value = previousValue.value;
-            previousValue.value = '';
-            currentSymbol.value = '';
-        }
-
         return;
     }
 
     currentValue.value = currentValue.value.substring(0, currentValue.value.length - 1);
+    emitLiveValue();
 }
 
 function clear(): void {
     currentValue.value = '';
-    previousValue.value = '';
-    currentSymbol.value = '';
+    emitLiveValue();
 }
 
 function paste(): void {
@@ -373,70 +326,12 @@ function paste(): void {
         }
 
         currentValue.value = getStringValue(parseBigDecimal(parsedAmount), false);
+        emitLiveValue();
     }).catch(error => {
         // Do not set pastingAmount to false here
         // In iOS, system will show the paste context menu, if user click outside, the paste action should not be triggered again
         logger.error('failed to read clipboard text', error);
     });
-}
-
-function confirm(): boolean {
-    if (currentSymbol.value && currentValue.value.length >= 1) {
-        const previous: BigDecimal = parseBigDecimal(parseAmountFromWesternArabicNumerals(previousValue.value));
-        const current: BigDecimal = parseBigDecimal(parseAmountFromWesternArabicNumerals(currentValue.value));
-        let finalValue: BigDecimal = BIG_DECIMAL_ZERO;
-
-        switch (currentSymbol.value) {
-            case '+':
-                finalValue = previous.add(current);
-                break;
-            case '−':
-                finalValue = previous.subtract(current);
-                break;
-            case '×':
-                finalValue = previous.multiply(current).divide(AMOUNT_FACTOR).truncate();
-                break;
-            default:
-                finalValue = previous;
-        }
-
-        if (isNumber(props.minValue)) {
-            if (finalValue.lessThan(props.minValue)) {
-                showToast('Numeric Overflow');
-                return false;
-            }
-        }
-
-        if (isNumber(props.maxValue)) {
-            if (finalValue.greaterThan(props.maxValue)) {
-                showToast('Numeric Overflow');
-                return false;
-            }
-        }
-
-        currentValue.value = getStringValue(finalValue, false);
-        previousValue.value = '';
-        currentSymbol.value = '';
-
-        return true;
-    } else if (currentSymbol.value && currentValue.value.length < 1) {
-        currentValue.value = previousValue.value;
-        previousValue.value = '';
-        currentSymbol.value = '';
-
-        return true;
-    } else {
-        let value: number = parseAmountFromWesternArabicNumerals(currentValue.value);
-
-        if (props.flipNegative) {
-            value = -value;
-        }
-
-        emit('update:modelValue', value);
-        close();
-
-        return true;
-    }
 }
 
 function close(): void {
@@ -445,8 +340,6 @@ function close(): void {
 
 function onSheetOpen(): void {
     currentValue.value = getInitedStringValue(props.modelValue, props.flipNegative);
-    previousValue.value = '';
-    currentSymbol.value = '';
 }
 
 function onSheetClosed(): void {
@@ -529,19 +422,14 @@ watch(() => props.flipNegative, (newValue) => {
 }
 
 .numpad-button-num {
-    width: calc(80% / 3);
+    width: calc(100% / 3);
 }
 
-.numpad-button-num:active,
-.numpad-button-function:active {
+.numpad-button-num:active {
     background-color: var(--f7-button-pressed-bg-color, rgba(var(--f7-theme-color-rgb), 0.15));
 }
 
-.numpad-button-function, .numpad-button-confirm {
-    width: 20%;
-}
-
-.numpad-button-num.active-state, .numpad-button-function.active-state {
+.numpad-button-num.active-state {
     background-color: rgba(var(--f7-color-black-rgb), .15);
 }
 
