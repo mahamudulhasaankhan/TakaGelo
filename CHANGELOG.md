@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.35
+- fix(budget): budget input-এর পাশে ৳ symbol যোগ করা হয়েছে; Home-এ Monthly Budget card এখন শুধু total budget set থাকলেই দেখাবে
+- fix(widget): widget picker compatibility উন্নত করা হয়েছে (preview image, cell size, home_screen category)
+
 ## v1.2.34
 - feat(budget): Monthly Budget যোগ করা হয়েছে — Settings থেকে total ও category-wise monthly budget set করা যাবে, Home-এ progress card দেখাবে (80%+ orange, 100%+ red)
 - feat(widget): Android home-screen widget যোগ করা হয়েছে — আজকের খরচ, এই মাসের খরচ ও balance/budget left দেখায়
