@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.39
+- fix(transactions): Local adapter-এ `min_time`/`max_time`-এর seconds vs milliseconds মিলমিশ, `"All Time"` (`0`) truthy বাগ, এবং `timeSequenceId` pagination ফিক্স করা হয়েছে — এখন Details পেজে সব ট্রানজেকশন সঠিকভাবে দেখা যাবে
+
 ## v1.2.38
 - feat(budget): Monthly Budget এখন Home Page Layout editor থেকে add/remove করা যাবে এমন dashboard widget; আগের hardcoded card ও card-এর pin button সরানো হয়েছে
 

@@ -264,12 +264,49 @@ class LocalApi {
         const maxTime = params.get('max_time');
         const type = params.get('type');
 
+        // min_time / max_time may be Unix timestamps (seconds or milliseconds)
+        // or timeSequenceId values when pagination is active.  We distinguish by
+        // magnitude: milliseconds are > 1_000_000_000_000, seconds are
+        // > 1_000_000_000, while sequence IDs are small positive integers.
+        const MS_THRESHOLD = 1_000_000_000_000;
+        const SEC_THRESHOLD = 1_000_000_000;
+
         if (minTime) {
-            items = items.filter(tx => num(tx['time']) >= Number(minTime));
+            const min = Number(minTime);
+            if (min > 0) {
+                if (min > MS_THRESHOLD) {
+                    items = items.filter(tx =>
+                        num(tx['time']) * 1000 >= min
+                    );
+                } else if (min > SEC_THRESHOLD) {
+                    items = items.filter(tx =>
+                        num(tx['time']) >= min
+                    );
+                } else {
+                    items = items.filter(tx =>
+                        num(tx['timeSequenceId'] ?? 0) >= min
+                    );
+                }
+            }
         }
 
         if (maxTime) {
-            items = items.filter(tx => num(tx['time']) <= Number(maxTime));
+            const max = Number(maxTime);
+            if (max > 0) {
+                if (max > MS_THRESHOLD) {
+                    items = items.filter(tx =>
+                        num(tx['time']) * 1000 <= max
+                    );
+                } else if (max > SEC_THRESHOLD) {
+                    items = items.filter(tx =>
+                        num(tx['time']) <= max
+                    );
+                } else {
+                    items = items.filter(tx =>
+                        num(tx['timeSequenceId'] ?? 0) < max
+                    );
+                }
+            }
         }
 
         if (type && Number(type) !== 0) {
@@ -915,13 +952,18 @@ class LocalApi {
                     .sort((a, b) => num(b['timeSequenceId']) - num(a['timeSequenceId']));
                 const count = num(params.get('count'), 50);
                 const page = Math.max(1, num(params.get('page'), 1));
-                const items = filtered.slice((page - 1) * count, page * count).map(tx => this.transactionOutput(tx));
+                const maxTimeParam = Number(params.get('max_time') ?? 0);
+                const isSequenceCursor = maxTimeParam > 0 && maxTimeParam <= 1_000_000_000;
+                const startIndex = isSequenceCursor ? 0 : (page - 1) * count;
+                const pageSlice = filtered.slice(startIndex, startIndex + count);
+                const items = pageSlice.map(tx => this.transactionOutput(tx));
                 const last = items[items.length - 1] as JsonRecord | undefined;
+                const hasMore = startIndex + count < filtered.length;
 
                 return {
                     items,
                     totalCount: params.get('with_count') === 'true' ? filtered.length : undefined,
-                    nextTimeSequenceId: last ? num(last['timeSequenceId']) : undefined
+                    nextTimeSequenceId: hasMore && last ? num(last['timeSequenceId']) : undefined
                 };
             }
 
