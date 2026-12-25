@@ -8,7 +8,7 @@ interface AppUpdateCapacitorPlugin {
     downloadAPK(options: { url: string; fileName: string }): Promise<{ downloadId?: number }>;
     addListener(event: string, cb: (data: unknown) => void): void;
     removeListener(event: string, cb: (data: unknown) => void): void;
-    getDownloadProgress(options: { downloadId: number }): Promise<{ percent?: number }>;
+    getDownloadProgress(options: { downloadId: number }): Promise<{ percent?: number; status?: string; error?: string; filePath?: string }>;
     installAPK(options: { filePath: string }): Promise<void>;
     deleteDownloadedAPK?(options: { fileName?: string }): Promise<{ deleted?: boolean }>;
     checkInstallPermission(options: Record<string, never>): Promise<{ canInstall?: boolean | string }>;
@@ -292,11 +292,23 @@ export async function downloadAPK(
             reject(new Error('Download timeout (10 minutes)'));
         }, 600000);
 
-        // Poll download progress every 1 second
+        // Poll download progress every 1 second. The poll is also the
+        // fallback completion signal if the downloadComplete event is missed.
         pollInterval = setInterval(async () => {
             if (downloadId === null) return;
             try {
                 const result = await appUpdatePlugin.getDownloadProgress?.({ downloadId });
+                if (result?.status === 'completed') {
+                    const path = result.filePath || DOWNLOAD_FILE_NAME;
+                    cleanup();
+                    resolve({ path });
+                    return;
+                }
+                if (result?.status === 'failed') {
+                    cleanup();
+                    reject(new Error(result.error || 'Download failed'));
+                    return;
+                }
                 if (result && typeof result.percent === 'number' && onProgress) {
                     onProgress(result.percent);
                 }

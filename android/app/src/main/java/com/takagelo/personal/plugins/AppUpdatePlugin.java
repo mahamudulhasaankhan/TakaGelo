@@ -1,16 +1,13 @@
 package com.takagelo.personal.plugins;
 
-import android.app.DownloadManager;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
-import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSObject;
@@ -20,11 +17,23 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @CapacitorPlugin(name = "AppUpdate")
 public class AppUpdatePlugin extends Plugin {
 
     private static AppUpdatePlugin instance;
+
+    // Download state, polled from JS via getDownloadProgress.
+    private final AtomicBoolean downloading = new AtomicBoolean(false);
+    private volatile int downloadPercent = 0;
+    private volatile boolean downloadCompleted = false;
+    private volatile String downloadError = null;
+    private volatile String downloadFilePath = null;
 
     public AppUpdatePlugin() {
         instance = this;
@@ -46,108 +55,110 @@ public class AppUpdatePlugin extends Plugin {
             return;
         }
 
-        try {
-            File outputDir = context.getExternalFilesDir(null);
-            if (outputDir == null) {
-                outputDir = context.getFilesDir();
-            }
-            File outputFile = new File(outputDir, fileName);
-            // Delete any stale APK so DownloadManager does not rename the new file to TakaGelo-1.apk
-            if (outputFile.exists()) {
-                outputFile.delete();
-            }
-            Uri apkUri = FileProvider.getUriForFile(
-                context,
-                context.getPackageName() + ".fileprovider",
-                outputFile
-            );
-
-            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-            request.setTitle("TakaGelo Update");
-            request.setDescription("Downloading APK...");
-            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            request.setDestinationInExternalFilesDir(context, null, fileName);
-            request.setMimeType("application/vnd.android.package-archive");
-
-            DownloadManager downloadManager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
-            if (downloadManager == null) {
-                call.reject("DownloadManager not available");
-                return;
-            }
-
-            long downloadId = downloadManager.enqueue(request);
-
-            // Store call for completion callback via BroadcastReceiver
-            DownloadCompletionReceiver.setPendingCall(call, downloadId, outputFile.getAbsolutePath());
-
-            // Register receiver for download completion
-            IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
-            ContextCompat.registerReceiver(context, DownloadCompletionReceiver.getReceiver(), filter, ContextCompat.RECEIVER_EXPORTED);
-
-            // Resolve immediately with downloadId; completion will be signaled to JS via plugin call save
+        // Already running: JS polls progress and listens for completion,
+        // so just hand back the same download id without starting a second one.
+        if (!downloading.compareAndSet(false, true)) {
             call.resolve(new JSObject() {{
-                put("downloadId", downloadId);
-                put("filePath", outputFile.getAbsolutePath());
-                put("uri", apkUri.toString());
+                put("downloadId", 1);
                 put("status", "downloading");
             }});
-        } catch (Exception e) {
-            call.reject("Failed to start download: " + e.getMessage());
+            return;
         }
+
+        downloadPercent = 0;
+        downloadCompleted = false;
+        downloadError = null;
+        downloadFilePath = null;
+
+        Thread thread = new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                File outputDir = context.getExternalFilesDir(null);
+                if (outputDir == null) {
+                    outputDir = context.getFilesDir();
+                }
+                File outputFile = new File(outputDir, fileName);
+                if (outputFile.exists()) {
+                    outputFile.delete();
+                }
+                downloadFilePath = outputFile.getAbsolutePath();
+
+                connection = (HttpURLConnection) new URL(url).openConnection();
+                connection.setInstanceFollowRedirects(true);
+                connection.setConnectTimeout(30000);
+                connection.setReadTimeout(60000);
+                connection.setRequestMethod("GET");
+                connection.setRequestProperty("User-Agent", "TakaGelo-Updater");
+
+                int responseCode = connection.getResponseCode();
+                if (responseCode < 200 || responseCode >= 300) {
+                    throw new IllegalStateException("HTTP " + responseCode);
+                }
+
+                long total = connection.getContentLengthLong();
+                long downloaded = 0;
+
+                try (InputStream input = connection.getInputStream();
+                     FileOutputStream output = new FileOutputStream(outputFile)) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = input.read(buffer)) != -1) {
+                        output.write(buffer, 0, read);
+                        downloaded += read;
+                        if (total > 0) {
+                            downloadPercent = (int) (downloaded * 100 / total);
+                        }
+                    }
+                }
+
+                downloadPercent = 100;
+                downloadCompleted = true;
+                String completedPath = downloadFilePath;
+                new Handler(Looper.getMainLooper()).post(() -> notifyListeners("downloadComplete", new JSObject() {{
+                    put("filePath", completedPath);
+                }}));
+            } catch (Exception e) {
+                downloadError = e.getMessage() != null ? e.getMessage() : e.toString();
+                String errorMessage = downloadError;
+                new Handler(Looper.getMainLooper()).post(() -> notifyListeners("downloadFailed", new JSObject() {{
+                    put("error", errorMessage);
+                }}));
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+                downloading.set(false);
+            }
+        });
+        thread.start();
+
+        // Resolve immediately; JS polls getDownloadProgress and listens
+        // for the downloadComplete/downloadFailed events.
+        call.resolve(new JSObject() {{
+            put("downloadId", 1);
+            put("filePath", downloadFilePath);
+            put("status", "downloading");
+        }});
     }
 
     @PluginMethod
     public void getDownloadProgress(PluginCall call) {
-        int downloadId = call.getInt("downloadId", -1);
-
-        if (downloadId < 0) {
-            call.reject("No download ID provided");
-            return;
+        JSObject result = new JSObject();
+        result.put("percent", downloadPercent);
+        if (downloading.get()) {
+            result.put("status", "downloading");
+        } else if (downloadError != null) {
+            result.put("status", "failed");
+            result.put("error", downloadError);
+        } else if (downloadCompleted) {
+            result.put("status", "completed");
+        } else {
+            result.put("status", "idle");
         }
-
-        Context context = getContext();
-        if (context == null) {
-            call.reject("Context not available");
-            return;
+        if (downloadFilePath != null) {
+            result.put("filePath", downloadFilePath);
         }
-
-        DownloadManager downloadManager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
-        if (downloadManager == null) {
-            call.reject("DownloadManager not available");
-            return;
-        }
-
-        DownloadManager.Query query = new DownloadManager.Query();
-        query.setFilterById(downloadId);
-        Cursor cursor = downloadManager.query(query);
-
-        try {
-            if (cursor != null && cursor.moveToFirst()) {
-                int bytesDownloadedIdx = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
-                int totalSizeIdx = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES);
-
-                long bytesDownloaded = bytesDownloadedIdx >= 0 ? cursor.getLong(bytesDownloadedIdx) : 0;
-                long totalSize = totalSizeIdx >= 0 ? cursor.getLong(totalSizeIdx) : 0;
-
-                int percent = 0;
-                if (totalSize > 0) {
-                    percent = (int) ((bytesDownloaded * 100) / totalSize);
-                }
-
-                JSObject result = new JSObject();
-                result.put("downloadId", downloadId);
-                result.put("bytesDownloaded", bytesDownloaded);
-                result.put("totalSize", totalSize);
-                result.put("percent", percent);
-                call.resolve(result);
-            } else {
-                call.reject("Download not found");
-            }
-        } finally {
-            if (cursor != null) {
-                cursor.close();
-            }
-        }
+        call.resolve(result);
     }
 
     @PluginMethod
@@ -257,88 +268,6 @@ public class AppUpdatePlugin extends Plugin {
             call.resolve();
         } catch (Exception e) {
             call.reject("Failed to open settings: " + e.getMessage());
-        }
-    }
-
-    /**
-     * BroadcastReceiver to handle download completion.
-     * Resolves the pending plugin call when download finishes.
-     */
-    public static class DownloadCompletionReceiver extends BroadcastReceiver {
-
-        private static PluginCall pendingCall;
-        private static long pendingDownloadId = -1;
-        private static String pendingFilePath;
-
-        static void setPendingCall(PluginCall call, long downloadId, String filePath) {
-            pendingCall = call;
-            pendingDownloadId = downloadId;
-            pendingFilePath = filePath;
-        }
-
-        static BroadcastReceiver getReceiver() {
-            return new DownloadCompletionReceiver();
-        }
-
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (intent == null || pendingCall == null) {
-                return;
-            }
-
-            long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
-            if (id != pendingDownloadId) {
-                return;
-            }
-
-            DownloadManager downloadManager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
-            if (downloadManager == null) {
-                pendingCall.reject("DownloadManager not available");
-                pendingCall = null;
-                return;
-            }
-
-            DownloadManager.Query query = new DownloadManager.Query();
-            query.setFilterById(pendingDownloadId);
-            Cursor cursor = downloadManager.query(query);
-
-            boolean success = false;
-            if (cursor != null && cursor.moveToFirst()) {
-                int statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
-                if (statusIndex >= 0) {
-                    int status = cursor.getInt(statusIndex);
-                    // DownloadManager.STATUS_SUCCESSFUL = 8
-                    success = (status == 8);
-                }
-                cursor.close();
-            }
-
-            if (success && pendingFilePath != null) {
-                pendingCall.resolve(new JSObject() {{
-                    put("downloadId", pendingDownloadId);
-                    put("filePath", pendingFilePath);
-                    put("status", "completed");
-                }});
-
-                // Notify JS that download is complete
-                if (instance != null) {
-                    JSObject data = new JSObject();
-                    data.put("filePath", pendingFilePath);
-                    instance.notifyListeners("downloadComplete", data);
-                }
-            } else {
-                pendingCall.reject("Download failed or incomplete");
-            }
-
-            pendingCall = null;
-            pendingDownloadId = -1;
-            pendingFilePath = null;
-
-            try {
-                context.unregisterReceiver(this);
-            } catch (Exception e) {
-                // Ignore
-            }
         }
     }
 }
