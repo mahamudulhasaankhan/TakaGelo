@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.37
+- feat(widget): Home-এর Monthly Budget card থেকেই সরাসরি home screen widget pin করা যাবে
+
 ## v1.2.36
 - feat(widget): Preferences থেকে সরাসরি home screen widget pin করা যাবে ("Add Monthly Expense Widget"); widget picker-এ নাম এখন "Monthly Expense"
 
