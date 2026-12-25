@@ -18,28 +18,32 @@ import {
     toApiRecord,
     type JsonRecord
 } from './store.ts';
+import {
+    COLLECTIONS,
+    LOCAL_TOKEN,
+    TX_EXPENSE,
+    TX_INCOME,
+    TX_MODIFY_BALANCE,
+    TX_TRANSFER,
+    formatAmount,
+    formDataFileToDataUrl,
+    num,
+    offlineError,
+    ok,
+    parseBody,
+    str
+} from './adapterHelpers.ts';
+import {
+    accountOutput as accountOutputRecord,
+    balanceAt as balanceAtRecord,
+    categoryOutput as categoryOutputRecord,
+    nextDisplayOrder as nextDisplayOrderFor,
+    transactionOutput as transactionOutputRecord
+} from './adapterOutputs.ts';
+
+export { COLLECTIONS, LOCAL_TOKEN } from './adapterHelpers.ts';
 
 export const LOCAL_MODE_STORAGE_KEY = 'takagelo_local_mode';
-export const LOCAL_TOKEN = 'takagelo-local-token';
-
-export const COLLECTIONS = {
-    accounts: 'accounts',
-    categories: 'categories',
-    tags: 'tags',
-    tagGroups: 'tagGroups',
-    transactions: 'transactions',
-    templates: 'templates',
-    pictures: 'pictures',
-    explorations: 'explorations',
-    importPresets: 'importPresets',
-    customIcons: 'customIcons'
-} as const;
-
-// Transaction types mirror src/core/transaction.ts
-const TX_MODIFY_BALANCE = 1;
-const TX_INCOME = 2;
-const TX_EXPENSE = 3;
-const TX_TRANSFER = 4;
 
 let sharedStore: LocalStore | null = null;
 
@@ -68,88 +72,6 @@ export function getLocalStore(): LocalStore {
     }
 
     return sharedStore;
-}
-
-function formatAmount(value: number): string {
-    const rounded = Math.round(value * 100_000_000) / 100_000_000;
-    return Object.is(rounded, -0) ? '0' : String(rounded);
-}
-
-function num(value: unknown, fallback: number = 0): number {
-    const parsed = typeof value === 'string' ? Number(value) : value;
-    return typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function str(value: unknown, fallback: string = ''): string {
-    return typeof value === 'string' ? value : fallback;
-}
-
-function parseBody(config: InternalAxiosRequestConfig): JsonRecord {
-    const data = config.data as unknown;
-
-    if (typeof data === 'string') {
-        try {
-            return JSON.parse(data) as JsonRecord;
-        } catch {
-            return {};
-        }
-    }
-
-    if (data && typeof data === 'object' && !Array.isArray(data) && !(data instanceof FormData)) {
-        return data as JsonRecord;
-    }
-
-    return {};
-}
-
-async function formDataFileToDataUrl(data: unknown): Promise<string> {
-    if (!(data instanceof FormData)) {
-        return '';
-    }
-
-    for (const value of data.values()) {
-        if (value instanceof Blob) {
-            return new Promise((resolve) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(str(reader.result));
-                reader.onerror = () => resolve('');
-                reader.readAsDataURL(value);
-            });
-        }
-    }
-
-    return '';
-}
-
-function ok<T>(config: InternalAxiosRequestConfig, result: T): AxiosResponse<{ success: boolean; result: T }> {
-    return {
-        data: {
-            success: true,
-            result
-        },
-        status: 200,
-        statusText: 'OK',
-        headers: {},
-        config
-    };
-}
-
-function offlineError(config: InternalAxiosRequestConfig, message: string): Error {
-    const error = new Error(message) as Error & { response?: unknown; config?: InternalAxiosRequestConfig };
-    error.config = config;
-    error.response = {
-        data: {
-            success: false,
-            errorCode: 0,
-            errorMessage: message,
-            path: ''
-        },
-        status: 404,
-        statusText: 'Not Found',
-        headers: {},
-        config
-    };
-    return error;
 }
 
 class LocalApi {
@@ -265,123 +187,23 @@ class LocalApi {
     }
 
     private balanceAt(accountId: string, upToTime: number): number {
-        const account = this.store.get(COLLECTIONS.accounts, accountId);
-
-        if (!account) {
-            return 0;
-        }
-
-        let balance = num(account['balance']);
-        const balanceTime = num(account['balanceTime']);
-
-        for (const tx of this.transactions()) {
-            const time = num(tx['time']);
-
-            if (time > upToTime || time < balanceTime) {
-                continue;
-            }
-
-            if (tx['sourceAccountId'] === accountId) {
-                if (num(tx['type']) === TX_MODIFY_BALANCE) {
-                    balance = num(tx['sourceAmount']);
-                    continue;
-                }
-
-                balance += num(tx['type']) === TX_EXPENSE || num(tx['type']) === TX_TRANSFER
-                    ? -num(tx['sourceAmount'])
-                    : num(tx['sourceAmount']);
-            }
-
-            if (num(tx['type']) === TX_TRANSFER && tx['destinationAccountId'] === accountId) {
-                balance += num(tx['destinationAmount']);
-            }
-        }
-
-        return balance;
+        return balanceAtRecord(this.store, accountId, upToTime);
     }
 
     private accountOutput(record: JsonRecord, includeSubAccounts: boolean = true): JsonRecord {
-        const output = toApiRecord(record);
-        output['balance'] = formatAmount(this.balanceAt(str(record['id']), Number.MAX_SAFE_INTEGER));
-
-        if (includeSubAccounts) {
-            const subs = this.store.getAll(COLLECTIONS.accounts)
-                .filter(item => item['parentId'] === record['id'])
-                .sort((a, b) => num(a['displayOrder']) - num(b['displayOrder']))
-                .map(item => this.accountOutput(item, true));
-
-            if (subs.length > 0) {
-                output['subAccounts'] = subs;
-            }
-        }
-
-        return output;
+        return accountOutputRecord(this.store, record, includeSubAccounts);
     }
 
     private categoryOutput(record: JsonRecord, includeSub: boolean = true): JsonRecord {
-        const output = toApiRecord(record);
-
-        if (includeSub) {
-            const subs = this.store.getAll(COLLECTIONS.categories)
-                .filter(item => item['parentId'] === record['id'])
-                .sort((a, b) => num(a['displayOrder']) - num(b['displayOrder']))
-                .map(item => this.categoryOutput(item, true));
-
-            if (subs.length > 0) {
-                output['subCategories'] = subs;
-            }
-        }
-
-        return output;
+        return categoryOutputRecord(this.store, record, includeSub);
     }
 
     private transactionOutput(record: JsonRecord): JsonRecord {
-        const output = toApiRecord(record);
-        const categoryId = str(output['categoryId']);
-        const category = categoryId ? this.store.get(COLLECTIONS.categories, categoryId) : null;
-
-        if (category) {
-            output['category'] = this.categoryOutput(category, false);
-        }
-
-        const source = this.store.get(COLLECTIONS.accounts, str(output['sourceAccountId']));
-
-        if (source) {
-            output['sourceAccount'] = this.accountOutput(source, false);
-        }
-
-        const destinationId = str(output['destinationAccountId']);
-
-        if (destinationId && destinationId !== '0') {
-            const destination = this.store.get(COLLECTIONS.accounts, destinationId);
-
-            if (destination) {
-                output['destinationAccount'] = this.accountOutput(destination, false);
-            }
-        }
-
-        const tagIds = Array.isArray(output['tagIds']) ? output['tagIds'] as string[] : [];
-        output['tags'] = tagIds
-            .map(id => this.store.get(COLLECTIONS.tags, id))
-            .filter((tag): tag is JsonRecord => tag !== null)
-            .map(tag => toApiRecord(tag));
-
-        const pictureIds = Array.isArray(record['pictureIds']) ? record['pictureIds'] as string[] : [];
-        output['pictures'] = pictureIds.map(id => {
-            const picture = this.store.get(COLLECTIONS.pictures, id);
-            return {
-                pictureId: id,
-                originalUrl: picture ? str(picture['dataUrl'], `/pictures/${id}`) : `/pictures/${id}`
-            };
-        });
-
-        return output;
+        return transactionOutputRecord(this.store, record);
     }
 
     private nextDisplayOrder(collection: string, parentId?: string): number {
-        const records = this.store.getAll(collection)
-            .filter(item => parentId === undefined || item['parentId'] === parentId);
-        return records.length === 0 ? 1 : Math.max(...records.map(item => num(item['displayOrder']))) + 1;
+        return nextDisplayOrderFor(this.store, collection, parentId);
     }
 
     // ---------- user / auth ----------
