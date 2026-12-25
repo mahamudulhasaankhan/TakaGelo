@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.38
+- feat(budget): Monthly Budget এখন Home Page Layout editor থেকে add/remove করা যাবে এমন dashboard widget; আগের hardcoded card ও card-এর pin button সরানো হয়েছে
+
 ## v1.2.37
 - feat(widget): Home-এর Monthly Budget card থেকেই সরাসরি home screen widget pin করা যাবে
 
