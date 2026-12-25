@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.36
+- feat(widget): Preferences থেকে সরাসরি home screen widget pin করা যাবে ("Add Monthly Expense Widget"); widget picker-এ নাম এখন "Monthly Expense"
+
 ## v1.2.35
 - fix(budget): budget input-এর পাশে ৳ symbol যোগ করা হয়েছে; Home-এ Monthly Budget card এখন শুধু total budget set থাকলেই দেখাবে
 - fix(widget): widget picker compatibility উন্নত করা হয়েছে (preview image, cell size, home_screen category)
