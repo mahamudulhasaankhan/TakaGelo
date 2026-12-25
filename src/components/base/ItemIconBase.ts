@@ -4,7 +4,7 @@ import { useUserCustomIconsStore } from '@/stores/userCustomIcon.ts';
 
 import type { CommonIconItemType } from '@/core/icon.ts';
 import type { ColorStyleValue, ColorValue } from '@/core/color.ts';
-import { ALL_ACCOUNT_ICONS, DEFAULT_ACCOUNT_ICON, ALL_CATEGORY_ICONS, DEFAULT_CATEGORY_ICON } from '@/consts/icon.ts';
+import { ALL_ACCOUNT_ICONS, DEFAULT_ACCOUNT_ICON, ALL_CATEGORY_ICONS, DEFAULT_CATEGORY_ICON, getFixedIconSvg } from '@/consts/icon.ts';
 import { DEFAULT_ICON_COLOR, DEFAULT_ACCOUNT_COLOR, DEFAULT_CATEGORY_COLOR, DEFAULT_COLOR_STYLE_VARIABLE } from '@/consts/color.ts';
 
 import { isNumber } from '@/lib/common.ts';
@@ -21,12 +21,6 @@ export interface CommonIconProps {
     additionalColorAttr?: string;
     size?: string | number;
 }
-
-// Only built-in system SVGs may be rendered via v-html ('fixed' icon type).
-const KNOWN_FIXED_ICON_SVGS = new Set<string>([
-    ...Object.values(ALL_ACCOUNT_ICONS),
-    ...Object.values(ALL_CATEGORY_ICONS),
-].map(iconInfo => iconInfo.icon));
 
 export function useItemIconBase(props: CommonIconProps) {
     const customIconsStore = useUserCustomIconsStore();
@@ -81,11 +75,6 @@ export function useItemIconBase(props: CommonIconProps) {
         }
 
         return iconInfo.icon;
-    }
-
-    function getFixedIcon(iconId: string | number): string {
-        const svg = iconId.toString();
-        return KNOWN_FIXED_ICON_SVGS.has(svg) ? svg : '';
     }
 
     function getAccountIconStyle(color?: ColorValue, defaultColor?: ColorStyleValue, additionalColorAttr?: string): Record<IconItemStyleName, IconItemStyleValue> {
@@ -165,6 +154,6 @@ export function useItemIconBase(props: CommonIconProps) {
         customIconUrl,
         getAccountIcon,
         getCategoryIcon,
-        getFixedIcon
+        getFixedIcon: getFixedIconSvg
     }
 }

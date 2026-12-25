@@ -1197,3 +1197,14 @@ export const ALL_CATEGORY_ICONS: Record<string, SystemIconInfo> = {
 };
 
 export const DEFAULT_CATEGORY_ICON: SystemIconInfo = ALL_CATEGORY_ICONS[DEFAULT_CATEGORY_ICON_ID] as SystemIconInfo;
+
+// Only built-in system SVGs may be rendered via v-html ('fixed' icon type).
+const KNOWN_FIXED_ICON_SVGS = new Set<string>([
+    ...Object.values(ALL_ACCOUNT_ICONS),
+    ...Object.values(ALL_CATEGORY_ICONS),
+].map(iconInfo => iconInfo.icon));
+
+export function getFixedIconSvg(iconId: string | number): string {
+    const svg = iconId.toString();
+    return KNOWN_FIXED_ICON_SVGS.has(svg) ? svg : '';
+}
