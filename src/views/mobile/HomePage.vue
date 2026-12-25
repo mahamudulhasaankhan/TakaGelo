@@ -6,6 +6,24 @@
 
         <overview-dashboard :layout="layout" :loading="loading" @navigate="onNavigate" />
 
+        <f7-list strong inset dividers v-if="budgetProgress && budgetStore.hasAnyBudget()">
+            <f7-list-item link="/settings/budget" :title="tt('Monthly Budget')"
+                          :after="`${formatBudgetAmount(budgetProgress.totalSpent)} / ${formatBudgetAmount(budgetProgress.totalBudget)}`"></f7-list-item>
+            <f7-list-item>
+                <template #inner>
+                    <div class="width-100">
+                        <div class="budget-progress-track">
+                            <div class="budget-progress-fill" :style="{ width: `${Math.min(100, budgetProgress.totalPercent)}%`, background: budgetProgress.totalPercent >= 100 ? 'var(--f7-color-red)' : budgetProgress.totalPercent >= 80 ? 'var(--f7-color-orange)' : 'var(--f7-color-green)' }"></div>
+                        </div>
+                        <div v-for="item in budgetProgress.categories.slice(0, 3)" :key="item.categoryId" class="display-flex justify-content-space-between margin-top-half">
+                            <span>{{ budgetCategoryName(item.categoryId) }}</span>
+                            <span>{{ formatBudgetAmount(item.spent) }} / {{ formatBudgetAmount(item.budget) }}</span>
+                        </div>
+                    </div>
+                </template>
+            </f7-list-item>
+        </f7-list>
+
         <f7-toolbar tabbar icons bottom class="main-tabbar">
             <f7-link class="link" href="/transaction/list" :aria-label="tt('Details')">
                 <f7-icon f7="square_list" aria-hidden="true"></f7-icon>
@@ -113,6 +131,7 @@ import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isiOS } from '@/lib/ui/mobile.ts';
 
 import { useSettingsStore } from '@/stores/setting.ts';
+import { useBudgetStore } from '@/stores/budget.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import { useTransactionTemplatesStore } from '@/stores/transactionTemplate.ts';
@@ -141,6 +160,9 @@ import {
 } from '@/lib/overview_layout.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { parseBanglaVoiceTransaction } from '@/lib/local/voiceParser.ts';
+import { type BudgetProgress, calculateBudgetProgress } from '@/lib/budget.ts';
+import { parseBigDecimal } from '@/lib/numeral.ts';
+import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import { centerButtonAction } from '@/lib/quick_action.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
 import {
@@ -157,7 +179,7 @@ const props = defineProps<{
     f7router: Router.Router;
 }>();
 
-const { tt } = useI18n();
+const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
 const { showToast } = useI18nUIComponents();
 
 const settingsStore = useSettingsStore();
@@ -165,6 +187,8 @@ const accountsStore = useAccountsStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
 const transactionTemplatesStore = useTransactionTemplatesStore();
 const overviewStore = useOverviewStore();
+const budgetStore = useBudgetStore();
+const budgetProgress = ref<BudgetProgress | null>(null);
 
 const aiImageRecognitionSheet = useTemplateRef<AIImageRecognitionSheetType>('aiImageRecognitionSheet');
 
@@ -221,6 +245,34 @@ function openTransactionTemplatePopover(): void {
     }
 }
 
+function formatBudgetAmount(amount: number): string {
+    return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(amount));
+}
+
+function budgetCategoryName(categoryId: string): string {
+    return transactionCategoriesStore.allTransactionCategoriesMap[categoryId]?.name ?? categoryId;
+}
+
+async function refreshBudgetSummary(): Promise<void> {
+    await budgetStore.loadBudgets();
+
+    if (!budgetStore.hasAnyBudget()) {
+        budgetProgress.value = null;
+        return;
+    }
+
+    const parentMap: Record<string, string> = {};
+    for (const [id, category] of Object.entries(transactionCategoriesStore.allTransactionCategoriesMap)) {
+        parentMap[id] = category.parentId;
+    }
+
+    budgetProgress.value = calculateBudgetProgress(
+        budgetStore.budgets,
+        getLocalStore().getAll(COLLECTIONS.transactions),
+        parentMap
+    );
+}
+
 function init(): void {
     // First-time onboarding (Name → Account → Expense → Income → Transfer → Welcome)
     // is handled centrally by MobileApp.vue.
@@ -242,6 +294,7 @@ function init(): void {
                 showAIReceiptImageRecognitionSheet.value = true;
             }
 
+            void refreshBudgetSummary();
             loading.value = false;
         }).catch(error => {
             loading.value = false;
@@ -264,6 +317,7 @@ function reload(done?: () => void): void {
 
     Promise.all(promises).then(() => {
         done?.();
+        void refreshBudgetSummary();
 
         if (force) {
             showToast('Data has been updated');
@@ -548,5 +602,19 @@ init();
 .template-popover-menu .popover-inner {
     max-height: 400px;
     overflow-y: auto;
+}
+
+.budget-progress-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(128, 128, 128, 0.25);
+    overflow: hidden;
+}
+
+.budget-progress-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s ease;
 }
 </style>

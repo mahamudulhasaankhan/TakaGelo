@@ -34,6 +34,7 @@
             </f7-list-item>
 
             <f7-list-item :title="tt('Text Size')" link="/settings/textsize"></f7-list-item>
+            <f7-list-item :title="tt('Monthly Budget')" link="/settings/budget"></f7-list-item>
 
             <f7-list-item :title="tt('Application Lock')" :after="isEnableApplicationLock ? tt('Enabled') : tt('Disabled')" link="/app_lock"></f7-list-item>
 

@@ -29,6 +29,7 @@ import BrowserCacheSettingPage from '@/views/mobile/settings/BrowserCacheSetting
 import AccountFilterSettingsPage from '@/views/mobile/settings/AccountFilterSettingsPage.vue';
 import CategoryFilterSettingsPage from '@/views/mobile/settings/CategoryFilterSettingsPage.vue';
 import TransactionTagFilterSettingsPage from '@/views/mobile/settings/TransactionTagFilterSettingsPage.vue';
+import BudgetSettingsPage from '@/views/mobile/settings/BudgetSettingsPage.vue';
 
 import SettingsPage from '@/views/mobile/SettingsPage.vue';
 import ApplicationLockPage from '@/views/mobile/ApplicationLockPage.vue';
@@ -229,6 +230,11 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/settings/browser_caches',
         async: asyncResolve(BrowserCacheSettingPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/settings/budget',
+        async: asyncResolve(BudgetSettingsPage),
         beforeEnter: [checkLogin]
     },
     {
