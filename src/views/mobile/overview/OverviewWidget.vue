@@ -30,6 +30,10 @@
                                      :show-title="widget.settings['showTitle'] as boolean"
                                      v-else-if="widget.type === OverviewWidgetType.CurrentMonthExpenseProgress" />
 
+    <monthly-budget-widget :loading="loading" :title="widgetTitle"
+                           :show-title="widget.settings['showTitle'] as boolean"
+                           v-else-if="widget.type === OverviewWidgetType.MonthlyBudget" />
+
     <period-income-expense-widget :loading="loading" :date-ranges="widget.settings['dateRanges'] as number[]"
                                   v-else-if="widget.type === OverviewWidgetType.PeriodIncomeExpense" />
 
@@ -86,6 +90,7 @@ import AccountBalanceListWidget from './widgets/AccountBalanceListWidget.vue';
 import AccountUnreconciledTransactionsWidget from './widgets/AccountUnreconciledTransactionsWidget.vue';
 import MonthlyExpenseOverviewWidget from './widgets/MonthlyExpenseOverviewWidget.vue';
 import MonthlyExpenseProgressWidget from './widgets/MonthlyExpenseProgressWidget.vue';
+import MonthlyBudgetWidget from './widgets/MonthlyBudgetWidget.vue';
 import PeriodIncomeExpenseWidget from './widgets/PeriodIncomeExpenseWidget.vue';
 import PeriodNetIncomeAndSavingsRateWidget from './widgets/PeriodNetIncomeAndSavingsRateWidget.vue';
 import ExpenseCategoryRankingWidget from './widgets/ExpenseCategoryRankingWidget.vue';

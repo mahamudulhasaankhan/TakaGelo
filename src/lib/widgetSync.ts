@@ -16,7 +16,6 @@ import logger from './logger.ts';
 // appUpdate.ts) to avoid an import cycle appUpdate -> ... -> widgetSync.
 interface AppUpdateNativePlugin {
     refreshHomeWidget?: (options: Record<string, never>) => Promise<void>;
-    requestPinHomeWidget?: (options: Record<string, never>) => Promise<{ supported?: boolean; requested?: boolean }>;
 }
 
 function getNativeAppUpdatePlugin(): AppUpdateNativePlugin | undefined {
@@ -26,21 +25,6 @@ function getNativeAppUpdatePlugin(): AppUpdateNativePlugin | undefined {
 
 async function refreshNativeHomeWidget(): Promise<void> {
     await getNativeAppUpdatePlugin()?.refreshHomeWidget?.({});
-}
-
-export async function pinHomeWidget(): Promise<{ supported: boolean; requested: boolean }> {
-    await syncHomeWidgetSummary();
-
-    const plugin = getNativeAppUpdatePlugin();
-    if (!plugin?.requestPinHomeWidget) {
-        return { supported: false, requested: false };
-    }
-
-    const result = await plugin.requestPinHomeWidget({});
-    return {
-        supported: result?.supported === true,
-        requested: result?.requested === true
-    };
 }
 
 export const WIDGET_SUMMARY_FILE = 'widget-summary.json';
