@@ -1,5 +1,12 @@
 # TakaGelo Changelog
 
+## v1.2.43
+- Fixed monthly budget scaling bug where entering 1000 showed as 10
+- Redesigned Monthly Budget page with tap-to-edit rows and Save/Cancel sheet
+- Removed duplicate budget display on Total and Category rows
+- Shown English release notes inside the Update Available prompt
+- Attached CHANGELOG release notes automatically in GitHub Releases
+
 ## v1.2.42
 - feat(numpad): নাম্বার প্যাডে `:backdrop="false"` ও smart auto-close যোগ করা হয়েছে — এখন কিপ্যাড খোলা থাকা অবস্থাতেই Category/Account/Date/Save এক ট্যাপেই কাজ করবে এবং নিচে scroll padding থাকায় সব ফিল্ড দেখা যাবে
 

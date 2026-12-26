@@ -3,33 +3,37 @@
         <f7-navbar>
             <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="tt('Monthly Budget')"></f7-nav-title>
-            <f7-nav-right>
-                <f7-link icon-f7="checkmark_alt" :aria-label="tt('Save')" @click="saveBudgets"></f7-link>
-            </f7-nav-right>
         </f7-navbar>
 
         <f7-block-title>{{ tt('Total Monthly Budget') }}</f7-block-title>
         <f7-list strong inset dividers>
-            <f7-list-item>
+            <f7-list-item
+                link="#"
+                no-chevron
+                @click="openEditor('total', tt('Total Monthly Budget'), savedBudgets.total)"
+            >
                 <template #title>
-                    <div class="display-flex align-items-center">
-                        <span class="flex-1">{{ tt('Total Budget') }} :</span>
-                        <span class="margin-inline-end-half">৳</span>
-                        <f7-input type="number" inputmode="decimal" min="0" placeholder="0"
-                                  style="width: 130px; text-align: right"
-                                  v-model:value="totalBudgetText" />
+                    <div class="budget-row-header">
+                        <span class="budget-row-name">{{ tt('Total Budget') }}</span>
+                        <span v-if="progress.totalBudget > 0" class="budget-row-summary">
+                            {{ formatAmount(progress.totalSpent) }} / {{ formatAmount(progress.totalBudget) }}
+                        </span>
+                        <span v-else class="budget-row-placeholder">{{ tt('Set budget') }}</span>
                     </div>
                 </template>
-                <template #inner>
-                    <div v-if="progress.totalBudget > 0" class="width-100">
-                        <div class="margin-bottom-half">
-                            {{ tt('Spent this month') }}: {{ formatAmount(progress.totalSpent) }} / {{ formatAmount(progress.totalBudget) }} ({{ formatPercent(progress.totalPercent) }})
-                        </div>
+                <template #inner v-if="progress.totalBudget > 0">
+                    <div class="width-100 margin-top-half">
                         <div class="budget-progress-track">
-                            <div class="budget-progress-fill" :style="{ width: `${Math.min(100, progress.totalPercent)}%`, background: progressBarColor(progress.totalPercent) }"></div>
+                            <div
+                                class="budget-progress-fill"
+                                :style="{ width: `${Math.min(100, progress.totalPercent)}%`, background: progressBarColor(progress.totalPercent) }"
+                            ></div>
                         </div>
-                        <div class="margin-top-half" :class="progress.totalRemaining < 0 ? 'text-expense' : ''">
-                            {{ progress.totalRemaining >= 0 ? tt('Remaining') : tt('Over budget') }}: {{ formatAmount(Math.abs(progress.totalRemaining)) }}
+                        <div class="budget-row-meta margin-top-half">
+                            <span :class="progress.totalRemaining < 0 ? 'text-expense' : ''">
+                                {{ progress.totalRemaining >= 0 ? tt('Remaining') : tt('Over budget') }}: {{ formatAmount(Math.abs(progress.totalRemaining)) }}
+                            </span>
+                            <span>{{ formatPercent(progress.totalPercent) }}</span>
                         </div>
                     </div>
                 </template>
@@ -38,23 +42,35 @@
 
         <f7-block-title>{{ tt('Category Budgets') }}</f7-block-title>
         <f7-list strong inset dividers v-if="expenseCategories.length > 0">
-            <f7-list-item v-for="category in expenseCategories" :key="category.id">
+            <f7-list-item
+                v-for="category in expenseCategories"
+                :key="category.id"
+                link="#"
+                no-chevron
+                @click="openEditor(category.id, category.name, savedBudgets.categories[category.id] ?? 0)"
+            >
                 <template #title>
-                    <div class="display-flex align-items-center">
-                        <span class="flex-1">{{ category.name }} :</span>
-                        <span class="margin-inline-end-half">৳</span>
-                        <f7-input type="number" inputmode="decimal" min="0" placeholder="0"
-                                  style="width: 130px; text-align: right"
-                                  v-model:value="categoryBudgetTexts[category.id]" />
+                    <div class="budget-row-header">
+                        <span class="budget-row-name">{{ category.name }}</span>
+                        <span v-if="getCategoryProgress(category.id)" class="budget-row-summary">
+                            {{ formatAmount(getCategoryProgress(category.id)?.spent ?? 0) }} / {{ formatAmount(getCategoryProgress(category.id)?.budget ?? 0) }}
+                        </span>
+                        <span v-else class="budget-row-placeholder">{{ tt('Set budget') }}</span>
                     </div>
                 </template>
-                <template #inner>
-                    <div v-if="getCategoryProgress(category.id)" class="width-100">
+                <template #inner v-if="getCategoryProgress(category.id)">
+                    <div class="width-100 margin-top-half">
                         <div class="budget-progress-track">
-                            <div class="budget-progress-fill" :style="{ width: `${Math.min(100, getCategoryProgress(category.id)?.percent ?? 0)}%`, background: progressBarColor(getCategoryProgress(category.id)?.percent ?? 0) }"></div>
+                            <div
+                                class="budget-progress-fill"
+                                :style="{ width: `${Math.min(100, getCategoryProgress(category.id)?.percent ?? 0)}%`, background: progressBarColor(getCategoryProgress(category.id)?.percent ?? 0) }"
+                            ></div>
                         </div>
-                        <div class="margin-top-half">
-                            {{ tt('Spent this month') }}: {{ formatAmount(getCategoryProgress(category.id)?.spent ?? 0) }} / {{ formatAmount(getCategoryProgress(category.id)?.budget ?? 0) }}
+                        <div class="budget-row-meta margin-top-half">
+                            <span :class="(getCategoryProgress(category.id)?.remaining ?? 0) < 0 ? 'text-expense' : ''">
+                                {{ (getCategoryProgress(category.id)?.remaining ?? 0) >= 0 ? tt('Remaining') : tt('Over budget') }}: {{ formatAmount(Math.abs(getCategoryProgress(category.id)?.remaining ?? 0)) }}
+                            </span>
+                            <span>{{ formatPercent(getCategoryProgress(category.id)?.percent ?? 0) }}</span>
                         </div>
                     </div>
                 </template>
@@ -67,6 +83,45 @@
         <f7-block>
             <p class="text-color-gray">{{ tt('Budgets are stored on this device and included in backup export') }}</p>
         </f7-block>
+
+        <f7-sheet
+            class="budget-edit-sheet"
+            style="height: auto"
+            swipe-to-close
+            :opened="editorOpen"
+            @sheet:closed="closeEditor"
+        >
+            <f7-toolbar>
+                <div class="left">
+                    <f7-link @click="cancelEditor">{{ tt('Cancel') }}</f7-link>
+                </div>
+                <div class="center budget-sheet-title">{{ editorTitle }}</div>
+                <div class="right">
+                    <f7-link strong @click="saveEditor">{{ tt('Save') }}</f7-link>
+                </div>
+            </f7-toolbar>
+            <f7-page-content class="padding">
+                <f7-list strong inset dividers class="no-margin-top margin-bottom-half">
+                    <f7-list-input
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        clear-button
+                        :label="tt('Budget Amount')"
+                        :placeholder="tt('0')"
+                        v-model:value="editorValue"
+                        @keyup.enter="saveEditor"
+                    >
+                        <template #media>
+                            <span class="budget-currency-symbol">৳</span>
+                        </template>
+                    </f7-list-input>
+                </f7-list>
+                <p class="text-color-gray no-margin-top margin-bottom-half" style="font-size: 13px">
+                    {{ tt('Leave empty or enter 0 to remove this budget.') }}
+                </p>
+            </f7-page-content>
+        </f7-sheet>
     </f7-page>
 </template>
 
@@ -80,14 +135,15 @@ import { useBudgetStore } from '@/stores/budget.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 
 import { CategoryType } from '@/core/category.ts';
+import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
 
-import { type MonthlyBudgets, calculateBudgetProgress } from '@/lib/budget.ts';
+import { type CategoryBudgetProgress, type MonthlyBudgets, calculateBudgetProgress } from '@/lib/budget.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import type { JsonRecord } from '@/lib/local/store.ts';
 import { syncHomeWidgetSummary } from '@/lib/widgetSync.ts';
 
-const props = defineProps<{
+defineProps<{
     f7router: Router.Router;
 }>();
 
@@ -96,10 +152,13 @@ const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
 const budgetStore = useBudgetStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
 
-const totalBudgetText = ref<string>('');
-const categoryBudgetTexts = ref<Record<string, string>>({});
 const savedBudgets = ref<MonthlyBudgets>({ total: 0, categories: {} });
 const transactions = ref<JsonRecord[]>([]);
+
+const editorOpen = ref<boolean>(false);
+const editorKey = ref<string>('total');
+const editorTitle = ref<string>('');
+const editorValue = ref<string>('');
 
 const expenseCategories = computed(() => transactionCategoriesStore.allTransactionCategories[CategoryType.Expense] ?? []);
 
@@ -113,15 +172,15 @@ const categoryParentMap = computed<Record<string, string>>(() => {
 
 const progress = computed(() => calculateBudgetProgress(savedBudgets.value, transactions.value, categoryParentMap.value));
 
-const categoryProgressById = computed<Record<string, { budget: number; spent: number; percent: number }>>(() => {
-    const result: Record<string, { budget: number; spent: number; percent: number }> = {};
+const categoryProgressById = computed<Record<string, CategoryBudgetProgress>>(() => {
+    const result: Record<string, CategoryBudgetProgress> = {};
     for (const item of progress.value.categories) {
         result[item.categoryId] = item;
     }
     return result;
 });
 
-function getCategoryProgress(categoryId: string): { budget: number; spent: number; percent: number } | undefined {
+function getCategoryProgress(categoryId: string): CategoryBudgetProgress | undefined {
     return categoryProgressById.value[categoryId];
 }
 
@@ -144,26 +203,52 @@ function progressBarColor(percent: number): string {
 
 function parseAmount(text: string | undefined): number {
     const parsed = Number.parseFloat(text ?? '');
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * AMOUNT_FACTOR) : 0;
 }
 
-async function saveBudgets(): Promise<void> {
-    const categories: Record<string, number> = {};
+function formatInputAmount(storedAmount: number): string {
+    if (storedAmount <= 0) {
+        return '';
+    }
+    return String(storedAmount / AMOUNT_FACTOR);
+}
 
-    for (const category of expenseCategories.value) {
-        const amount = parseAmount(categoryBudgetTexts.value[category.id]);
-        if (amount > 0) {
-            categories[category.id] = amount;
-        }
+function openEditor(key: string, title: string, currentStoredAmount: number): void {
+    editorKey.value = key;
+    editorTitle.value = title;
+    editorValue.value = formatInputAmount(currentStoredAmount);
+    editorOpen.value = true;
+}
+
+function closeEditor(): void {
+    editorOpen.value = false;
+}
+
+function cancelEditor(): void {
+    editorOpen.value = false;
+}
+
+async function saveEditor(): Promise<void> {
+    const amount = parseAmount(editorValue.value);
+    const nextCategories: Record<string, number> = { ...savedBudgets.value.categories };
+    let nextTotal = savedBudgets.value.total;
+
+    if (editorKey.value === 'total') {
+        nextTotal = amount;
+    } else if (amount > 0) {
+        nextCategories[editorKey.value] = amount;
+    } else {
+        delete nextCategories[editorKey.value];
     }
 
     savedBudgets.value = {
-        total: parseAmount(totalBudgetText.value),
-        categories
+        total: nextTotal,
+        categories: nextCategories
     };
+    editorOpen.value = false;
+
     await budgetStore.saveBudgets(savedBudgets.value);
     void syncHomeWidgetSummary();
-    props.f7router.back();
 }
 
 onMounted(async () => {
@@ -172,20 +257,52 @@ onMounted(async () => {
         budgetStore.loadBudgets()
     ]);
 
-    savedBudgets.value = budgetStore.budgets;
-    totalBudgetText.value = savedBudgets.value.total > 0 ? String(savedBudgets.value.total) : '';
-
-    const texts: Record<string, string> = {};
-    for (const [categoryId, amount] of Object.entries(savedBudgets.value.categories)) {
-        texts[categoryId] = String(amount);
-    }
-    categoryBudgetTexts.value = texts;
-
+    savedBudgets.value = {
+        total: budgetStore.budgets.total,
+        categories: { ...budgetStore.budgets.categories }
+    };
     transactions.value = getLocalStore().getAll(COLLECTIONS.transactions);
 });
 </script>
 
 <style>
+.budget-row-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+}
+
+.budget-row-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.budget-row-summary {
+    flex-shrink: 0;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--f7-list-item-after-text-color);
+}
+
+.budget-row-placeholder {
+    flex-shrink: 0;
+    font-size: 14px;
+    color: var(--f7-color-gray);
+}
+
+.budget-row-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--f7-list-item-subtitle-text-color);
+}
+
 .budget-progress-track {
     width: 100%;
     height: 8px;
@@ -198,5 +315,18 @@ onMounted(async () => {
     height: 100%;
     border-radius: 4px;
     transition: width 0.3s ease;
+}
+
+.budget-sheet-title {
+    font-weight: 600;
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.budget-currency-symbol {
+    font-size: 18px;
+    font-weight: 600;
 }
 </style>

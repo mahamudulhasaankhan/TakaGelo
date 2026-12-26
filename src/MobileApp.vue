@@ -273,6 +273,20 @@ async function installDownloadedAppUpdate(): Promise<void> {
     }
 }
 
+function formatReleaseNotesHtml(notes: string | null | undefined): string {
+    const trimmed = (notes || '').trim();
+    if (!trimmed) {
+        return '';
+    }
+
+    const escaped = trimmed
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    return `<br/><br/><div style="text-align:left;font-size:13px;line-height:1.45;max-height:180px;overflow-y:auto;"><strong>${tt("What's New")}:</strong><br/>${escaped.replace(/\n/g, '<br/>')}</div>`;
+}
+
 async function initNativeAppUpdateFlow(): Promise<void> {
     if (!Capacitor.isNativePlatform()) {
         return;
@@ -287,9 +301,11 @@ async function initNativeAppUpdateFlow(): Promise<void> {
     // Let the app UI settle before prompting
     await new Promise(resolve => setTimeout(resolve, 1200));
 
+    const releaseNotesHtml = formatReleaseNotesHtml(appUpdateStore.updateInfo?.releaseNotes);
+
     if (appUpdateStore.isDownloaded) {
         showConfirm(
-            tt('Update downloaded. Install now?'),
+            `${tt('Update downloaded. Install now?')}${releaseNotesHtml}`,
             () => { void installDownloadedAppUpdate(); },
             () => appUpdateStore.snoozeCurrentUpdate()
         );
@@ -297,7 +313,7 @@ async function initNativeAppUpdateFlow(): Promise<void> {
     }
 
     showConfirm(
-        `${tt('Update Available')}: v${appUpdateStore.latestVersion}`,
+        `${tt('Update Available')}: v${appUpdateStore.latestVersion}${releaseNotesHtml}`,
         async () => {
             const downloadedOk = await appUpdateStore.downloadUpdate();
 

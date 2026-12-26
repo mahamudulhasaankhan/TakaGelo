@@ -71,8 +71,22 @@ jobs:
           name: TakaGelo
           path: android/app/build/outputs/apk/release/TakaGelo.apk
 
+      - name: Extract release notes from CHANGELOG
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        run: |
+          VERSION="${GITHUB_REF_NAME#android-v}"
+          awk -v ver="## v${VERSION}" '
+            $0 == ver { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release_notes.md
+          if [ ! -s release_notes.md ]; then
+            echo "Bug fixes and improvements." > release_notes.md
+          fi
+
       - name: Attach APK to release
         if: startsWith(github.ref, 'refs/tags/android-v')
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release_notes.md
           files: android/app/build/outputs/apk/release/TakaGelo.apk
