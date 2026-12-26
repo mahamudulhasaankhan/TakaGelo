@@ -1,12 +1,12 @@
 <template>
-    <f7-page>
+    <f7-page class="budget-page">
         <f7-navbar>
             <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="tt('Monthly Budget')"></f7-nav-title>
         </f7-navbar>
 
         <f7-block-title>{{ tt('Total Monthly Budget') }}</f7-block-title>
-        <f7-list strong inset dividers>
+        <f7-list strong inset dividers class="budget-list">
             <f7-list-item
                 link="#"
                 no-chevron
@@ -22,14 +22,14 @@
                     </div>
                 </template>
                 <template #inner v-if="progress.totalBudget > 0">
-                    <div class="width-100 margin-top-half">
+                    <div class="width-100 budget-row-progress">
                         <div class="budget-progress-track">
                             <div
                                 class="budget-progress-fill"
                                 :style="{ width: `${Math.min(100, progress.totalPercent)}%`, background: progressBarColor(progress.totalPercent) }"
                             ></div>
                         </div>
-                        <div class="budget-row-meta margin-top-half">
+                        <div class="budget-row-meta">
                             <span :class="progress.totalRemaining < 0 ? 'text-expense' : ''">
                                 {{ progress.totalRemaining >= 0 ? tt('Remaining') : tt('Over budget') }}: {{ formatAmount(Math.abs(progress.totalRemaining)) }}
                             </span>
@@ -41,7 +41,7 @@
         </f7-list>
 
         <f7-block-title>{{ tt('Category Budgets') }}</f7-block-title>
-        <f7-list strong inset dividers v-if="expenseCategories.length > 0">
+        <f7-list strong inset dividers class="budget-list" v-if="expenseCategories.length > 0">
             <f7-list-item
                 v-for="category in expenseCategories"
                 :key="category.id"
@@ -59,14 +59,14 @@
                     </div>
                 </template>
                 <template #inner v-if="getCategoryProgress(category.id)">
-                    <div class="width-100 margin-top-half">
+                    <div class="width-100 budget-row-progress">
                         <div class="budget-progress-track">
                             <div
                                 class="budget-progress-fill"
                                 :style="{ width: `${Math.min(100, getCategoryProgress(category.id)?.percent ?? 0)}%`, background: progressBarColor(getCategoryProgress(category.id)?.percent ?? 0) }"
                             ></div>
                         </div>
-                        <div class="budget-row-meta margin-top-half">
+                        <div class="budget-row-meta">
                             <span :class="(getCategoryProgress(category.id)?.remaining ?? 0) < 0 ? 'text-expense' : ''">
                                 {{ (getCategoryProgress(category.id)?.remaining ?? 0) >= 0 ? tt('Remaining') : tt('Over budget') }}: {{ formatAmount(Math.abs(getCategoryProgress(category.id)?.remaining ?? 0)) }}
                             </span>
@@ -266,67 +266,100 @@ onMounted(async () => {
 </script>
 
 <style>
+/* Modern slim budget page: tighter rows, thin pill progress, soft track. */
+.budget-page .block-title {
+    margin-top: 18px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--f7-list-item-subtitle-text-color);
+}
+.budget-page .budget-list {
+    --f7-list-item-padding-vertical: 8px;
+    --f7-list-item-padding-horizontal: 14px;
+    margin-top: 0;
+    margin-bottom: 4px;
+    border-radius: 14px;
+    overflow: hidden;
+}
+.budget-page .budget-list .item-content {
+    min-height: 0;
+}
+.budget-page .budget-list .item-inner {
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
 .budget-row-header {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
     width: 100%;
 }
-
 .budget-row-name {
     flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: 15px;
+    font-weight: 500;
 }
-
 .budget-row-summary {
     flex-shrink: 0;
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--f7-list-item-after-text-color);
 }
-
 .budget-row-placeholder {
     flex-shrink: 0;
-    font-size: 14px;
-    color: var(--f7-color-gray);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--f7-color-primary);
+    opacity: 0.85;
 }
-
 .budget-row-meta {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 12px;
+    margin-top: 5px;
+    font-size: 11.5px;
     color: var(--f7-list-item-subtitle-text-color);
+    font-variant-numeric: tabular-nums;
 }
-
+.budget-row-progress {
+    margin-top: 8px;
+}
 .budget-progress-track {
     width: 100%;
-    height: 8px;
-    border-radius: 4px;
-    background: rgba(128, 128, 128, 0.25);
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(128, 128, 128, 0.18);
     overflow: hidden;
 }
-
 .budget-progress-fill {
     height: 100%;
-    border-radius: 4px;
+    border-radius: 999px;
     transition: width 0.3s ease;
 }
-
+.budget-edit-sheet {
+    border-radius: 18px 18px 0 0;
+    overflow: hidden;
+}
 .budget-sheet-title {
     font-weight: 600;
-    max-width: 55%;
+    font-size: 15px;
+    max-width: 52%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-
 .budget-currency-symbol {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 600;
+    opacity: 0.75;
 }
 </style>

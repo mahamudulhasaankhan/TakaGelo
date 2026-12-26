@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.44
+- Refined Monthly Budget page UI with slimmer cards, tighter rows, pill-shaped progress bars, tabular numerals, and rounded edit sheet
+
 ## v1.2.43
 - Fixed monthly budget scaling bug where entering 1000 showed as 10
 - Redesigned Monthly Budget page with tap-to-edit rows and Save/Cancel sheet
