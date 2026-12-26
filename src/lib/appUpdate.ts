@@ -138,11 +138,14 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
             });
         }
 
-        // 2. Fallback (when raw failed) or best-effort release notes enrichment when update is available
+        // 2. Verify against the actual published GitHub Release so we never
+        // advertise a version whose APK is still building (or failed to upload)
+        // and would return HTTP 404 on download.
         const needApiFallback = !latestVersion;
-        const shouldFetchNotes = Boolean(latestVersion && compareVersions(latestVersion, currentVersion) > 0);
+        const shouldVerifyRelease = Boolean(latestVersion && compareVersions(latestVersion, currentVersion) > 0);
+        let releaseVerified = false;
 
-        if (needApiFallback || shouldFetchNotes) {
+        if (needApiFallback || shouldVerifyRelease) {
             try {
                 const controller = new AbortController();
                 const timeout = setTimeout(() => controller.abort(), 10000);
@@ -170,10 +173,6 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
                     const rawTag: string = data.tag_name || data.name || '';
                     const apiVersion = normalizeVersion(rawTag);
 
-                    if (needApiFallback && apiVersion) {
-                        latestVersion = apiVersion;
-                    }
-
                     const apiDownloadUrl: string | null =
                         data.assets && Array.isArray(data.assets)
                             ? (data.assets as Array<{ name: string; browser_download_url: string }>).find(
@@ -181,8 +180,10 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
                               )?.browser_download_url ?? null
                             : null;
 
-                    if (apiDownloadUrl && (!downloadUrl || needApiFallback)) {
+                    if (apiVersion) {
+                        latestVersion = apiVersion;
                         downloadUrl = apiDownloadUrl;
+                        releaseVerified = true;
                     }
 
                     if (data.body) {
@@ -193,7 +194,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
                 if (needApiFallback) {
                     throw apiError;
                 }
-                // Release notes are optional; ignore API errors when raw check succeeded.
+                // Release API unavailable (e.g. rate limit); fall back to HEAD check below.
             }
         }
 
@@ -208,7 +209,51 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
             };
         }
 
-        const available = latestVersion.length > 0 && compareVersions(latestVersion, currentVersion) > 0;
+        // If the GitHub API didn't verify the release (e.g. rate limit), verify
+        // that the APK URL actually exists before advertising it (prevents 404).
+        if (shouldVerifyRelease && !releaseVerified && downloadUrl) {
+            try {
+                const headController = new AbortController();
+                const headTimeout = setTimeout(() => headController.abort(), 8000);
+                const headResponse = await fetch(downloadUrl, {
+                    method: 'HEAD',
+                    signal: headController.signal,
+                    cache: 'no-store',
+                });
+                clearTimeout(headTimeout);
+
+                if (headResponse.ok) {
+                    releaseVerified = true;
+                } else {
+                    logger.info('release APK not available yet, skipping update prompt', {
+                        latestVersion,
+                        status: headResponse.status,
+                    });
+                    return {
+                        available: false,
+                        latestVersion: currentVersion,
+                        currentVersion,
+                        downloadUrl: null,
+                        releaseNotes: null,
+                        error: null,
+                    };
+                }
+            } catch {
+                // Network error on HEAD check — do not risk advertising a 404 URL.
+                return {
+                    available: false,
+                    latestVersion: currentVersion,
+                    currentVersion,
+                    downloadUrl: null,
+                    releaseNotes: null,
+                    error: null,
+                };
+            }
+        }
+
+        const available = latestVersion.length > 0
+            && compareVersions(latestVersion, currentVersion) > 0
+            && Boolean(downloadUrl);
 
         logger.info('app update check completed', {
             currentVersion,

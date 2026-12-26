@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.47
+- Fixed HTTP 404 errors during in-app update downloads by verifying the published GitHub Release APK exists before showing Update Available
+
 ## v1.2.46
 - Fixed Monthly Budget rows hiding the budget name and amount after setting a budget (switched progress bar slot from `#inner` to `#footer`)
 
