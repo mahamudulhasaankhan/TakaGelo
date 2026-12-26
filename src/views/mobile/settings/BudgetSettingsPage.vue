@@ -21,7 +21,7 @@
                         <span v-else class="budget-row-placeholder">{{ tt('Set budget') }}</span>
                     </div>
                 </template>
-                <template #inner v-if="progress.totalBudget > 0">
+                <template #footer v-if="progress.totalBudget > 0">
                     <div class="width-100 budget-row-progress">
                         <div class="budget-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(Math.min(100, progress.totalPercent))" :aria-label="`${tt('Spent this month')}: ${formatPercent(progress.totalPercent)}`">
                             <div
@@ -58,7 +58,7 @@
                         <span v-else class="budget-row-placeholder">{{ tt('Set budget') }}</span>
                     </div>
                 </template>
-                <template #inner v-if="getCategoryProgress(category.id)">
+                <template #footer v-if="getCategoryProgress(category.id)">
                     <div class="width-100 budget-row-progress">
                         <div class="budget-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(Math.min(100, getCategoryProgress(category.id)?.percent ?? 0))" :aria-label="`${category.name}: ${formatPercent(getCategoryProgress(category.id)?.percent ?? 0)}`">
                             <div

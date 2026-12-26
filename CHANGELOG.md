@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.46
+- Fixed Monthly Budget rows hiding the budget name and amount after setting a budget (switched progress bar slot from `#inner` to `#footer`)
+
 ## v1.2.45
 - Unified Monthly Budget widget and settings with shared green/orange/red progress colors
 - Fixed Monthly Budget widget Remaining row visibility, added "+N more" indicator, and enabled tap-to-open Budget page
