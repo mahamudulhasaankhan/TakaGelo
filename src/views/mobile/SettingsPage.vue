@@ -2,8 +2,8 @@
     <f7-page>
         <f7-navbar :title="tt('Settings')" :back-link="tt('Back')"></f7-navbar>
 
-        <f7-block-title class="margin-top">{{ currentNickName }}</f7-block-title>
-        <f7-list strong inset dividers>
+        <f7-block-title class="slim-section-title">{{ currentNickName }}</f7-block-title>
+        <f7-list strong inset dividers class="slim-list">
             <f7-list-item :title="tt('User Profile and Preferences')" link="/user/profile"></f7-list-item>
             <f7-list-item :title="tt('Transaction Categories')" link="/category/all"></f7-list-item>
             <f7-list-item :title="tt('Transaction Tags')" link="/tag/list"></f7-list-item>
@@ -12,8 +12,8 @@
             <f7-list-item :title="tt('Data Management')" link="/user/data/management"></f7-list-item>
         </f7-list>
 
-        <f7-block-title>{{ tt('Application') }}</f7-block-title>
-        <f7-list strong inset dividers class="settings-list">
+        <f7-block-title class="slim-section-title">{{ tt('Application') }}</f7-block-title>
+        <f7-list strong inset dividers class="settings-list slim-list">
             <f7-list-item
                 link="#"
                 :title="tt('Theme')"

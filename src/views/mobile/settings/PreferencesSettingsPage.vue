@@ -3,7 +3,7 @@
         <f7-navbar :title="tt('Preferences')" :back-link="tt('Back')"></f7-navbar>
 
         <f7-block-title class="margin-top">{{ tt('General Settings') }}</f7-block-title>
-        <f7-list strong inset dividers class="settings-list">
+        <f7-list strong inset dividers class="settings-list slim-list">
             <f7-list-item>
                 <template #after-title>
                     {{ tt('Show Account Balance') }}
@@ -47,7 +47,7 @@
         </f7-list>
 
         <f7-block-title>{{ tt('Overview Page') }}</f7-block-title>
-        <f7-list strong inset dividers class="settings-list">
+        <f7-list strong inset dividers class="settings-list slim-list">
             <f7-list-item
                 class="item-truncate-after-text"
                 link="/settings/overview_layout">
@@ -143,7 +143,7 @@
         </f7-list>
 
         <f7-block-title>{{ tt('Transaction List Page') }}</f7-block-title>
-        <f7-list strong inset dividers class="settings-list">
+        <f7-list strong inset dividers class="settings-list slim-list">
             <f7-list-item>
                 <template #after-title>
                     {{ tt('Show Monthly Total Amount') }}
@@ -228,7 +228,7 @@
         </f7-list>
 
         <f7-block-title>{{ tt('Transaction Edit Page') }}</f7-block-title>
-        <f7-list strong inset dividers class="settings-list">
+        <f7-list strong inset dividers class="settings-list slim-list">
             <f7-list-item
                 link="#"
                 class="item-truncate-after-text"
@@ -372,7 +372,7 @@
         </f7-list>
 
         <f7-block-title>{{ tt('AI Clipboard Text Recognition') }}</f7-block-title>
-        <f7-list strong inset dividers class="settings-list">
+        <f7-list strong inset dividers class="settings-list slim-list">
             <f7-list-item>
                 <template #after-title>
                     {{ tt('Always Require Confirmation of Clipboard Content Before Submission') }}
@@ -384,7 +384,7 @@
         </f7-list>
 
         <f7-block-title>{{ tt('AI Image Recognition') }}</f7-block-title>
-        <f7-list strong inset dividers class="settings-list">
+        <f7-list strong inset dividers class="settings-list slim-list">
             <f7-list-item>
                 <template #after-title>
                     {{ tt('Auto Upload AI Recognition Image as Transaction Picture') }}
@@ -396,7 +396,7 @@
         </f7-list>
 
         <f7-block-title>{{ tt('Account List Page') }}</f7-block-title>
-        <f7-list strong inset dividers class="settings-list">
+        <f7-list strong inset dividers class="settings-list slim-list">
             <f7-list-item
                 class="item-truncate-after-text"
                 link="/settings/filter/account?type=accountListTotalAmount"
@@ -467,7 +467,7 @@
         </f7-list>
 
         <f7-block-title>{{ tt('Home Screen Widget') }}</f7-block-title>
-        <f7-list strong inset dividers class="settings-list">
+        <f7-list strong inset dividers class="settings-list slim-list">
             <f7-list-item
                 link="#"
                 @click="addHomeScreenWidget">
@@ -481,7 +481,7 @@
         </f7-list>
 
         <f7-block-title>{{ tt('Exchange Rates Data Page') }}</f7-block-title>
-        <f7-list strong inset dividers class="settings-list">
+        <f7-list strong inset dividers class="settings-list slim-list">
             <f7-list-item
                 link="#"
                 class="item-truncate-after-text"

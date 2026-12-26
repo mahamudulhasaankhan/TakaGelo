@@ -34,7 +34,7 @@
             </f7-list>
         </f7-popover>
 
-        <f7-list strong inset dividers class="tag-item-list margin-top-half skeleton-text" v-if="loading">
+        <f7-list strong inset dividers class="tag-item-list margin-top-half skeleton-text slim-list" v-if="loading">
             <f7-list-item :key="itemIdx" v-for="itemIdx in [ 1, 2, 3 ]">
                 <template #media>
                     <f7-icon class="transaction-tag-icon" f7="number"></f7-icon>
@@ -47,11 +47,11 @@
             </f7-list-item>
         </f7-list>
 
-        <f7-list strong inset dividers class="tag-item-list margin-top-half" v-if="!loading && noAvailableTag && !newTag">
+        <f7-list strong inset dividers class="tag-item-list margin-top-half slim-list" v-if="!loading && noAvailableTag && !newTag">
             <f7-list-item :title="tt('No available tag')"></f7-list-item>
         </f7-list>
 
-        <f7-list strong inset dividers sortable class="tag-item-list margin-top-half"
+        <f7-list strong inset dividers sortable class="tag-item-list margin-top-half slim-list"
                  :sortable-enabled="sortable" @sortable:sort="onSort"
                  v-if="!loading">
             <f7-list-item swipeout
@@ -163,11 +163,11 @@
                     </f7-nav-right>
                 </f7-navbar>
 
-                <f7-list strong inset dividers class="margin-top" v-if="!loading && allTagGroupsWithDefault.length < 2">
+                <f7-list strong inset dividers class="margin-top slim-list" v-if="!loading && allTagGroupsWithDefault.length < 2">
                     <f7-list-item :title="tt('No available tag group')"></f7-list-item>
                 </f7-list>
 
-                <f7-list strong inset dividers class="margin-vertical" v-if="allTagGroupsWithDefault.length >= 2">
+                <f7-list strong inset dividers class="margin-vertical slim-list" v-if="allTagGroupsWithDefault.length >= 2">
                     <template :key="tagGroup.id" v-for="tagGroup in allTagGroupsWithDefault">
                         <f7-list-item checkbox
                                       :title="tagGroup.name"

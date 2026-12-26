@@ -375,10 +375,6 @@ export default defineConfig(() => {
                             },
                             {
                                 name:  'vendor-mobile',
-                                test: /[\\/]node_modules[\\/](dom7|framework7.*|skeleton-elements|swiper|path-to-regexp|ssr-window)[\\/]/i
-                            },
-                            {
-                                name:  'vendor-mobile',
                                 test: id => {
                                     if (/[\\/]node_modules[\\/](dom7|framework7.*|skeleton-elements|swiper|path-to-regexp|ssr-window)[\\/]/i.test(id)) {
                                         return true;
@@ -438,7 +434,7 @@ export default defineConfig(() => {
                         ]
                     }
                 },
-                treeshake: false
+                treeshake: true
             },
         },
         resolve: {

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+    applyBudgetEdit,
     calculateBudgetProgress,
     calculateTodayExpense,
+    formatBudgetInputAmount,
+    getBudgetProgressColor,
+    getMonthElapsedFraction,
+    isMonthEndEstimateReliable,
+    parseBudgetInputAmount,
     rootCategoryId,
     sanitizeMonthlyBudgets,
     type MonthlyBudgets
@@ -94,6 +100,78 @@ describe('calculateTodayExpense', () => {
         ], NOW);
 
         expect(total).toBe(120);
+    });
+});
+
+describe('getBudgetProgressColor', () => {
+    it('is green below 80%, orange 80-99%, red at/over 100%', () => {
+        expect(getBudgetProgressColor(0)).toBe('var(--f7-color-green)');
+        expect(getBudgetProgressColor(79.9)).toBe('var(--f7-color-green)');
+        expect(getBudgetProgressColor(80)).toBe('var(--f7-color-orange)');
+        expect(getBudgetProgressColor(99)).toBe('var(--f7-color-orange)');
+        expect(getBudgetProgressColor(100)).toBe('var(--f7-color-red)');
+        expect(getBudgetProgressColor(150)).toBe('var(--f7-color-red)');
+    });
+});
+
+describe('parseBudgetInputAmount / formatBudgetInputAmount', () => {
+    it('scales by AMOUNT_FACTOR=100 (1000 -> 100000)', () => {
+        expect(parseBudgetInputAmount('1000')).toBe(100000);
+        expect(formatBudgetInputAmount(100000)).toBe('1000');
+    });
+
+    it('accepts comma decimals and thousand groupings', () => {
+        expect(parseBudgetInputAmount('12,5')).toBe(1250);
+        expect(parseBudgetInputAmount('1,000.50')).toBe(100050);
+        expect(parseBudgetInputAmount('1.000,50')).toBe(100050);
+        expect(parseBudgetInputAmount(' 250 ')).toBe(25000);
+    });
+
+    it('treats empty, zero, negative and junk as removal (0)', () => {
+        expect(parseBudgetInputAmount('')).toBe(0);
+        expect(parseBudgetInputAmount(undefined)).toBe(0);
+        expect(parseBudgetInputAmount('0')).toBe(0);
+        expect(parseBudgetInputAmount('-5')).toBe(0);
+        expect(parseBudgetInputAmount('abc')).toBe(0);
+        expect(formatBudgetInputAmount(0)).toBe('');
+        expect(formatBudgetInputAmount(-100)).toBe('');
+    });
+});
+
+describe('applyBudgetEdit (edit sheet save)', () => {
+    const budgets: MonthlyBudgets = { total: 1000, categories: { food: 500 } };
+
+    it('sets and replaces total and category budgets', () => {
+        expect(applyBudgetEdit(budgets, 'total', 2000)).toEqual({ total: 2000, categories: { food: 500 } });
+        expect(applyBudgetEdit(budgets, 'food', 750)).toEqual({ total: 1000, categories: { food: 750 } });
+        expect(applyBudgetEdit(budgets, 'travel', 300)).toEqual({ total: 1000, categories: { food: 500, travel: 300 } });
+    });
+
+    it('removes the budget when the stored amount is 0', () => {
+        expect(applyBudgetEdit(budgets, 'total', 0)).toEqual({ total: 0, categories: { food: 500 } });
+        expect(applyBudgetEdit(budgets, 'food', 0)).toEqual({ total: 1000, categories: {} });
+    });
+
+    it('does not mutate the input', () => {
+        applyBudgetEdit(budgets, 'food', 0);
+        expect(budgets).toEqual({ total: 1000, categories: { food: 500 } });
+    });
+});
+
+describe('month elapsed / estimate reliability', () => {
+    it('computes a clamped elapsed fraction', () => {
+        expect(getMonthElapsedFraction(15, 30)).toBe(0.5);
+        expect(getMonthElapsedFraction(1, 31)).toBeCloseTo(1 / 31);
+        expect(getMonthElapsedFraction(31, 31)).toBe(1);
+        expect(getMonthElapsedFraction(0, 30)).toBe(0);
+        expect(getMonthElapsedFraction(10, 0)).toBe(0);
+    });
+
+    it('hides month-end estimates for the first days of the month', () => {
+        expect(isMonthEndEstimateReliable(1)).toBe(false);
+        expect(isMonthEndEstimateReliable(3)).toBe(false);
+        expect(isMonthEndEstimateReliable(4)).toBe(true);
+        expect(isMonthEndEstimateReliable(28)).toBe(true);
     });
 });
 

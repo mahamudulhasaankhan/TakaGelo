@@ -13,7 +13,7 @@
             </f7-nav-right>
         </f7-navbar>
 
-        <f7-list strong inset dividers class="margin-top-half skeleton-text" v-if="loading">
+        <f7-list strong inset dividers class="margin-top-half skeleton-text slim-list" v-if="loading">
             <f7-list-item title="Template Name"
                           :key="itemIdx" v-for="itemIdx in [ 1, 2, 3 ]">
                 <template #media>
@@ -22,12 +22,12 @@
             </f7-list-item>
         </f7-list>
 
-        <f7-list strong inset dividers class="margin-top-half" v-if="!loading && noAvailableTemplate">
+        <f7-list strong inset dividers class="margin-top-half slim-list" v-if="!loading && noAvailableTemplate">
             <f7-list-item :title="tt('No available template')"
                           :footer="tt('Once you add templates, you can long-press the Add button on the home page to quickly add a new transaction')"></f7-list-item>
         </f7-list>
 
-        <f7-list strong inset dividers sortable class="margin-top-half template-list"
+        <f7-list strong inset dividers sortable class="margin-top-half template-list slim-list"
                  :sortable-enabled="sortable"
                  v-if="!loading"
                  @sortable:sort="onSort">

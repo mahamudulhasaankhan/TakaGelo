@@ -3,7 +3,7 @@
         <f7-list-item group-title v-if="showTitle">
             <small>{{ title || tt('Monthly Budget') }}</small>
         </f7-list-item>
-        <f7-list-item class="item-title-full-line">
+        <f7-list-item class="item-title-full-line" :link="editing || loading ? undefined : '#'" @click="openBudgetPage">
             <template #title>
                 <div class="overview-widget-primary-amount skeleton-text" v-if="loading">0.00 USD</div>
                 <div class="overview-widget-primary-amount" v-else-if="!loading">
@@ -13,7 +13,10 @@
                     <small>{{ tt('Spent this month') }}</small>
                     <small class="margin-inline-start-half text-truncate">{{ formatPercent(progress.totalPercent) }}</small>
                 </div>
-                <f7-progressbar class="margin-top-half" :progress="Math.min(100, progress.totalPercent)" v-if="!loading && progress.totalBudget > 0" />
+                <f7-progressbar class="margin-top-half" :progress="Math.min(100, progress.totalPercent)"
+                                :style="{ '--f7-progressbar-progress-color': getBudgetProgressColor(progress.totalPercent) }"
+                                :aria-label="`${tt('Spent this month')}: ${formatPercent(progress.totalPercent)}`"
+                                v-if="!loading && progress.totalBudget > 0" />
             </template>
         </f7-list-item>
         <f7-list-item class="item-title-full-line" v-if="!loading && progress.categories.length > 0">
@@ -23,7 +26,14 @@
                     <span>{{ categoryName(item.categoryId) }}</span>
                     <span class="margin-inline-start-half text-truncate">{{ formatAmount(item.spent) }} / {{ formatAmount(item.budget) }}</span>
                 </div>
-                <div class="overview-transaction-footer default-text-color display-flex justify-content-space-between margin-top-half" v-if="progress.totalBudget > 0">
+                <div class="overview-transaction-footer default-text-color display-flex justify-content-space-between margin-top-half text-color-gray" v-if="hiddenCategoryCount > 0">
+                    <span>{{ tt('format.misc.moreItems', { count: formatNumberToLocalizedNumeralsWithoutDigitGrouping(hiddenCategoryCount) }) }}</span>
+                </div>
+            </template>
+        </f7-list-item>
+        <f7-list-item class="item-title-full-line" v-if="!loading && progress.totalBudget > 0">
+            <template #footer>
+                <div class="overview-transaction-footer default-text-color display-flex justify-content-space-between">
                     <span>{{ progress.totalRemaining >= 0 ? tt('Remaining') : tt('Over budget') }}</span>
                     <span class="margin-inline-start-half text-truncate">{{ formatAmount(Math.abs(progress.totalRemaining)) }}</span>
                 </div>
@@ -39,18 +49,24 @@ import { useI18n } from '@/locales/helpers.ts';
 import { useBudgetStore } from '@/stores/budget.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 
-import { type BudgetProgress, calculateBudgetProgress } from '@/lib/budget.ts';
+import { type BudgetProgress, calculateBudgetProgress, getBudgetProgressColor } from '@/lib/budget.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import type { JsonRecord } from '@/lib/local/store.ts';
+import { MobileOverviewWidgetNavigationType } from '@/core/overview_layout.ts';
 
 const props = defineProps<{
     loading: boolean;
     title?: string;
     showTitle: boolean;
+    editing?: boolean;
 }>();
 
-const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
+const emit = defineEmits<{
+    (e: 'navigate', type: MobileOverviewWidgetNavigationType, path?: string): void;
+}>();
+
+const { tt, formatAmountToLocalizedNumeralsWithCurrency, formatNumberToLocalizedNumeralsWithoutDigitGrouping } = useI18n();
 
 const budgetStore = useBudgetStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
@@ -62,7 +78,14 @@ const progress = ref<BudgetProgress>({
     totalRemaining: 0,
     categories: []
 });
-const loaded = ref<boolean>(false);
+const hiddenCategoryCount = computed<number>(() => Math.max(0, progress.value.categories.length - 3));
+
+function openBudgetPage(): void {
+    if (props.loading || props.editing) {
+        return;
+    }
+    emit('navigate', MobileOverviewWidgetNavigationType.Url, '/settings/budget');
+}
 
 const categoryParentMap = computed<Record<string, string>>(() => {
     const parentMap: Record<string, string> = {};
@@ -93,7 +116,6 @@ async function refresh(): Promise<void> {
     const transactions: JsonRecord[] = getLocalStore().getAll(COLLECTIONS.transactions);
 
     progress.value = calculateBudgetProgress(budgetStore.budgets, transactions, categoryParentMap.value);
-    loaded.value = true;
 }
 
 onMounted(() => {

@@ -18,7 +18,7 @@
         </div>
 
         <div class="skeleton-text" v-if="loading">
-            <f7-list strong inset dividers sortable class="list-has-group-title account-list margin-vertical"
+            <f7-list strong inset dividers sortable class="list-has-group-title account-list margin-vertical slim-list"
                      :key="listIdx" v-for="listIdx in [ 1, 2, 3 ]">
                 <f7-list-item group-title :sortable="false">
                     <small>
@@ -52,7 +52,7 @@
         <div :key="accountCategory.type"
              v-for="accountCategory in AccountCategory.values(customAccountCategoryOrder)"
              v-show="!loading && ((showHidden && hasAccount(accountCategory, false)) || hasAccount(accountCategory, true))">
-            <f7-list strong inset dividers sortable class="list-has-group-title account-list margin-vertical"
+            <f7-list strong inset dividers sortable class="list-has-group-title account-list margin-vertical slim-list"
                      :sortable-enabled="sortable"
                      v-if="allCategorizedAccountsMap[accountCategory.type]"
                      @sortable:sort="onSort">

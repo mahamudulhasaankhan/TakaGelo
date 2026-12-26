@@ -1,0 +1,26 @@
+// Slim modern list treatment shared by the main list pages: tighter row
+// padding (less bulky/thick rows) without touching form/input lists, which
+// keep their own comfortable touch height.
+.slim-list {
+    --f7-list-item-padding-vertical: 8px;
+    --f7-list-item-padding-horizontal: 14px;
+
+    .item-content {
+        min-height: 0;
+    }
+
+    .item-inner {
+        padding-top: 6px;
+        padding-bottom: 6px;
+    }
+}
+
+.slim-section-title {
+    margin-top: 18px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--f7-list-item-subtitle-text-color);
+}

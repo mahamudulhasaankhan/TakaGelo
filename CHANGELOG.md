@@ -1,5 +1,14 @@
 # TakaGelo Changelog
 
+## v1.2.45
+- Unified Monthly Budget widget and settings with shared green/orange/red progress colors
+- Fixed Monthly Budget widget Remaining row visibility, added "+N more" indicator, and enabled tap-to-open Budget page
+- Fixed Monthly Budget settings stale data on return, replaced hardcoded currency symbol with dynamic currency, and added locale-safe amount parsing
+- Fixed Monthly Expense Progress widget elapsed percentage refresh and guarded early-month forecast estimates
+- Added shared slim modern list styling across Settings, Preferences, Accounts, Categories, Tags, Templates, and Schedules pages
+- Added progress bar accessibility labels (aria-label)
+- Expanded budget unit tests and enabled Vite treeshaking while removing duplicate vendor-mobile chunk config
+
 ## v1.2.44
 - Refined Monthly Budget page UI with slimmer cards, tighter rows, pill-shaped progress bars, tabular numerals, and rounded edit sheet
 

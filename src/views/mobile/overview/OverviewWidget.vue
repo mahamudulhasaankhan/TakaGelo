@@ -30,7 +30,7 @@
                                      :show-title="widget.settings['showTitle'] as boolean"
                                      v-else-if="widget.type === OverviewWidgetType.CurrentMonthExpenseProgress" />
 
-    <monthly-budget-widget :loading="loading" :title="widgetTitle"
+    <monthly-budget-widget :loading="loading" :editing="editing" :title="widgetTitle" @navigate="onNavigate"
                            :show-title="widget.settings['showTitle'] as boolean"
                            v-else-if="widget.type === OverviewWidgetType.MonthlyBudget" />
 

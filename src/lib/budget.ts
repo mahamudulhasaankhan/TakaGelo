@@ -3,6 +3,7 @@
 
 import { TX_EXPENSE, num, str } from './local/adapterHelpers.ts';
 import type { JsonRecord } from './local/store.ts';
+import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
 
 export interface MonthlyBudgets {
     total: number;
@@ -138,6 +139,81 @@ export function calculateTodayExpense(transactions: JsonRecord[], now: Date = ne
     }
 
     return total;
+}
+
+// Shared progress colour: green below 80%, orange 80-99%, red at/over budget.
+export function getBudgetProgressColor(percent: number): string {
+    if (percent >= 100) {
+        return 'var(--f7-color-red)';
+    } else if (percent >= 80) {
+        return 'var(--f7-color-orange)';
+    }
+    return 'var(--f7-color-green)';
+}
+
+// Parse a user-typed budget amount into stored units (amount * AMOUNT_FACTOR).
+// Accepts dot or comma decimals and thousand groupings ("1,000.50", "1.000,50", "1000,5").
+export function parseBudgetInputAmount(text: string | undefined): number {
+    if (!text) {
+        return 0;
+    }
+    let normalized = text.trim().replace(/[\s\u00A0]/g, '');
+    if (!normalized) {
+        return 0;
+    }
+    const lastDot = normalized.lastIndexOf('.');
+    const lastComma = normalized.lastIndexOf(',');
+    if (lastDot >= 0 && lastComma >= 0) {
+        // The last separator is the decimal one; the other is grouping.
+        if (lastComma > lastDot) {
+            normalized = normalized.replaceAll('.', '').replace(',', '.');
+        } else {
+            normalized = normalized.replaceAll(',', '');
+        }
+    } else if (lastComma >= 0) {
+        normalized = normalized.replace(',', '.');
+    }
+    const parsed = Number.parseFloat(normalized);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * AMOUNT_FACTOR) : 0;
+}
+
+export function formatBudgetInputAmount(storedAmount: number): string {
+    if (!Number.isFinite(storedAmount) || storedAmount <= 0) {
+        return '';
+    }
+    return String(storedAmount / AMOUNT_FACTOR);
+}
+
+// Fraction of the current month already elapsed (by whole days), clamped to [0, 1].
+export function getMonthElapsedFraction(dayOfMonth: number, maxDayOfMonth: number): number {
+    if (!Number.isFinite(dayOfMonth) || !Number.isFinite(maxDayOfMonth) || maxDayOfMonth <= 0) {
+        return 0;
+    }
+    return Math.min(1, Math.max(0, dayOfMonth / maxDayOfMonth));
+}
+
+// Month-end forecasts from the first couple of days are wildly inflated
+// (a single purchase on day 1 projects to a full month of it), so only
+// show the estimate once a few days have passed.
+export const MIN_DAY_FOR_MONTH_END_ESTIMATE = 4;
+
+export function isMonthEndEstimateReliable(dayOfMonth: number): boolean {
+    return dayOfMonth >= MIN_DAY_FOR_MONTH_END_ESTIMATE;
+}
+
+// Apply a single edit-sheet save: 'total' replaces the total budget, any other
+// key is a category id -- a stored amount of 0 (empty/zero input) removes it.
+export function applyBudgetEdit(budgets: MonthlyBudgets, key: string, storedAmount: number): MonthlyBudgets {
+    const categories: Record<string, number> = { ...budgets.categories };
+    let total = budgets.total;
+    if (key === 'total') {
+        total = storedAmount;
+    } else if (storedAmount > 0) {
+        categories[key] = storedAmount;
+    } else {
+        delete categories[key];
+    }
+    return sanitizeMonthlyBudgets({ total, categories });
 }
 
 export function sanitizeMonthlyBudgets(value: unknown): MonthlyBudgets {

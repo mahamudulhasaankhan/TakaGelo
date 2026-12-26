@@ -45,7 +45,7 @@
                                             @edit="edit"/>
         </f7-block>
 
-        <f7-list strong inset dividers sortable class="margin-top-half scheduled-transaction-list skeleton-text"
+        <f7-list strong inset dividers sortable class="margin-top-half scheduled-transaction-list skeleton-text slim-list"
                  v-if="loading && (!supportCalendar || !calendarView)">
             <f7-list-item title="Template Name"
                           :key="itemIdx" v-for="itemIdx in [ 1, 2, 3 ]">
@@ -62,11 +62,11 @@
             </f7-list-item>
         </f7-list>
 
-        <f7-list strong inset dividers class="margin-top-half" v-if="!loading && !visibleTemplates.length && (!supportCalendar || !calendarView)">
+        <f7-list strong inset dividers class="margin-top-half slim-list" v-if="!loading && !visibleTemplates.length && (!supportCalendar || !calendarView)">
             <f7-list-item :title="tt('No available scheduled transactions')"></f7-list-item>
         </f7-list>
 
-        <f7-list strong inset dividers sortable class="margin-top-half scheduled-transaction-list"
+        <f7-list strong inset dividers sortable class="margin-top-half scheduled-transaction-list slim-list"
                  :sortable-enabled="sortable"
                  v-if="!loading && (!supportCalendar || !calendarView)"
                  @sortable:sort="onSort">

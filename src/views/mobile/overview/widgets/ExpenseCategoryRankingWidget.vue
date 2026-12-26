@@ -63,7 +63,7 @@
                 <template #inner-end>
                     <div class="statistics-item-end">
                         <div class="statistics-percent-line">
-                            <f7-progressbar :progress="item.percent >= 0 ? item.percent : 0" :style="{ '--f7-progressbar-progress-color': (item.color ? getCategoryDisplayColor(item.color) : '') } "></f7-progressbar>
+                            <f7-progressbar :progress="item.percent >= 0 ? item.percent : 0" :style="{ '--f7-progressbar-progress-color': (item.color ? getCategoryDisplayColor(item.color) : '') }" :aria-label="`${item.name}: ${item.percent >= 0 ? formatPercentToLocalizedNumerals(item.percent, 2, '<0.01') : ''}`"></f7-progressbar>
                         </div>
                     </div>
                 </template>

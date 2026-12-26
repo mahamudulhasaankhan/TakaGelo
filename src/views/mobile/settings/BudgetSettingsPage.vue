@@ -1,12 +1,12 @@
 <template>
-    <f7-page class="budget-page">
+    <f7-page class="budget-page" @page:beforein="onPageBeforeIn">
         <f7-navbar>
             <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="tt('Monthly Budget')"></f7-nav-title>
         </f7-navbar>
 
         <f7-block-title>{{ tt('Total Monthly Budget') }}</f7-block-title>
-        <f7-list strong inset dividers class="budget-list">
+        <f7-list strong inset dividers class="budget-list slim-list">
             <f7-list-item
                 link="#"
                 no-chevron
@@ -23,7 +23,7 @@
                 </template>
                 <template #inner v-if="progress.totalBudget > 0">
                     <div class="width-100 budget-row-progress">
-                        <div class="budget-progress-track">
+                        <div class="budget-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(Math.min(100, progress.totalPercent))" :aria-label="`${tt('Spent this month')}: ${formatPercent(progress.totalPercent)}`">
                             <div
                                 class="budget-progress-fill"
                                 :style="{ width: `${Math.min(100, progress.totalPercent)}%`, background: progressBarColor(progress.totalPercent) }"
@@ -41,7 +41,7 @@
         </f7-list>
 
         <f7-block-title>{{ tt('Category Budgets') }}</f7-block-title>
-        <f7-list strong inset dividers class="budget-list" v-if="expenseCategories.length > 0">
+        <f7-list strong inset dividers class="budget-list slim-list" v-if="expenseCategories.length > 0">
             <f7-list-item
                 v-for="category in expenseCategories"
                 :key="category.id"
@@ -60,7 +60,7 @@
                 </template>
                 <template #inner v-if="getCategoryProgress(category.id)">
                     <div class="width-100 budget-row-progress">
-                        <div class="budget-progress-track">
+                        <div class="budget-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(Math.min(100, getCategoryProgress(category.id)?.percent ?? 0))" :aria-label="`${category.name}: ${formatPercent(getCategoryProgress(category.id)?.percent ?? 0)}`">
                             <div
                                 class="budget-progress-fill"
                                 :style="{ width: `${Math.min(100, getCategoryProgress(category.id)?.percent ?? 0)}%`, background: progressBarColor(getCategoryProgress(category.id)?.percent ?? 0) }"
@@ -113,7 +113,7 @@
                         @keyup.enter="saveEditor"
                     >
                         <template #media>
-                            <span class="budget-currency-symbol">৳</span>
+                            <span class="budget-currency-symbol">{{ currencySymbol }}</span>
                         </template>
                     </f7-list-input>
                 </f7-list>
@@ -133,11 +133,11 @@ import { useI18n } from '@/locales/helpers.ts';
 
 import { useBudgetStore } from '@/stores/budget.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
+import { useUserStore } from '@/stores/user.ts';
 
 import { CategoryType } from '@/core/category.ts';
-import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
 
-import { type CategoryBudgetProgress, type MonthlyBudgets, calculateBudgetProgress } from '@/lib/budget.ts';
+import { type CategoryBudgetProgress, type MonthlyBudgets, applyBudgetEdit, calculateBudgetProgress, formatBudgetInputAmount, getBudgetProgressColor, parseBudgetInputAmount } from '@/lib/budget.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import type { JsonRecord } from '@/lib/local/store.ts';
@@ -147,10 +147,11 @@ defineProps<{
     f7router: Router.Router;
 }>();
 
-const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
+const { tt, formatAmountToLocalizedNumeralsWithCurrency, getAmountPrependAndAppendText, parseAmountFromLocalizedNumerals } = useI18n();
 
 const budgetStore = useBudgetStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
+const userStore = useUserStore();
 
 const savedBudgets = ref<MonthlyBudgets>({ total: 0, categories: {} });
 const transactions = ref<JsonRecord[]>([]);
@@ -193,24 +194,29 @@ function formatPercent(percent: number): string {
 }
 
 function progressBarColor(percent: number): string {
-    if (percent >= 100) {
-        return 'var(--f7-color-red)';
-    } else if (percent >= 80) {
-        return 'var(--f7-color-orange)';
-    }
-    return 'var(--f7-color-green)';
+    return getBudgetProgressColor(percent);
 }
 
+const currencySymbol = computed<string>(() => {
+    const text = getAmountPrependAndAppendText(userStore.currentUserDefaultCurrency, true);
+    return text?.prependText ?? text?.appendText ?? userStore.currentUserDefaultCurrency;
+});
+
 function parseAmount(text: string | undefined): number {
-    const parsed = Number.parseFloat(text ?? '');
-    return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * AMOUNT_FACTOR) : 0;
+    if (!text) {
+        return 0;
+    }
+    // Western digits: dot/comma-safe pure parser (number inputs emit ".").
+    if (/^[0-9.,\s]+$/.test(text.trim())) {
+        return parseBudgetInputAmount(text);
+    }
+    // Localized numerals (e.g. Eastern Arabic digits) via the locale parser.
+    const localized = parseAmountFromLocalizedNumerals(text);
+    return localized > 0 ? localized : 0;
 }
 
 function formatInputAmount(storedAmount: number): string {
-    if (storedAmount <= 0) {
-        return '';
-    }
-    return String(storedAmount / AMOUNT_FACTOR);
+    return formatBudgetInputAmount(storedAmount);
 }
 
 function openEditor(key: string, title: string, currentStoredAmount: number): void {
@@ -229,29 +235,14 @@ function cancelEditor(): void {
 }
 
 async function saveEditor(): Promise<void> {
-    const amount = parseAmount(editorValue.value);
-    const nextCategories: Record<string, number> = { ...savedBudgets.value.categories };
-    let nextTotal = savedBudgets.value.total;
-
-    if (editorKey.value === 'total') {
-        nextTotal = amount;
-    } else if (amount > 0) {
-        nextCategories[editorKey.value] = amount;
-    } else {
-        delete nextCategories[editorKey.value];
-    }
-
-    savedBudgets.value = {
-        total: nextTotal,
-        categories: nextCategories
-    };
+    savedBudgets.value = applyBudgetEdit(savedBudgets.value, editorKey.value, parseAmount(editorValue.value));
     editorOpen.value = false;
 
     await budgetStore.saveBudgets(savedBudgets.value);
     void syncHomeWidgetSummary();
 }
 
-onMounted(async () => {
+async function loadData(): Promise<void> {
     await Promise.all([
         transactionCategoriesStore.loadAllCategories({ force: false }),
         budgetStore.loadBudgets()
@@ -262,7 +253,17 @@ onMounted(async () => {
         categories: { ...budgetStore.budgets.categories }
     };
     transactions.value = getLocalStore().getAll(COLLECTIONS.transactions);
+}
+
+onMounted(() => {
+    void loadData();
 });
+
+// Framework7 caches pages, so onMounted does not re-run when returning
+// here after adding/editing transactions. Reload on every entry.
+function onPageBeforeIn(): void {
+    void loadData();
+}
 </script>
 
 <style>
