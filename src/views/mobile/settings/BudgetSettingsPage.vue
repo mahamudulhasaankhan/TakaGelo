@@ -88,38 +88,44 @@
             class="budget-edit-sheet"
             style="height: auto"
             swipe-to-close
+            swipe-handler=".swipe-handler"
             :opened="editorOpen"
+            @sheet:open="onSheetOpen"
             @sheet:closed="closeEditor"
         >
-            <f7-toolbar>
-                <div class="left">
-                    <f7-link @click="cancelEditor">{{ tt('Cancel') }}</f7-link>
+            <div class="swipe-handler"></div>
+            <f7-page-content class="margin-top no-padding-top">
+                <div class="display-flex padding justify-content-space-between align-items-center">
+                    <div class="budget-sheet-action">
+                        <f7-link @click="cancelEditor">{{ tt('Cancel') }}</f7-link>
+                    </div>
+                    <div class="budget-sheet-title">{{ editorTitle }}</div>
+                    <div class="budget-sheet-action text-align-right">
+                        <f7-link strong @click="saveEditor">{{ tt('Save') }}</f7-link>
+                    </div>
                 </div>
-                <div class="center budget-sheet-title">{{ editorTitle }}</div>
-                <div class="right">
-                    <f7-link strong @click="saveEditor">{{ tt('Save') }}</f7-link>
+                <div class="padding-horizontal budget-sheet-body">
+                    <f7-list class="no-margin">
+                        <f7-list-input
+                            type="number"
+                            inputmode="decimal"
+                            min="0"
+                            outline
+                            clear-button
+                            :label="tt('Budget Amount')"
+                            :placeholder="tt('0')"
+                            v-model:value="editorValue"
+                            @keyup.enter="saveEditor"
+                        >
+                            <template #media>
+                                <span class="budget-currency-symbol">{{ currencySymbol }}</span>
+                            </template>
+                        </f7-list-input>
+                    </f7-list>
+                    <p class="text-color-gray no-margin-top margin-bottom-half" style="font-size: 13px">
+                        {{ tt('Leave empty or enter 0 to remove this budget.') }}
+                    </p>
                 </div>
-            </f7-toolbar>
-            <f7-page-content class="padding">
-                <f7-list strong inset dividers class="no-margin-top margin-bottom-half">
-                    <f7-list-input
-                        type="number"
-                        inputmode="decimal"
-                        min="0"
-                        clear-button
-                        :label="tt('Budget Amount')"
-                        :placeholder="tt('0')"
-                        v-model:value="editorValue"
-                        @keyup.enter="saveEditor"
-                    >
-                        <template #media>
-                            <span class="budget-currency-symbol">{{ currencySymbol }}</span>
-                        </template>
-                    </f7-list-input>
-                </f7-list>
-                <p class="text-color-gray no-margin-top margin-bottom-half" style="font-size: 13px">
-                    {{ tt('Leave empty or enter 0 to remove this budget.') }}
-                </p>
             </f7-page-content>
         </f7-sheet>
     </f7-page>
@@ -230,6 +236,14 @@ function closeEditor(): void {
     editorOpen.value = false;
 }
 
+// Sheet opens with the amount field focused (after the slide-up animation)
+// so the keyboard is ready without an extra tap.
+function onSheetOpen(): void {
+    setTimeout(() => {
+        document.querySelector<HTMLInputElement>('.budget-edit-sheet input')?.focus();
+    }, 350);
+}
+
 function cancelEditor(): void {
     editorOpen.value = false;
 }
@@ -292,6 +306,17 @@ function onPageBeforeIn(): void {
     padding-top: 6px;
     padding-bottom: 6px;
 }
+/* Footer slot renders inside .item-title (non-media list), which otherwise
+   shrink-wraps to the header text -- force it (and the footer/progress)
+   to the full row width so the progress bar spans the whole row. */
+.budget-page .budget-list .item-title {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+}
+.budget-page .budget-list .item-footer {
+    width: 100%;
+}
 .budget-row-header {
     display: flex;
     align-items: baseline;
@@ -350,13 +375,25 @@ function onPageBeforeIn(): void {
     border-radius: 18px 18px 0 0;
     overflow: hidden;
 }
+.budget-sheet-action {
+    flex: 0 0 72px;
+}
+.budget-sheet-action .link {
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
 .budget-sheet-title {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
     font-weight: 600;
     font-size: 15px;
-    max-width: 52%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+.budget-edit-sheet .budget-sheet-body {
+    padding-bottom: calc(16px + var(--f7-safe-area-bottom, 0px));
 }
 .budget-currency-symbol {
     font-size: 16px;

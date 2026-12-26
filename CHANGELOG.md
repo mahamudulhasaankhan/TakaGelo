@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.48
+- Fixed Monthly Budget progress bar displaying at half width instead of full card width
+- Redesigned Monthly Budget edit sheet with balanced Cancel/Title/Save header, swipe handle, outline amount input, safe-area padding, and auto-focus
+
 ## v1.2.47
 - Fixed HTTP 404 errors during in-app update downloads by verifying the published GitHub Release APK exists before showing Update Available
 
