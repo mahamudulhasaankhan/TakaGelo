@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.52
+- Updated all app icons using dedicated shapes: rounded-square squircle for in-app/web logos, full-bleed square for Android adaptive/launcher icons, and circular artwork for round launcher icons
+- Matched Android adaptive icon background color (`#325750`) to the emerald leather texture
+
 ## v1.2.51
 - Unified the new emerald-and-gold TakaGelo app icon across Android launcher icons (all densities, round and adaptive), Lock screen, Welcome page, setup popup, PWA icons, and favicon
 - Removed the default Capacitor placeholder launcher icon and updated adaptive icon background color to match the new logo
