@@ -36,6 +36,36 @@ date, tester.
 - [ ] Settings → Application Lock → Device Screen Lock (biometric/PIN): app locks on relaunch
 - [ ] App PIN lock (if used): wrong PIN is rejected, correct PIN unlocks
 
+## F. Voice input
+
+- [ ] Add Transaction → tap amount → mic button visible; first tap shows the
+      voice disclosure dialog; OK starts listening, Cancel does not
+- [ ] Say "৮০ টাকা লাঞ্চ" (or English equivalent): amount fills in the pad;
+      closing the pad shows amount 80, comment set, and (new transaction)
+      type/category applied
+- [ ] Say something without an amount: toast shows and nothing changes
+- [ ] Deny microphone permission: error toast, keyboard entry still works
+- [ ] Transfer: destination amount pad mic fills destination amount only
+- [ ] Home center-button mic mode and SpeechRecognitionSheet still work
+- [ ] Other pads (Account balance, Budget, filters, exchange rate) show the
+      hide (⌄) button but no mic button
+- [ ] Hide (⌄) button closes the keypad in one tap on every pad
+
+## G. Monthly budget
+
+- [ ] Settings → Monthly Budget: Total Budget row is not tappable/editable
+- [ ] Set two category budgets (e.g. 500 + 300): Total shows 800
+      (spent / 800, progress bar matches)
+- [ ] Edit a category budget via the custom number pad: total updates
+- [ ] Delete a category budget (0): total drops by that amount
+- [ ] Add an expense in an unbudgeted category: total percent unchanged,
+      category rows unchanged, month expense elsewhere still counts it
+- [ ] Home Monthly Budget widget and Android home-screen widget show the
+      same derived total; kill app, change device date past midnight:
+      widget month figures reset (date-change receiver)
+- [ ] Account with a foreign currency: budget progress converts amounts
+      (or falls back to raw amounts when no rate is available)
+
 ## E. Upgrade path (critical)
 
 - [ ] Install the previous release, add some data, then install the new APK over it (no uninstall)

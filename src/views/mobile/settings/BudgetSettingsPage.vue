@@ -12,7 +12,7 @@
                     <div class="budget-row-header">
                         <span class="budget-row-name">{{ tt('Total Budget') }}</span>
                         <span v-if="progress.totalBudget > 0" class="budget-row-summary">
-                            {{ formatAmount(progress.totalSpent) }} / {{ formatAmount(progress.totalBudget) }}
+                            {{ formatAmount(progress.budgetedSpent) }} / {{ formatAmount(progress.totalBudget) }}
                         </span>
                         <span v-else class="budget-row-placeholder">{{ tt('Sum of category budgets') }}</span>
                     </div>
@@ -86,7 +86,6 @@
             swipe-to-close
             swipe-handler=".swipe-handler"
             :opened="editorOpen"
-            @sheet:open="onSheetOpen"
             @sheet:closed="closeEditor"
         >
             <div class="swipe-handler"></div>
@@ -102,22 +101,19 @@
                 </div>
                 <div class="padding-horizontal budget-sheet-body">
                     <f7-list class="no-margin">
-                        <f7-list-input
-                            type="number"
-                            inputmode="decimal"
-                            min="0"
-                            outline
-                            clear-button
-                            :label="tt('Budget Amount')"
-                            :placeholder="tt('0')"
-                            v-model:value="editorValue"
-                            @keyup.enter="saveEditor"
-                        >
-                            <template #media>
-                                <span class="budget-currency-symbol">{{ currencySymbol }}</span>
-                            </template>
-                        </f7-list-input>
+                        <f7-list-item
+                            link="#"
+                            no-chevron
+                            :header="tt('Budget Amount')"
+                            :title="formatAmount(editorAmount)"
+                            @click="showEditorPad = true"
+                        ></f7-list-item>
                     </f7-list>
+                    <number-pad-sheet :min-value="0"
+                                      :currency="userStore.currentUserDefaultCurrency"
+                                      v-model:show="showEditorPad"
+                                      v-model="editorAmount"
+                    ></number-pad-sheet>
                     <p class="text-color-gray no-margin-top margin-bottom-half" style="font-size: 13px">
                         {{ tt('Leave empty or enter 0 to remove this budget.') }}
                     </p>
@@ -136,10 +132,12 @@ import { useI18n } from '@/locales/helpers.ts';
 import { useBudgetStore } from '@/stores/budget.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import { useUserStore } from '@/stores/user.ts';
+import { useAccountsStore } from '@/stores/account.ts';
+import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
 
 import { CategoryType } from '@/core/category.ts';
 
-import { type CategoryBudgetProgress, type MonthlyBudgets, applyBudgetEdit, calculateBudgetProgress, formatBudgetInputAmount, getBudgetProgressColor, parseBudgetInputAmount } from '@/lib/budget.ts';
+import { type CategoryBudgetProgress, type MonthlyBudgets, applyBudgetEdit, calculateBudgetProgress, createBudgetAmountConverter, getBudgetProgressColor } from '@/lib/budget.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import type { JsonRecord } from '@/lib/local/store.ts';
@@ -149,11 +147,13 @@ defineProps<{
     f7router: Router.Router;
 }>();
 
-const { tt, formatAmountToLocalizedNumeralsWithCurrency, getAmountPrependAndAppendText, parseAmountFromLocalizedNumerals } = useI18n();
+const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
 
 const budgetStore = useBudgetStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
 const userStore = useUserStore();
+const accountsStore = useAccountsStore();
+const exchangeRatesStore = useExchangeRatesStore();
 
 const savedBudgets = ref<MonthlyBudgets>({ total: 0, categories: {} });
 const transactions = ref<JsonRecord[]>([]);
@@ -161,7 +161,8 @@ const transactions = ref<JsonRecord[]>([]);
 const editorOpen = ref<boolean>(false);
 const editorKey = ref<string>('total');
 const editorTitle = ref<string>('');
-const editorValue = ref<string>('');
+const editorAmount = ref<number>(0);
+const showEditorPad = ref<boolean>(false);
 
 const expenseCategories = computed(() => transactionCategoriesStore.allTransactionCategories[CategoryType.Expense] ?? []);
 
@@ -173,7 +174,14 @@ const categoryParentMap = computed<Record<string, string>>(() => {
     return parentMap;
 });
 
-const progress = computed(() => calculateBudgetProgress(savedBudgets.value, transactions.value, categoryParentMap.value));
+const budgetAmountConverter = computed(() => createBudgetAmountConverter({
+    defaultCurrency: userStore.currentUserDefaultCurrency,
+    getAccountCurrency: (accountId) => accountsStore.allAccountsMap[accountId]?.currency,
+    convert: (amount, fromCurrency, toCurrency) =>
+        exchangeRatesStore.getExchangedAmount(parseBigDecimal(amount), fromCurrency, toCurrency)?.truncate().toSafeIntegerNumber() ?? null
+}));
+
+const progress = computed(() => calculateBudgetProgress(savedBudgets.value, transactions.value, categoryParentMap.value, new Date(), budgetAmountConverter.value));
 
 const categoryProgressById = computed<Record<string, CategoryBudgetProgress>>(() => {
     const result: Record<string, CategoryBudgetProgress> = {};
@@ -199,45 +207,16 @@ function progressBarColor(percent: number): string {
     return getBudgetProgressColor(percent);
 }
 
-const currencySymbol = computed<string>(() => {
-    const text = getAmountPrependAndAppendText(userStore.currentUserDefaultCurrency, true);
-    return text?.prependText ?? text?.appendText ?? userStore.currentUserDefaultCurrency;
-});
-
-function parseAmount(text: string | undefined): number {
-    if (!text) {
-        return 0;
-    }
-    // Western digits: dot/comma-safe pure parser (number inputs emit ".").
-    if (/^[0-9.,\s]+$/.test(text.trim())) {
-        return parseBudgetInputAmount(text);
-    }
-    // Localized numerals (e.g. Eastern Arabic digits) via the locale parser.
-    const localized = parseAmountFromLocalizedNumerals(text);
-    return localized > 0 ? localized : 0;
-}
-
-function formatInputAmount(storedAmount: number): string {
-    return formatBudgetInputAmount(storedAmount);
-}
-
 function openEditor(key: string, title: string, currentStoredAmount: number): void {
     editorKey.value = key;
     editorTitle.value = title;
-    editorValue.value = formatInputAmount(currentStoredAmount);
+    editorAmount.value = currentStoredAmount;
     editorOpen.value = true;
 }
 
 function closeEditor(): void {
+    showEditorPad.value = false;
     editorOpen.value = false;
-}
-
-// Sheet opens with the amount field focused (after the slide-up animation)
-// so the keyboard is ready without an extra tap.
-function onSheetOpen(): void {
-    setTimeout(() => {
-        document.querySelector<HTMLInputElement>('.budget-edit-sheet input')?.focus();
-    }, 350);
 }
 
 function cancelEditor(): void {
@@ -245,7 +224,7 @@ function cancelEditor(): void {
 }
 
 async function saveEditor(): Promise<void> {
-    savedBudgets.value = applyBudgetEdit(savedBudgets.value, editorKey.value, parseAmount(editorValue.value));
+    savedBudgets.value = applyBudgetEdit(savedBudgets.value, editorKey.value, editorAmount.value);
     editorOpen.value = false;
 
     await budgetStore.saveBudgets(savedBudgets.value);
@@ -390,10 +369,5 @@ function onPageBeforeIn(): void {
 }
 .budget-edit-sheet .budget-sheet-body {
     padding-bottom: calc(16px + var(--f7-safe-area-bottom, 0px));
-}
-.budget-currency-symbol {
-    font-size: 16px;
-    font-weight: 600;
-    opacity: 0.75;
 }
 </style>

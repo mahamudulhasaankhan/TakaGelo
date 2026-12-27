@@ -5,6 +5,7 @@ import {
     calculateBudgetProgress,
     calculateTotalBudget,
     calculateTodayExpense,
+    createBudgetAmountConverter,
     formatBudgetInputAmount,
     getBudgetProgressColor,
     getMonthElapsedFraction,
@@ -97,6 +98,57 @@ describe('calculateBudgetProgress', () => {
 
         expect(progress.totalPercent).toBe(0);
         expect(progress.categories).toEqual([]);
+        expect(progress.totalSpent).toBe(100);
+        expect(progress.budgetedSpent).toBe(0);
+    });
+
+    it('bases percent and remaining on budgeted categories only', () => {
+        const progress = calculateBudgetProgress(budgets, [
+            tx({ sourceAmount: 200 }),
+            tx({ categoryId: 'travel', sourceAmount: 300 })
+        ], {}, NOW);
+
+        expect(progress.totalSpent).toBe(500);
+        expect(progress.budgetedSpent).toBe(200);
+        expect(progress.totalPercent).toBe(40);
+        expect(progress.totalRemaining).toBe(300);
+    });
+
+    it('converts foreign-currency amounts when a converter is supplied', () => {
+        const convertAmount = createBudgetAmountConverter({
+            defaultCurrency: 'BDT',
+            getAccountCurrency: (accountId) => accountId === 'usd-account' ? 'USD' : 'BDT',
+            convert: (amount, fromCurrency) => fromCurrency === 'USD' ? amount * 2 : null
+        });
+
+        const progress = calculateBudgetProgress(
+            budgets,
+            [tx({ sourceAccountId: 'usd-account', sourceAmount: 100 })],
+            {},
+            NOW,
+            convertAmount
+        );
+
+        expect(progress.totalSpent).toBe(200);
+        expect(progress.budgetedSpent).toBe(200);
+        expect(progress.categories[0]?.spent).toBe(200);
+    });
+
+    it('falls back to the raw amount when no exchange rate is available', () => {
+        const convertAmount = createBudgetAmountConverter({
+            defaultCurrency: 'BDT',
+            getAccountCurrency: () => 'USD',
+            convert: () => null
+        });
+
+        const progress = calculateBudgetProgress(
+            budgets,
+            [tx({ sourceAccountId: 'usd-account', sourceAmount: 100 })],
+            {},
+            NOW,
+            convertAmount
+        );
+
         expect(progress.totalSpent).toBe(100);
     });
 });

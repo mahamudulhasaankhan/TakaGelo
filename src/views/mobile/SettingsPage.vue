@@ -55,6 +55,9 @@
                                            v-model:show="showCenterButtonPopup"
                                            v-model="currentCenterButtonAction">
                 </list-item-selection-popup>
+                <template #footer>
+                    <span>{{ tt('Center Voice opens a full-sentence entry form; the amount pad mic fills the current form in place.') }}</span>
+                </template>
             </f7-list-item>
             <f7-list-item :title="tt('Statistics Settings')" link="/statistic/settings"></f7-list-item>
             <f7-list-item :title="tt('Settings Sync')" link="/settings/sync"></f7-list-item>
@@ -125,9 +128,9 @@ const showThemePopup = ref<boolean>(false);
 const showCenterButtonPopup = ref<boolean>(false);
 
 const allCenterButtonActions = computed<{ name: string; value: CenterButtonAction }[]>(() => [
-    { name: tt('Add Transaction (+)'), value: 'add' },
-    { name: tt('Speech Recognition (Mic)'), value: 'mic' },
-    { name: tt('Quick Text Entry (Keyboard)'), value: 'keyboard' }
+    { name: tt('Center: Add Transaction (+)'), value: 'add' },
+    { name: tt('Center: Voice Full Entry (Mic)'), value: 'mic' },
+    { name: tt('Center: Quick Text Entry'), value: 'keyboard' }
 ]);
 
 const currentCenterButtonAction = computed<CenterButtonAction>({

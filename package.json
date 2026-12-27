@@ -1,6 +1,6 @@
 {
   "name": "TakaGelo",
-  "version": "1.2.53",
+  "version": "1.2.54",
   "private": true,
   "repository": {
     "type": "git",
@@ -65,11 +65,13 @@
     "@types/node": "26.6.12",
     "@vitejs/plugin-vue": "6.1.2",
     "@vue/eslint-config-typescript": "14.9.0",
+    "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "0.9.1",
     "cross-env": "10.1.0",
     "eslint": "10.17.0",
     "eslint-plugin-vue": "10.14.0",
     "git-rev-sync": "3.0.2",
+    "happy-dom": "^21.0.4",
     "postcss-preset-env": "11.6.3",
     "sass": "2.3.0",
     "terser": "5.51.4",

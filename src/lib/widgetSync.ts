@@ -6,10 +6,13 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 
-import { calculateBudgetProgress, calculateTodayExpense, sanitizeMonthlyBudgets } from './budget.ts';
+import { calculateBudgetProgress, calculateTodayExpense, createBudgetAmountConverter, sanitizeMonthlyBudgets, type BudgetAmountConverter } from './budget.ts';
 import { COLLECTIONS, getLocalStore } from './local/adapter.ts';
 import { accountOutput } from './local/adapterOutputs.ts';
-import { num } from './local/adapterHelpers.ts';
+import { num, str } from './local/adapterHelpers.ts';
+import { parseBigDecimal } from '@/lib/numeral.ts';
+import { useUserStore } from '@/stores/user.ts';
+import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
 import logger from './logger.ts';
 
 // Access the native AppUpdate plugin directly (same pattern as
@@ -59,7 +62,30 @@ export function buildHomeWidgetSummary(now: Date = new Date()): HomeWidgetSummar
     const store = getLocalStore();
     const transactions = store.getAll(COLLECTIONS.transactions);
     const budgets = sanitizeMonthlyBudgets(store.getKv<unknown>(BUDGETS_KV_KEY));
-    const progress = calculateBudgetProgress(budgets, transactions, {}, now);
+
+    let convertAmount: BudgetAmountConverter | undefined;
+
+    try {
+        const userStore = useUserStore();
+        const exchangeRatesStore = useExchangeRatesStore();
+        const currencyByAccountId = new Map<string, string>();
+
+        for (const account of store.getAll(COLLECTIONS.accounts)) {
+            currencyByAccountId.set(str(account['id']), str(account['currency']));
+        }
+
+        convertAmount = createBudgetAmountConverter({
+            defaultCurrency: userStore.currentUserDefaultCurrency,
+            getAccountCurrency: (accountId) => currencyByAccountId.get(accountId),
+            convert: (amount, fromCurrency, toCurrency) =>
+                exchangeRatesStore.getExchangedAmount(parseBigDecimal(amount), fromCurrency, toCurrency)?.truncate().toSafeIntegerNumber() ?? null
+        });
+    } catch {
+        // No active Pinia (e.g. unit contexts): fall back to unconverted amounts.
+        convertAmount = undefined;
+    }
+
+    const progress = calculateBudgetProgress(budgets, transactions, {}, now, convertAmount);
 
     let totalBalance = 0;
     for (const account of store.getAll(COLLECTIONS.accounts)) {

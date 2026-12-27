@@ -12,7 +12,7 @@
                 <span>{{ voiceInterim || tt('speechRecognition.listening') }}</span>
             </div>
             <div class="numpad-values" @click="onDisplayValueClick">
-                <span id="numpad-value" class="numpad-value" :class="currentDisplayNumClass">{{ currentDisplay }}</span>
+                <span :id="`numpad-value-${sheetInstanceId}`" class="numpad-value" :class="currentDisplayNumClass">{{ currentDisplay }}</span>
                 <div class="numpad-value-actions">
                     <f7-button round class="numpad-value-action" :class="{ 'numpad-voice-listening': voiceListening }"
                                :icon-f7="voiceListening ? 'stop_fill' : 'mic_fill'"
@@ -23,7 +23,7 @@
                 </div>
             </div>
 
-            <f7-popover class="paste-context-menu-popover" target-el="#numpad-value"
+            <f7-popover class="paste-context-menu-popover" :target-el="`#numpad-value-${sheetInstanceId}`"
                         v-model:opened="showPastePopover">
                 <f7-list class="paste-context-menu">
                     <f7-list-item link="#" no-chevron popover-close
@@ -92,7 +92,7 @@ import { type BigDecimal, NumeralSystem } from '@/core/numeral.ts';
 import { ALL_CURRENCIES } from '@/consts/currency.ts';
 import { isNumber } from '@/lib/common.ts';
 import { parseBigDecimal, isBigDecimal } from '@/lib/numeral.ts';
-import { speechService, BENGALI_BD } from '@/lib/speech.ts';
+import { speechService, BENGALI_BD, hasSeenVoiceDisclosure, markVoiceDisclosureSeen } from '@/lib/speech.ts';
 import { parseBanglaVoiceTransaction, type ParsedVoiceTransaction } from '@/lib/local/voiceParser.ts';
 import logger from '@/lib/logger.ts';
 
@@ -123,7 +123,7 @@ const {
     formatAmountToWesternArabicNumeralsWithoutDigitGrouping,
     appendDigitGroupingSymbolAndDecimalSeparator
 } = useI18n();
-const { showToast } = useI18nUIComponents();
+const { showToast, showConfirm } = useI18nUIComponents();
 
 const isSupportClipboard = !!navigator.clipboard;
 const sheetInstanceId = `numpad-${Math.random().toString(36).slice(2, 10)}`;
@@ -395,11 +395,14 @@ function stopVoiceListening(): void {
     void speechService.stop();
 }
 
+const voiceUnsubscribers: Array<() => void> = [];
+
 function cleanupVoice(): void {
     voiceListening.value = false;
     voiceInterim.value = '';
+    voiceUnsubscribers.forEach((unsubscribe) => unsubscribe());
+    voiceUnsubscribers.length = 0;
     void speechService.stop();
-    void speechService.removeAll();
 }
 
 async function toggleVoice(): Promise<void> {
@@ -408,6 +411,18 @@ async function toggleVoice(): Promise<void> {
         return;
     }
 
+    if (!hasSeenVoiceDisclosure()) {
+        showConfirm('speechRecognition.disclosure', () => {
+            markVoiceDisclosureSeen();
+            void startVoiceListening();
+        });
+        return;
+    }
+
+    await startVoiceListening();
+}
+
+async function startVoiceListening(): Promise<void> {
     voiceInterim.value = '';
 
     try {
@@ -418,22 +433,22 @@ async function toggleVoice(): Promise<void> {
             return;
         }
 
-        speechService.onResult((r) => {
+        voiceUnsubscribers.push(speechService.onResult((r) => {
             voiceInterim.value = r.text;
 
             if (r.isFinal) {
                 voiceListening.value = false;
                 applyVoiceText(r.text);
             }
-        });
-        speechService.onState((s) => {
+        }));
+        voiceUnsubscribers.push(speechService.onState((s) => {
             voiceListening.value = s === 'listening';
-        });
-        speechService.onError((error) => {
+        }));
+        voiceUnsubscribers.push(speechService.onError((error) => {
             voiceListening.value = false;
             logger.error('voice recognition failed', error);
             showToast(tt('speechRecognition.startFailed'));
-        });
+        }));
 
         voiceListening.value = true;
         await speechService.start(BENGALI_BD);

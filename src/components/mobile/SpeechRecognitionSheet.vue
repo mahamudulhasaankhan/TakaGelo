@@ -42,8 +42,9 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { speechService, BENGALI_BD } from '@/lib/speech.ts';
+import { speechService, BENGALI_BD, hasSeenVoiceDisclosure, markVoiceDisclosureSeen } from '@/lib/speech.ts';
 import { useI18n } from '@/locales/helpers.ts';
+import { useI18nUIComponents } from '@/lib/ui/mobile.ts';
 import logger from '@/lib/logger.ts';
 
 const props = defineProps<{
@@ -56,6 +57,14 @@ const emit = defineEmits<{
 }>();
 
 const { tt } = useI18n();
+const { showConfirm } = useI18nUIComponents();
+
+const unsubscribers: Array<() => void> = [];
+
+function unsubscribeAll(): void {
+    unsubscribers.forEach((unsubscribe) => unsubscribe());
+    unsubscribers.length = 0;
+}
 
 const transcript = ref<string>('');
 const error = ref<string>('');
@@ -68,19 +77,28 @@ async function toggleListening(): Promise<void> {
     error.value = '';
     if (listening.value) {
         await speechService.stop();
+    } else if (!hasSeenVoiceDisclosure()) {
+        showConfirm('speechRecognition.disclosure', () => {
+            markVoiceDisclosureSeen();
+            void startListening();
+        });
     } else {
-        try {
-            transcript.value = '';
-            const granted = await speechService.requestPermissions();
-            if (!granted) {
-                error.value = tt('speechRecognition.permissionDenied');
-                return;
-            }
-            await speechService.start(BENGALI_BD);
-        } catch (e) {
-            error.value = e instanceof Error ? e.message : String(e);
-            logger.error('speech recognition start failed', e);
+        await startListening();
+    }
+}
+
+async function startListening(): Promise<void> {
+    try {
+        transcript.value = '';
+        const granted = await speechService.requestPermissions();
+        if (!granted) {
+            error.value = tt('speechRecognition.permissionDenied');
+            return;
         }
+        await speechService.start(BENGALI_BD);
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : String(e);
+        logger.error('speech recognition start failed', e);
     }
 }
 
@@ -106,19 +124,20 @@ function onOpen(): void {
     transcript.value = '';
     error.value = '';
     listening.value = false;
-    speechService.onResult((r) => {
+    unsubscribeAll();
+    unsubscribers.push(speechService.onResult((r) => {
         transcript.value = r.text;
         if (r.isFinal) {
             void speechService.stop();
         }
-    });
-    speechService.onState((s) => {
+    }));
+    unsubscribers.push(speechService.onState((s) => {
         listening.value = s === 'listening';
-    });
-    speechService.onError((e) => {
+    }));
+    unsubscribers.push(speechService.onError((e) => {
         error.value = e;
         listening.value = false;
-    });
+    }));
 
     if (speechService.isSupported()) {
         ready.value = true;
@@ -128,8 +147,8 @@ function onOpen(): void {
 }
 
 function onClose(): void {
+    unsubscribeAll();
     void speechService.stop();
-    void speechService.removeAll();
     transcript.value = '';
     error.value = '';
     listening.value = false;
@@ -138,8 +157,8 @@ function onClose(): void {
 
 watch(() => props.show, (val) => {
     if (!val) {
+        unsubscribeAll();
         void speechService.stop();
-        void speechService.removeAll();
     }
 });
 </script>

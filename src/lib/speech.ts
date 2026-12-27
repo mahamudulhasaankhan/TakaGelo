@@ -11,9 +11,11 @@ interface SpeechService {
     requestPermissions: () => Promise<boolean>;
     start: (lang: string) => Promise<void>;
     stop: () => Promise<void>;
-    onResult: (cb: (r: SpeechResult) => void) => void;
-    onState: (cb: (s: SpeechState) => void) => void;
-    onError: (cb: (e: string) => void) => void;
+    onResult: (cb: (r: SpeechResult) => void) => () => void;
+    onState: (cb: (s: SpeechState) => void) => () => void;
+    onError: (cb: (e: string) => void) => () => void;
+    // Each subscription returns an unsubscribe function; prefer it over removeAll()
+    // when other consumers may be subscribed.
     removeAll: () => Promise<void>;
 }
 
@@ -44,14 +46,44 @@ interface WebSpeechRecognition {
 }
 
 let webRec: WebSpeechRecognition | null = null;
-let resultCb: ((r: SpeechResult) => void) | null = null;
-let stateCb: ((s: SpeechState) => void) | null = null;
-let errorCb: ((e: string) => void) | null = null;
+// Listener sets (not single callbacks) so multiple consumers (SpeechRecognitionSheet,
+// NumberPadSheet) can subscribe independently without overwriting each other.
+const resultCbs = new Set<(r: SpeechResult) => void>();
+const stateCbs = new Set<(s: SpeechState) => void>();
+const errorCbs = new Set<(e: string) => void>();
 let listening = false;
+
+function emitResult(r: SpeechResult): void {
+    resultCbs.forEach((cb) => cb(r));
+}
+
+function emitError(e: string): void {
+    errorCbs.forEach((cb) => cb(e));
+}
 
 function setState(s: SpeechState): void {
     listening = s === 'listening';
-    stateCb?.(s);
+    stateCbs.forEach((cb) => cb(s));
+}
+
+// One-time voice disclosure: shown before the first microphone use so users know
+// recognition may send audio to the device speech service (e.g. Google).
+const VOICE_DISCLOSURE_SEEN_KEY = 'takagelo_voice_disclosure_seen';
+
+export function hasSeenVoiceDisclosure(): boolean {
+    try {
+        return localStorage.getItem(VOICE_DISCLOSURE_SEEN_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+export function markVoiceDisclosureSeen(): void {
+    try {
+        localStorage.setItem(VOICE_DISCLOSURE_SEEN_KEY, '1');
+    } catch {
+        // ignore storage errors
+    }
 }
 
 function webSupported(): boolean {
@@ -73,7 +105,7 @@ const speechService: SpeechService = {
                 const st = await SpeechRecognition.checkPermissions();
                 return st.speechRecognition === 'granted';
             } catch (e) {
-                errorCb?.(String(e));
+                emitError(String(e));
                 return false;
             }
         }
@@ -86,7 +118,7 @@ const speechService: SpeechService = {
                 const st = await SpeechRecognition.requestPermissions();
                 return st.speechRecognition === 'granted';
             } catch (e) {
-                errorCb?.(String(e));
+                emitError(String(e));
                 return false;
             }
         }
@@ -106,26 +138,26 @@ const speechService: SpeechService = {
                 await SpeechRecognition.addListener('partialResults', (d: { matches?: string[] }) => {
                     const text = d.matches?.[0]?.trim();
                     if (text) {
-                        resultCb?.({ text, isFinal: false });
+                        emitResult({ text, isFinal: false });
                     }
                 });
                 setState('listening');
                 const result = await SpeechRecognition.start({ language: lang, maxResults: 5, partialResults: true, popup: false });
                 const finalText = result?.matches?.[0]?.trim();
                 if (finalText) {
-                    resultCb?.({ text: finalText, isFinal: true });
+                    emitResult({ text: finalText, isFinal: true });
                 }
                 setState('stopped');
             } catch (e) {
                 setState('error');
-                errorCb?.(e instanceof Error ? e.message : String(e));
+                emitError(e instanceof Error ? e.message : String(e));
                 throw e;
             }
         } else {
             if (!webSupported()) {
                 const err = 'Web Speech API not supported';
                 setState('error');
-                errorCb?.(err);
+                emitError(err);
                 throw new Error(err);
             }
             const w = window as unknown as {
@@ -141,17 +173,17 @@ const speechService: SpeechService = {
             webRec.onresult = (ev: WebSpeechEvent) => {
                 const t = Array.from(ev.results).map((r) => (r[0] as WebSpeechAlternative).transcript).join('');
                 const last = ev.results[ev.results.length - 1];
-                resultCb?.({ text: t, isFinal: Boolean(last?.isFinal) });
+                emitResult({ text: t, isFinal: Boolean(last?.isFinal) });
             };
             webRec.onerror = (ev: { error?: string }) => {
                 const m = ev.error || 'Unknown error';
                 setState('error');
-                errorCb?.(m);
+                emitError(m);
             };
             webRec.onend = () => { setState('stopped'); webRec = null; };
             try { webRec.start(); } catch (e) {
                 setState('error');
-                errorCb?.(e instanceof Error ? e.message : String(e));
+                emitError(e instanceof Error ? e.message : String(e));
                 throw e;
             }
         }
@@ -167,17 +199,26 @@ const speechService: SpeechService = {
         setState('stopped');
     },
 
-    onResult(cb: (r: SpeechResult) => void): void { resultCb = cb; },
-    onState(cb: (s: SpeechState) => void): void { stateCb = cb; },
-    onError(cb: (e: string) => void): void { errorCb = cb; },
+    onResult(cb: (r: SpeechResult) => void): () => void {
+        resultCbs.add(cb);
+        return () => { resultCbs.delete(cb); };
+    },
+    onState(cb: (s: SpeechState) => void): () => void {
+        stateCbs.add(cb);
+        return () => { stateCbs.delete(cb); };
+    },
+    onError(cb: (e: string) => void): () => void {
+        errorCbs.add(cb);
+        return () => { errorCbs.delete(cb); };
+    },
     async removeAll(): Promise<void> {
         if (Capacitor.isNativePlatform()) {
             try { await SpeechRecognition.removeAllListeners(); } catch { /* ignore */ }
         }
         webRec = null;
-        resultCb = null;
-        stateCb = null;
-        errorCb = null;
+        resultCbs.clear();
+        stateCbs.clear();
+        errorCbs.clear();
         setState('idle');
     },
 };

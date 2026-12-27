@@ -1,5 +1,14 @@
 # TakaGelo Changelog
 
+## v1.2.54
+- Fixed duplicate `numpad-value` element IDs when multiple amount pads are mounted on one page (paste popover now targets the correct pad)
+- Speech recognition listeners are now independent per consumer (no more callback overwriting between the voice sheet and the amount pad), and a one-time voice disclosure is shown before first microphone use
+- Voice input on amount pads now also works for templates and the transfer destination amount; account/category hint matching is shared between Home voice entry and the transaction form
+- Monthly budget progress now bases percent and remaining on budgeted categories only, converts foreign-currency expenses using exchange rates when available, and the budget editor uses the shared number pad instead of the system keyboard
+- Android home-screen widget resets its month figures at the day/month rollover via a native date-change receiver
+- Filled missing locale keys in all languages (English fallback where untranslated) with a parity test in CI
+- Clarified the Home center-button actions in Settings and how they differ from the amount-pad microphone
+
 ## v1.2.53
 - Fixed Android double-back-to-exit being swallowed by the "Press back again to exit" toast (Framework7 marks toasts with `.modal-in`)
 

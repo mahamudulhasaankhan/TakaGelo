@@ -40,10 +40,37 @@ export interface CategoryBudgetProgress {
 
 export interface BudgetProgress {
     totalBudget: number;
+    // Spending in budgeted categories only; totalPercent/totalRemaining are based on this
+    // so that total remaining equals the sum of category remainings.
+    budgetedSpent: number;
+    // All spending this month (including categories without a budget).
     totalSpent: number;
     totalPercent: number;
     totalRemaining: number;
     categories: CategoryBudgetProgress[];
+}
+
+// Converts a stored transaction amount into default-currency budget units.
+// Returning the amount unchanged when no exchange rate is available keeps the
+// previous behaviour for single-currency users.
+export type BudgetAmountConverter = (amount: number, tx: JsonRecord) => number;
+
+export interface BudgetAmountConverterContext {
+    defaultCurrency: string;
+    getAccountCurrency: (accountId: string) => string | undefined;
+    convert: (amount: number, fromCurrency: string, toCurrency: string) => number | null;
+}
+
+export function createBudgetAmountConverter(context: BudgetAmountConverterContext): BudgetAmountConverter {
+    return (amount, tx) => {
+        const currency = context.getAccountCurrency(str(tx['sourceAccountId'])) ?? context.defaultCurrency;
+
+        if (currency === context.defaultCurrency) {
+            return amount;
+        }
+
+        return context.convert(amount, currency, context.defaultCurrency) ?? amount;
+    };
 }
 
 interface YearMonthDay {
@@ -89,7 +116,8 @@ export function calculateBudgetProgress(
     budgets: MonthlyBudgets,
     transactions: JsonRecord[],
     parentMap: Record<string, string> = {},
-    now: Date = new Date()
+    now: Date = new Date(),
+    convertAmount?: BudgetAmountConverter
 ): BudgetProgress {
     const current = currentDateParts(now);
     let totalSpent = 0;
@@ -105,7 +133,8 @@ export function calculateBudgetProgress(
             continue;
         }
 
-        const amount = num(tx['sourceAmount']);
+        const rawAmount = num(tx['sourceAmount']);
+        const amount = convertAmount ? convertAmount(rawAmount, tx) : rawAmount;
         totalSpent += amount;
 
         const categoryId = str(tx['categoryId']);
@@ -130,12 +159,14 @@ export function calculateBudgetProgress(
         .sort((a, b) => b.percent - a.percent);
 
     const totalBudget = calculateTotalBudget(budgets.categories);
+    const budgetedSpent = categories.reduce((sum, category) => sum + category.spent, 0);
 
     return {
         totalBudget,
+        budgetedSpent,
         totalSpent,
-        totalPercent: totalBudget > 0 ? (totalSpent * 100) / totalBudget : 0,
-        totalRemaining: totalBudget - totalSpent,
+        totalPercent: totalBudget > 0 ? (budgetedSpent * 100) / totalBudget : 0,
+        totalRemaining: totalBudget - budgetedSpent,
         categories
     };
 }

@@ -7,7 +7,7 @@
             <template #title>
                 <div class="overview-widget-primary-amount skeleton-text" v-if="loading">0.00 USD</div>
                 <div class="overview-widget-primary-amount" v-else-if="!loading">
-                    {{ progress.totalBudget > 0 ? `${formatAmount(progress.totalSpent)} / ${formatAmount(progress.totalBudget)}` : tt('No budget set') }}
+                    {{ progress.totalBudget > 0 ? `${formatAmount(progress.budgetedSpent)} / ${formatAmount(progress.totalBudget)}` : tt('No budget set') }}
                 </div>
                 <div class="display-flex justify-content-space-between" v-if="!loading && progress.totalBudget > 0">
                     <small>{{ tt('Spent this month') }}</small>
@@ -48,8 +48,11 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useI18n } from '@/locales/helpers.ts';
 import { useBudgetStore } from '@/stores/budget.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
+import { useAccountsStore } from '@/stores/account.ts';
+import { useUserStore } from '@/stores/user.ts';
+import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
 
-import { type BudgetProgress, calculateBudgetProgress, getBudgetProgressColor } from '@/lib/budget.ts';
+import { type BudgetProgress, calculateBudgetProgress, createBudgetAmountConverter, getBudgetProgressColor } from '@/lib/budget.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import type { JsonRecord } from '@/lib/local/store.ts';
@@ -70,9 +73,13 @@ const { tt, formatAmountToLocalizedNumeralsWithCurrency, formatNumberToLocalized
 
 const budgetStore = useBudgetStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
+const accountsStore = useAccountsStore();
+const userStore = useUserStore();
+const exchangeRatesStore = useExchangeRatesStore();
 
 const progress = ref<BudgetProgress>({
     totalBudget: 0,
+    budgetedSpent: 0,
     totalSpent: 0,
     totalPercent: 0,
     totalRemaining: 0,
@@ -115,7 +122,14 @@ async function refresh(): Promise<void> {
 
     const transactions: JsonRecord[] = getLocalStore().getAll(COLLECTIONS.transactions);
 
-    progress.value = calculateBudgetProgress(budgetStore.budgets, transactions, categoryParentMap.value);
+    const budgetAmountConverter = createBudgetAmountConverter({
+        defaultCurrency: userStore.currentUserDefaultCurrency,
+        getAccountCurrency: (accountId) => accountsStore.allAccountsMap[accountId]?.currency,
+        convert: (amount, fromCurrency, toCurrency) =>
+            exchangeRatesStore.getExchangedAmount(parseBigDecimal(amount), fromCurrency, toCurrency)?.truncate().toSafeIntegerNumber() ?? null
+    });
+
+    progress.value = calculateBudgetProgress(budgetStore.budgets, transactions, categoryParentMap.value, new Date(), budgetAmountConverter);
 }
 
 onMounted(() => {

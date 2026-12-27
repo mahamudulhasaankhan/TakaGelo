@@ -141,6 +141,7 @@ import {
 } from '@/lib/overview_layout.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { parseBanglaVoiceTransaction } from '@/lib/local/voiceParser.ts';
+import { matchAccountByHint, resolveVoiceCategoryId } from '@/lib/local/voiceApply.ts';
 import { centerButtonAction } from '@/lib/quick_action.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
 import {
@@ -422,22 +423,20 @@ function onSpeechRecognitionConfirm(text: string): void {
         params.push(`amount=${parsed.amountMinor}`);
     }
 
-    if (parsed.accountHint) {
-        const hint = parsed.accountHint.toLowerCase();
-        const matchedAccount = accountsStore.allAccounts.find(acc => acc.name.toLowerCase().includes(hint));
-        if (matchedAccount) {
-            params.push(`accountId=${matchedAccount.id}`);
-        }
+    const matchedAccount = matchAccountByHint(accountsStore.allAccounts, parsed.accountHint);
+
+    if (matchedAccount) {
+        params.push(`accountId=${matchedAccount.id}`);
     }
 
-    if (parsed.categoryHint) {
-        const hint = parsed.categoryHint.toLowerCase();
-        const matchedCategory = Object.values(transactionCategoriesStore.allTransactionCategoriesMap).find(cat =>
-            cat.name.toLowerCase().includes(hint)
-        );
-        if (matchedCategory) {
-            params.push(`categoryId=${matchedCategory.id}`);
-        }
+    const resolvedCategoryId = resolveVoiceCategoryId(
+        parsed,
+        transactionCategoriesStore.allTransactionCategoriesMap,
+        transactionCategoriesStore.allTransactionCategories
+    );
+
+    if (resolvedCategoryId) {
+        params.push(`categoryId=${resolvedCategoryId}`);
     }
 
     if (parsed.comment) {

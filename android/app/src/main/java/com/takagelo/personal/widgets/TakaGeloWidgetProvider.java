@@ -15,8 +15,12 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
+import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneId;
 
 public class TakaGeloWidgetProvider extends AppWidgetProvider {
 
@@ -24,6 +28,72 @@ public class TakaGeloWidgetProvider extends AppWidgetProvider {
     private static final DecimalFormat AMOUNT_FORMAT = new DecimalFormat("#,##0");
     // Taka sign (BDT), as unicode escape to avoid source-encoding issues.
     private static final String TAKA = "\u09F3";
+
+    // Rule: use the device zone so the rollover month matches the JS budget
+    // calculation, which uses the device-local current date.
+    private static final ZoneId APP_ZONE = ZoneId.systemDefault();
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        // At the day/month rollover (ACTION_DATE_CHANGED fires at midnight) the
+        // cached summary still describes the previous month. JS only runs while
+        // the app is open, so reset the month fields natively from the cached
+        // monthBudget: no transactions can exist yet in the new month at 00:00,
+        // and the full budget is available again. The next app foreground will
+        // recompute exact values via widgetSync.
+        String action = intent.getAction();
+        if (Intent.ACTION_DATE_CHANGED.equals(action)
+                || Intent.ACTION_TIME_CHANGED.equals(action)
+                || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+            resetSummaryIfMonthChanged(context);
+            return;
+        }
+        super.onReceive(context, intent);
+    }
+
+    private static void resetSummaryIfMonthChanged(Context context) {
+        try {
+            JSONObject summary = readSummary(context);
+            // JS writes updatedAt as epoch MILLISECONDS (Date.getTime(), 13 digits).
+            // Values >= 1e12 are therefore millis; anything smaller is treated as
+            // legacy seconds. Reading millis as seconds would give a year ~58955
+            // and wipe the widget figures every midnight.
+            long updatedAt = summary.optLong("updatedAt", 0);
+            if (updatedAt <= 0) {
+                return;
+            }
+
+            Instant summaryInstant = updatedAt >= 1_000_000_000_000L
+                    ? Instant.ofEpochMilli(updatedAt)
+                    : Instant.ofEpochSecond(updatedAt);
+
+            ZoneId zone = APP_ZONE;
+            YearMonth summaryMonth = YearMonth.from(summaryInstant.atZone(zone));
+            YearMonth currentMonth = YearMonth.from(Instant.now().atZone(zone));
+
+            if (summaryMonth.equals(currentMonth)) {
+                return;
+            }
+
+            summary.put("todayExpense", 0);
+            summary.put("monthExpense", 0);
+            if (summary.has("monthBudget") && !summary.isNull("monthBudget")) {
+                summary.put("monthRemaining", summary.optDouble("monthBudget", 0));
+            } else {
+                summary.remove("monthRemaining");
+            }
+            summary.put("updatedAt", Instant.now().toEpochMilli());
+
+            File file = new File(context.getFilesDir(), SUMMARY_FILE);
+            try (FileOutputStream output = new FileOutputStream(file)) {
+                output.write(summary.toString().getBytes(StandardCharsets.UTF_8));
+            }
+
+            refreshAll(context);
+        } catch (Exception ignored) {
+            // Best effort only; the next app foreground recomputes via widgetSync.
+        }
+    }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {

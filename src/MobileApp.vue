@@ -262,12 +262,13 @@ function initNativeShell(): void {
                 if (exitToast) {
                     exitToast.close();
                 }
-                exitToast = f7.toast.create({
+                const toast = f7.toast.create({
                     text: 'Press back again to exit',
                     closeTimeout: 2000,
                     position: 'bottom'
-                });
-                exitToast.open();
+                }) as unknown as { open: () => void; close: () => void };
+                exitToast = toast;
+                toast.open();
             }
         });
     });

@@ -9,6 +9,15 @@ TakaGelo is an offline-first personal finance mobile application. Your privacy a
 - All financial data (accounts, categories, transactions, tags, and settings) is stored **locally on your device**.
 - TakaGelo does **not** operate any central server and does **not** collect, sell, share, or transmit your personal or financial data to the developer or any third party.
 
+## Voice Input (Optional)
+
+If you use voice input (microphone button) to add a transaction:
+
+- TakaGelo requests the `RECORD_AUDIO` permission and uses your device's speech recognition service (Android/Google speech services, or the browser's Web Speech API on web).
+- Your spoken recording may be sent to that service provider over the network for transcription — this is outside TakaGelo's control. The transcription is then parsed into a transaction **on this device**; the parsed text is not sent to any TakaGelo server (there is none).
+- Voice input is entirely optional: every feature works without it, and declining the microphone permission or the first-use disclosure simply skips voice entry.
+- Speech recognition may not work offline, depending on your device's speech service.
+
 ## Google Drive Backup (Optional)
 
 If you choose to connect your Google account for backup:
