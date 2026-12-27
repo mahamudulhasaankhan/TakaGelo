@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.51
+- Unified the new emerald-and-gold TakaGelo app icon across Android launcher icons (all densities, round and adaptive), Lock screen, Welcome page, setup popup, PWA icons, and favicon
+- Removed the default Capacitor placeholder launcher icon and updated adaptive icon background color to match the new logo
+
 ## v1.2.50
 - Derived Total Monthly Budget automatically as the sum of all category budgets instead of manual entry
 - Added `calculateTotalBudget()` helper and updated budget sanitization, progress calculation, and tests
