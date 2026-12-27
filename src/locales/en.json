@@ -3190,7 +3190,8 @@
         "listening": "শ্রবণ করা হচ্ছে...",
         "start": "শ্রবণ শুরু করুন",
         "startFailed": "শ্রবণ শুরু করতে সমস্যা হয়েছে",
-        "permissionDenied": "মাইক্রোফোন অনুমতি দেওয়া হয়নি"
+        "permissionDenied": "মাইক্রোফোন অনুমতি দেওয়া হয়নি",
+        "amountNotRecognized": "পরিমাণ বুঝতে পারিনি, আবার বলুন"
     },
     "Speech Recognition": "স্পিচ রিকগনিশন"
 }

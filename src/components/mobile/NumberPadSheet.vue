@@ -8,8 +8,19 @@
             <div class="margin-top padding-horizontal" v-if="hint">
                 <span>{{ hint }}</span>
             </div>
+            <div class="numpad-voice-status padding-horizontal" v-if="voiceListening">
+                <span>{{ voiceInterim || tt('speechRecognition.listening') }}</span>
+            </div>
             <div class="numpad-values" @click="onDisplayValueClick">
                 <span id="numpad-value" class="numpad-value" :class="currentDisplayNumClass">{{ currentDisplay }}</span>
+                <div class="numpad-value-actions">
+                    <f7-button round class="numpad-value-action" :class="{ 'numpad-voice-listening': voiceListening }"
+                               :icon-f7="voiceListening ? 'stop_fill' : 'mic_fill'"
+                               :aria-label="tt('speechRecognition.start')"
+                               v-if="voiceEnabled && voiceSupported" @click.stop="toggleVoice"></f7-button>
+                    <f7-button round class="numpad-value-action" icon-f7="chevron_down"
+                               :aria-label="tt('Hide')" @click.stop="close"></f7-button>
+                </div>
             </div>
 
             <f7-popover class="paste-context-menu-popover" target-el="#numpad-value"
@@ -81,6 +92,8 @@ import { type BigDecimal, NumeralSystem } from '@/core/numeral.ts';
 import { ALL_CURRENCIES } from '@/consts/currency.ts';
 import { isNumber } from '@/lib/common.ts';
 import { parseBigDecimal, isBigDecimal } from '@/lib/numeral.ts';
+import { speechService, BENGALI_BD } from '@/lib/speech.ts';
+import { parseBanglaVoiceTransaction, type ParsedVoiceTransaction } from '@/lib/local/voiceParser.ts';
 import logger from '@/lib/logger.ts';
 
 const props = defineProps<{
@@ -91,11 +104,13 @@ const props = defineProps<{
     flipNegative?: boolean;
     hint?: string;
     show: boolean;
+    voiceEnabled?: boolean;
 }>();
 
 const emit = defineEmits<{
     (e: 'update:modelValue', value: number): void;
     (e: 'update:show', value: boolean): void;
+    (e: 'voice:result', value: ParsedVoiceTransaction): void;
 }>();
 
 const {
@@ -342,6 +357,93 @@ function paste(): void {
     });
 }
 
+const voiceSupported = ref<boolean>(speechService.isSupported());
+const voiceListening = ref<boolean>(false);
+const voiceInterim = ref<string>('');
+
+function applyVoiceText(text: string): void {
+    const trimmed = text.trim();
+
+    if (!trimmed) {
+        return;
+    }
+
+    const parsed = parseBanglaVoiceTransaction(trimmed);
+    let { amountMinor } = parsed;
+
+    if (parsed.amount !== null) {
+        // ParsedVoiceTransaction.amountMinor assumes 2 fraction digits; recompute for the pad's currency.
+        const fractionValue = props.currency && ALL_CURRENCIES[props.currency] ? ALL_CURRENCIES[props.currency]!.fraction : 2;
+        const fraction = isNumber(fractionValue) ? (fractionValue as number) : 2;
+        amountMinor = Math.round(parsed.amount * (10 ** fraction));
+
+        const withinMin = !isNumber(props.minValue) || amountMinor >= (props.minValue as number);
+        const withinMax = !isNumber(props.maxValue) || amountMinor <= (props.maxValue as number);
+
+        if (withinMin && withinMax) {
+            currentValue.value = getStringValue(parseBigDecimal(amountMinor), true);
+            emitLiveValue();
+        }
+    }
+
+    emit('voice:result', { ...parsed, amountMinor });
+}
+
+function stopVoiceListening(): void {
+    voiceListening.value = false;
+    voiceInterim.value = '';
+    void speechService.stop();
+}
+
+function cleanupVoice(): void {
+    voiceListening.value = false;
+    voiceInterim.value = '';
+    void speechService.stop();
+    void speechService.removeAll();
+}
+
+async function toggleVoice(): Promise<void> {
+    if (voiceListening.value) {
+        stopVoiceListening();
+        return;
+    }
+
+    voiceInterim.value = '';
+
+    try {
+        const granted = await speechService.requestPermissions();
+
+        if (!granted) {
+            showToast(tt('speechRecognition.permissionDenied'));
+            return;
+        }
+
+        speechService.onResult((r) => {
+            voiceInterim.value = r.text;
+
+            if (r.isFinal) {
+                voiceListening.value = false;
+                applyVoiceText(r.text);
+            }
+        });
+        speechService.onState((s) => {
+            voiceListening.value = s === 'listening';
+        });
+        speechService.onError((error) => {
+            voiceListening.value = false;
+            logger.error('voice recognition failed', error);
+            showToast(tt('speechRecognition.startFailed'));
+        });
+
+        voiceListening.value = true;
+        await speechService.start(BENGALI_BD);
+    } catch (error) {
+        voiceListening.value = false;
+        logger.error('voice recognition start failed', error);
+        showToast(tt('speechRecognition.startFailed'));
+    }
+}
+
 function close(): void {
     emit('update:show', false);
 }
@@ -484,6 +586,7 @@ function onSheetOpen(): void {
 }
 
 function onSheetClose(): void {
+    cleanupVoice();
     detachListeners();
     clearPageBottomPadding();
 }
@@ -495,6 +598,7 @@ function onSheetClosed(): void {
 }
 
 onBeforeUnmount(() => {
+    cleanupVoice();
     detachListeners();
     clearPageBottomPadding();
 });
@@ -541,11 +645,24 @@ watch(() => props.flipNegative, (newValue) => {
 }
 
 .numpad-values {
+    display: flex;
+    align-items: center;
     border-bottom: 1px solid var(--f7-page-bg-color);
+}
+
+.numpad-voice-status {
+    padding-top: 4px;
+    font-size: 14px;
+    color: var(--f7-color-red);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .numpad-value {
     display: flex;
+    flex: 1;
+    min-width: 0;
     position: relative;
     padding-inline-start: 16px;
     line-height: 1;
@@ -553,6 +670,27 @@ watch(() => props.flipNegative, (newValue) => {
     align-items: center;
     box-sizing: border-box;
     user-select: none;
+}
+
+.numpad-value-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    padding-inline-end: 8px;
+}
+
+.numpad-value-action {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    padding: 0;
+    color: var(--f7-color-gray);
+}
+
+.numpad-value-action.numpad-voice-listening {
+    color: var(--f7-color-red);
+    background-color: rgba(var(--f7-color-red-rgb, 255, 59, 48), 0.12);
 }
 
 .numpad-value-extra-small {

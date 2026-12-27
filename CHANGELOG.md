@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.49
+- Added inline voice input mic button and one-tap hide keypad button in the NumberPadSheet display row
+- Auto-filled transaction amount, type, account, category, and comment from Bangla/English voice input in Add Transaction (amount and comment in Edit mode)
+- Kept the clean 4x3 keypad layout with `.`, `0`, and backspace intact
+
 ## v1.2.48
 - Fixed Monthly Budget progress bar displaying at half width instead of full card width
 - Redesigned Monthly Budget edit sheet with balanced Cancel/Title/Save header, swipe handle, outline amount input, safe-area padding, and auto-focus

@@ -76,8 +76,10 @@
                 <number-pad-sheet :min-value="TRANSACTION_MIN_AMOUNT"
                                   :max-value="TRANSACTION_MAX_AMOUNT"
                                   :currency="sourceAccountCurrency"
+                                  :voice-enabled="voiceEnabledForAmount"
                                   v-model:show="showSourceAmountSheet"
                                   v-model="transaction.sourceAmount"
+                                  @voice:result="onVoiceResult"
                 ></number-pad-sheet>
             </f7-list-item>
 
@@ -537,10 +539,12 @@ import {
     parseDateTimeFromUnixTimeWithTimezoneOffset
 } from '@/lib/datetime.ts';
 import { generateRandomUUID } from '@/lib/misc.ts';
-import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName } from '@/lib/category.ts';
+import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName, getFirstAvailableSubCategoryId, isSubCategoryIdAvailable, transactionTypeToCategoryType } from '@/lib/category.ts';
 import { type SetTransactionOptions } from '@/lib/transaction.ts';
+import type { ParsedVoiceTransaction } from '@/lib/local/voiceParser.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
+    isTransactionFromSpeechRecognitionEnabled,
     isTransactionPicturesEnabled,
     getMapProvider
 } from '@/lib/server_settings.ts';
@@ -659,6 +663,65 @@ const showTransactionPictures = ref<boolean>(pageTypeAndMode?.type === Transacti
     && (pageTypeAndMode?.mode === TransactionEditPageMode.Add || pageTypeAndMode?.mode === TransactionEditPageMode.Edit)
     && settingsStore.appSettings.alwaysShowTransactionPicturesInMobileTransactionEditPage);
 const showAITextRecognitionSheet = ref<boolean>(false);
+
+// Voice input on the amount pad: only for real transactions in Add/Edit (not View or templates).
+// Amount filling itself is handled inside NumberPadSheet; this handler applies the rest of the parsed sentence.
+const voiceEnabledForAmount = computed<boolean>(() => pageTypeAndMode?.type === TransactionEditPageType.Transaction
+    && (mode.value === TransactionEditPageMode.Add || mode.value === TransactionEditPageMode.Edit)
+    && isTransactionFromSpeechRecognitionEnabled());
+
+function onVoiceResult(parsed: ParsedVoiceTransaction): void {
+    if (parsed.amountMinor === null || parsed.amountMinor <= 0) {
+        showToast(tt('speechRecognition.amountNotRecognized'));
+        return;
+    }
+
+    if (parsed.comment) {
+        const existingComment = transaction.value.comment ? transaction.value.comment.trim() : '';
+        transaction.value.comment = existingComment ? `${existingComment} ${parsed.comment}` : parsed.comment;
+    }
+
+    // In Edit mode only amount/comment are applied; type/category/account change only for new transactions.
+    if (mode.value !== TransactionEditPageMode.Add || transaction.value.type === TransactionType.ModifyBalance) {
+        return;
+    }
+
+    transaction.value.type = parsed.type;
+
+    if (parsed.accountHint) {
+        const hint = parsed.accountHint.toLowerCase();
+        const matchedAccount = accountsStore.allAccounts.find(acc => acc.name.toLowerCase().includes(hint));
+
+        if (matchedAccount) {
+            transaction.value.sourceAccountId = matchedAccount.id;
+        }
+    }
+
+    if (parsed.categoryHint) {
+        const categoryType = transactionTypeToCategoryType(parsed.type);
+        const hint = parsed.categoryHint.toLowerCase();
+
+        if (categoryType !== null) {
+            const matchedCategory = Object.values(transactionCategoriesStore.allTransactionCategoriesMap).find(cat =>
+                cat.type === categoryType && cat.name.toLowerCase().includes(hint));
+
+            if (matchedCategory) {
+                const categoriesOfType = allCategories.value[categoryType] ?? [];
+                const categoryId = isSubCategoryIdAvailable(categoriesOfType, matchedCategory.id)
+                    ? matchedCategory.id
+                    : getFirstAvailableSubCategoryId(categoriesOfType, matchedCategory.id);
+
+                if (parsed.type === TransactionType.Expense) {
+                    transaction.value.expenseCategoryId = categoryId;
+                } else if (parsed.type === TransactionType.Income) {
+                    transaction.value.incomeCategoryId = categoryId;
+                } else if (parsed.type === TransactionType.Transfer) {
+                    transaction.value.transferCategoryId = categoryId;
+                }
+            }
+        }
+    }
+}
 
 const quickSaveButtonStyleType = computed<number>(() => settingsStore.appSettings.quickSaveButtonStyleInMobileTransactionListPage);
 const quickSaveButtonFloatingPosition = computed<string>(() => {
