@@ -138,11 +138,12 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
             });
         }
 
+        const rawPackageNewer = Boolean(latestVersion && compareVersions(latestVersion, currentVersion) > 0);
         // 2. Verify against the actual published GitHub Release so we never
         // advertise a version whose APK is still building (or failed to upload)
         // and would return HTTP 404 on download.
         const needApiFallback = !latestVersion;
-        const shouldVerifyRelease = Boolean(latestVersion && compareVersions(latestVersion, currentVersion) > 0);
+        const shouldVerifyRelease = rawPackageNewer;
         let releaseVerified = false;
 
         if (needApiFallback || shouldVerifyRelease) {
@@ -320,6 +321,11 @@ export async function downloadAPK(
             } catch {
                 // Ignore
             }
+            try {
+                appUpdatePlugin.removeListener('downloadFailed', onFailed);
+            } catch {
+                // Ignore
+            }
         };
 
         const onComplete = (data: unknown) => {
@@ -328,14 +334,21 @@ export async function downloadAPK(
             resolve({ path });
         };
 
-        // Listen for download complete event BEFORE starting download
-        appUpdatePlugin.addListener('downloadComplete', onComplete);
+        const onFailed = (data: unknown) => {
+            cleanup();
+            const message = (data as { error?: string }).error || 'Download failed';
+            reject(new Error(message));
+        };
 
-        // Overall timeout: 10 minutes
+        // Listen for completion and failure events BEFORE starting download
+        appUpdatePlugin.addListener('downloadComplete', onComplete);
+        appUpdatePlugin.addListener('downloadFailed', onFailed);
+
+        // Overall timeout: 5 minutes
         timeoutId = setTimeout(() => {
             cleanup();
-            reject(new Error('Download timeout (10 minutes)'));
-        }, 600000);
+            reject(new Error('Download timeout (5 minutes)'));
+        }, 300000);
 
         // Poll download progress every 1 second. The poll is also the
         // fallback completion signal if the downloadComplete event is missed.
@@ -466,7 +479,7 @@ export async function deleteDownloadedAPK(): Promise<void> {
     }
 }
 
-export const APP_UPDATE_CHECK_INTERVAL_MS: number = 24 * 60 * 60 * 1000;
+export const APP_UPDATE_CHECK_INTERVAL_MS: number = 30 * 60 * 1000;
 export const APP_UPDATE_SNOOZE_MS: number = 3 * 24 * 60 * 60 * 1000;
 
 const APP_UPDATE_CHECK_CACHE_KEY: string = 'ebk_app_update_check';
@@ -552,7 +565,10 @@ export async function checkForUpdateCached(force: boolean = false): Promise<Upda
 
     const info = await checkForUpdate();
 
-    if (!info.error) {
+    // Cache only settled results (skip caching when a newer release APK is not yet ready
+    // so the very next app open sees the update as soon as CI finishes).
+    const isLikelyStillBuilding = !info.available && !info.error && !info.downloadUrl && info.latestVersion === info.currentVersion;
+    if (!info.error && !isLikelyStillBuilding) {
         try {
             const cacheEntry: CachedAppUpdateCheck = {
                 checkedAt: Date.now(),

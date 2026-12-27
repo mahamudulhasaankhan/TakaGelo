@@ -109,9 +109,9 @@ export async function setDrivePassphrase(passphrase: string): Promise<void> {
     }
 }
 
-export function setDriveAutoBackupEnabled(enabled: boolean): void {
+export async function setDriveAutoBackupEnabled(enabled: boolean): Promise<void> {
     try {
-        localStorage.setItem(DRIVE_AUTO_BACKUP_KEY, enabled ? '1' : '0');
+        await secureSecrets.set(DRIVE_AUTO_BACKUP_KEY, enabled ? '1' : '0');
     } catch {
         // ignore storage errors
     }

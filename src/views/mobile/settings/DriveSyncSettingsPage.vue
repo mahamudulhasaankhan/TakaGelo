@@ -173,9 +173,9 @@ async function refreshStatus(): Promise<void> {
     lastSyncAt.value = store.getLastSyncAt();
 }
 
-function onAutoBackupToggle(checked: boolean): void {
+function onAutoBackupToggle(checked: boolean): Promise<void> {
     autoBackupEnabled.value = checked;
-    setDriveAutoBackupEnabled(checked);
+    return setDriveAutoBackupEnabled(checked);
 }
 
 function onPassphraseInput(): Promise<void> {

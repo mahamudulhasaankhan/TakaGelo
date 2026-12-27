@@ -1,5 +1,11 @@
 # TakaGelo Changelog
 
+## v1.2.56
+- Lowered app update check cache from 24 hours to 30 minutes and skipped caching while a release APK is still building
+- Added `downloadFailed` event listener and shortened update download timeout from 10 to 5 minutes for faster error reporting
+- Awaited `secureSecrets.init()` before running startup auto-backup to prevent prefix initialization races
+- Fixed `setDriveAutoBackupEnabled()` to persist via `secureSecrets` asynchronously so the toggle persists properly on Android
+
 ## v1.2.55
 - Moved Google Drive tokens, email, and backup passphrase into OS-backed secure storage (`@aparajita/capacitor-secure-storage`) on native devices with automatic legacy plaintext migration
 - Initialized secure storage prefix (`takagelo_`) before startup auto-backup runs

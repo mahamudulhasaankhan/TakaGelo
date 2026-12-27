@@ -372,8 +372,9 @@ onMounted(() => {
     void initNativeAppUpdateFlow();
     initWebAppUpdatePrompt();
     setAppFontSize(settingsStore.appSettings.fontSize);
-    void secureSecrets.init();
-    void runDailyAutoBackupIfNeeded(getLocalStore());
+    void secureSecrets.init().finally(() => {
+        void runDailyAutoBackupIfNeeded(getLocalStore());
+    });
     void syncHomeWidgetSummary();
     void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
         if (isActive) {
