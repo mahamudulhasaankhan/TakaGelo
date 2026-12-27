@@ -215,20 +215,26 @@ function initNativeShell(): void {
     // Android hardware/gesture back: close overlays first, then navigate
     // back inside the app, and require double-back on the root page to minimize.
     let lastBackPressedAt = 0;
+    let exitToast: { open: () => void; close: () => void } | null = null;
 
     void CapacitorApp.addListener('backButton', ({ canGoBack }) => {
-        if (isModalShowing() > 0) {
-            f7ready((f7) => {
+        f7ready((f7) => {
+            // Check real overlays only (exclude .toast/.notification, which also
+            // carry Framework7's .modal-in class and would otherwise swallow the
+            // second back press while the "Press back again to exit" toast is visible).
+            const hasOpenOverlay = f7.$(
+                '.actions-modal.modal-in, .dialog.modal-in, .popover.modal-in, .popup.modal-in, .sheet-modal.modal-in'
+            ).length > 0;
+
+            if (hasOpenOverlay) {
                 f7.actions.close('.actions-modal.modal-in', false);
                 f7.dialog.close('.dialog.modal-in', false);
                 f7.popover.close('.popover.modal-in', false);
                 f7.popup.close('.popup.modal-in', false);
                 f7.sheet.close('.sheet-modal.modal-in', false);
-            });
-            return;
-        }
+                return;
+            }
 
-        f7ready((f7) => {
             const view = f7.views.main;
 
             if (view && view.router.history.length > 1) {
@@ -246,14 +252,22 @@ function initNativeShell(): void {
             const now = Date.now();
             if (now - lastBackPressedAt < 2000) {
                 lastBackPressedAt = 0;
+                if (exitToast) {
+                    exitToast.close();
+                    exitToast = null;
+                }
                 void CapacitorApp.minimizeApp();
             } else {
                 lastBackPressedAt = now;
-                f7.toast.create({
+                if (exitToast) {
+                    exitToast.close();
+                }
+                exitToast = f7.toast.create({
                     text: 'Press back again to exit',
                     closeTimeout: 2000,
                     position: 'bottom'
-                }).open();
+                });
+                exitToast.open();
             }
         });
     });

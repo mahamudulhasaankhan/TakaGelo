@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.53
+- Fixed Android double-back-to-exit being swallowed by the "Press back again to exit" toast (Framework7 marks toasts with `.modal-in`)
+
 ## v1.2.52
 - Updated all app icons using dedicated shapes: rounded-square squircle for in-app/web logos, full-bleed square for Android adaptive/launcher icons, and circular artwork for round launcher icons
 - Matched Android adaptive icon background color (`#325750`) to the emerald leather texture
