@@ -7,18 +7,14 @@
 
         <f7-block-title>{{ tt('Total Monthly Budget') }}</f7-block-title>
         <f7-list strong inset dividers class="budget-list slim-list">
-            <f7-list-item
-                link="#"
-                no-chevron
-                @click="openEditor('total', tt('Total Monthly Budget'), savedBudgets.total)"
-            >
+            <f7-list-item no-chevron>
                 <template #title>
                     <div class="budget-row-header">
                         <span class="budget-row-name">{{ tt('Total Budget') }}</span>
                         <span v-if="progress.totalBudget > 0" class="budget-row-summary">
                             {{ formatAmount(progress.totalSpent) }} / {{ formatAmount(progress.totalBudget) }}
                         </span>
-                        <span v-else class="budget-row-placeholder">{{ tt('Set budget') }}</span>
+                        <span v-else class="budget-row-placeholder">{{ tt('Sum of category budgets') }}</span>
                     </div>
                 </template>
                 <template #footer v-if="progress.totalBudget > 0">

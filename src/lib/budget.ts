@@ -15,6 +15,21 @@ export const EMPTY_MONTHLY_BUDGETS: MonthlyBudgets = {
     categories: {}
 };
 
+// Total budget is derived, never entered manually: it is always the sum of
+// the per-category budgets. (The stored `total` field is kept only for
+// backward-compatible backup/KV shapes and is recomputed on sanitize.)
+export function calculateTotalBudget(categories: Record<string, number>): number {
+    let total = 0;
+
+    for (const amount of Object.values(categories)) {
+        if (Number.isFinite(amount) && amount > 0) {
+            total += amount;
+        }
+    }
+
+    return total;
+}
+
 export interface CategoryBudgetProgress {
     categoryId: string;
     budget: number;
@@ -114,11 +129,13 @@ export function calculateBudgetProgress(
         })
         .sort((a, b) => b.percent - a.percent);
 
+    const totalBudget = calculateTotalBudget(budgets.categories);
+
     return {
-        totalBudget: budgets.total,
+        totalBudget,
         totalSpent,
-        totalPercent: budgets.total > 0 ? (totalSpent * 100) / budgets.total : 0,
-        totalRemaining: budgets.total - totalSpent,
+        totalPercent: totalBudget > 0 ? (totalSpent * 100) / totalBudget : 0,
+        totalRemaining: totalBudget - totalSpent,
         categories
     };
 }
@@ -201,19 +218,22 @@ export function isMonthEndEstimateReliable(dayOfMonth: number): boolean {
     return dayOfMonth >= MIN_DAY_FOR_MONTH_END_ESTIMATE;
 }
 
-// Apply a single edit-sheet save: 'total' replaces the total budget, any other
-// key is a category id -- a stored amount of 0 (empty/zero input) removes it.
+// Apply a single edit-sheet save: the key is a category id -- a stored amount
+// of 0 (empty/zero input) removes it. The total is never edited directly; it
+// is recomputed as the sum of category budgets by sanitizeMonthlyBudgets.
+// (The legacy 'total' key is accepted as a no-op for old callers.)
 export function applyBudgetEdit(budgets: MonthlyBudgets, key: string, storedAmount: number): MonthlyBudgets {
     const categories: Record<string, number> = { ...budgets.categories };
-    let total = budgets.total;
-    if (key === 'total') {
-        total = storedAmount;
-    } else if (storedAmount > 0) {
-        categories[key] = storedAmount;
-    } else {
-        delete categories[key];
+
+    if (key !== 'total') {
+        if (storedAmount > 0) {
+            categories[key] = storedAmount;
+        } else {
+            delete categories[key];
+        }
     }
-    return sanitizeMonthlyBudgets({ total, categories });
+
+    return sanitizeMonthlyBudgets({ categories });
 }
 
 export function sanitizeMonthlyBudgets(value: unknown): MonthlyBudgets {
@@ -235,7 +255,8 @@ export function sanitizeMonthlyBudgets(value: unknown): MonthlyBudgets {
     }
 
     return {
-        total: Math.max(0, num(record['total'])),
+        // Derived from the categories; any stored/manual total is discarded.
+        total: calculateTotalBudget(categories),
         categories
     };
 }

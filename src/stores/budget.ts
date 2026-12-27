@@ -31,7 +31,8 @@ export const useBudgetStore = defineStore('budget', () => {
     }
 
     function hasAnyBudget(): boolean {
-        return budgets.value.total > 0 || Object.keys(budgets.value.categories).length > 0;
+        // Total is derived from the category budgets, so categories alone decide.
+        return Object.keys(budgets.value.categories).length > 0;
     }
 
     return {

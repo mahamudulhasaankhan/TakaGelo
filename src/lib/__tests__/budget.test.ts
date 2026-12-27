@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     applyBudgetEdit,
     calculateBudgetProgress,
+    calculateTotalBudget,
     calculateTodayExpense,
     formatBudgetInputAmount,
     getBudgetProgressColor,
@@ -38,8 +39,10 @@ describe('calculateBudgetProgress', () => {
         ], {}, NOW);
 
         expect(progress.totalSpent).toBe(500);
-        expect(progress.totalPercent).toBe(50);
-        expect(progress.totalRemaining).toBe(500);
+        // Total budget is derived: sum of category budgets (500), stored total (1000) ignored.
+        expect(progress.totalBudget).toBe(500);
+        expect(progress.totalPercent).toBe(100);
+        expect(progress.totalRemaining).toBe(0);
         expect(progress.categories).toEqual([
             { categoryId: 'food', budget: 500, spent: 500, percent: 100, remaining: 0 }
         ]);
@@ -70,8 +73,23 @@ describe('calculateBudgetProgress', () => {
     it('reports over-budget percentages above 100', () => {
         const progress = calculateBudgetProgress(budgets, [tx({ sourceAmount: 1500 })], {}, NOW);
 
-        expect(progress.totalPercent).toBe(150);
-        expect(progress.totalRemaining).toBe(-500);
+        expect(progress.totalBudget).toBe(500);
+        expect(progress.totalPercent).toBe(300);
+        expect(progress.totalRemaining).toBe(-1000);
+    });
+
+    it('sums multiple category budgets into the total', () => {
+        const progress = calculateBudgetProgress(
+            { total: 9999, categories: { food: 500, travel: 300 } },
+            [tx({ sourceAmount: 400 }), tx({ categoryId: 'travel', sourceAmount: 200 })],
+            {},
+            NOW
+        );
+
+        expect(progress.totalBudget).toBe(800);
+        expect(progress.totalSpent).toBe(600);
+        expect(progress.totalPercent).toBe(75);
+        expect(progress.totalRemaining).toBe(200);
     });
 
     it('handles no budgets set', () => {
@@ -138,18 +156,29 @@ describe('parseBudgetInputAmount / formatBudgetInputAmount', () => {
     });
 });
 
+describe('calculateTotalBudget', () => {
+    it('sums positive category budgets and ignores the rest', () => {
+        expect(calculateTotalBudget({ food: 500, travel: 300 })).toBe(800);
+        expect(calculateTotalBudget({ food: 500, bad: -1, worse: Number.NaN, inf: Number.POSITIVE_INFINITY })).toBe(500);
+        expect(calculateTotalBudget({})).toBe(0);
+    });
+});
+
 describe('applyBudgetEdit (edit sheet save)', () => {
     const budgets: MonthlyBudgets = { total: 1000, categories: { food: 500 } };
 
-    it('sets and replaces total and category budgets', () => {
-        expect(applyBudgetEdit(budgets, 'total', 2000)).toEqual({ total: 2000, categories: { food: 500 } });
-        expect(applyBudgetEdit(budgets, 'food', 750)).toEqual({ total: 1000, categories: { food: 750 } });
-        expect(applyBudgetEdit(budgets, 'travel', 300)).toEqual({ total: 1000, categories: { food: 500, travel: 300 } });
+    it('sets and replaces category budgets, recomputing the derived total', () => {
+        expect(applyBudgetEdit(budgets, 'food', 750)).toEqual({ total: 750, categories: { food: 750 } });
+        expect(applyBudgetEdit(budgets, 'travel', 300)).toEqual({ total: 800, categories: { food: 500, travel: 300 } });
     });
 
-    it('removes the budget when the stored amount is 0', () => {
-        expect(applyBudgetEdit(budgets, 'total', 0)).toEqual({ total: 0, categories: { food: 500 } });
-        expect(applyBudgetEdit(budgets, 'food', 0)).toEqual({ total: 1000, categories: {} });
+    it('treats the legacy total key as a no-op (total is derived)', () => {
+        expect(applyBudgetEdit(budgets, 'total', 2000)).toEqual({ total: 500, categories: { food: 500 } });
+        expect(applyBudgetEdit(budgets, 'total', 0)).toEqual({ total: 500, categories: { food: 500 } });
+    });
+
+    it('removes the budget when the stored amount is 0, shrinking the total', () => {
+        expect(applyBudgetEdit(budgets, 'food', 0)).toEqual({ total: 0, categories: {} });
     });
 
     it('does not mutate the input', () => {
@@ -176,11 +205,11 @@ describe('month elapsed / estimate reliability', () => {
 });
 
 describe('sanitizeMonthlyBudgets', () => {
-    it('drops invalid and non-positive entries', () => {
+    it('drops invalid and non-positive entries and derives total from categories', () => {
         expect(sanitizeMonthlyBudgets({
             total: '5000',
             categories: { food: 300, bad: -1, worse: 'x' }
-        })).toEqual({ total: 5000, categories: { food: 300 } });
+        })).toEqual({ total: 300, categories: { food: 300 } });
     });
 
     it('defaults for missing data', () => {

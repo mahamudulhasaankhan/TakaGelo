@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.50
+- Derived Total Monthly Budget automatically as the sum of all category budgets instead of manual entry
+- Added `calculateTotalBudget()` helper and updated budget sanitization, progress calculation, and tests
+
 ## v1.2.49
 - Added inline voice input mic button and one-tap hide keypad button in the NumberPadSheet display row
 - Auto-filled transaction amount, type, account, category, and comment from Bangla/English voice input in Add Transaction (amount and comment in Edit mode)
