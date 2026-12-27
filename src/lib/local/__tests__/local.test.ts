@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { vi } from 'vitest';
+
+// @vitest-environment happy-dom
+
 import type { InternalAxiosRequestConfig } from 'axios';
 
 import { createLocalAdapter, COLLECTIONS } from '../adapter.ts';
 import { decryptJson, encryptJson } from '../crypto.ts';
-import { syncWithDrive, type DriveSyncFileClient } from '../drive.ts';
+import { getDrivePassphrase, syncWithDrive, type DriveSyncFileClient } from '../drive.ts';
 import { LocalStore, MemoryPersistenceAdapter, type JsonRecord, type LocalSnapshot } from '../store.ts';
+import { secureSecrets } from '../secureSecrets.ts';
 
 function config(url: string, method: string = 'get', data?: JsonRecord): InternalAxiosRequestConfig {
     return {
@@ -262,5 +267,26 @@ describe('Drive sync (fake client)', () => {
         await syncWithDrive(storeB, { accessToken: 'token', passphrase: 'pw', client });
         expect(storeB.get('items', 'a')?.['name']).toBe('from-a');
         expect(storeB.get('items', 'b')?.['name']).toBe('from-b');
+    });
+});
+
+describe('secureSecrets migration', () => {
+    it('migrates legacy plaintext passphrase into secure storage and clears localStorage', async () => {
+        // Plaintext legacy value remains in localStorage
+        localStorage.setItem('takagelo_drive_passphrase', 'legacy-passphrase');
+
+        // Secure storage backend has no value yet
+        const getSpy = vi.spyOn(secureSecrets, 'get').mockResolvedValue(null);
+        const setSpy = vi.spyOn(secureSecrets, 'set').mockResolvedValue(undefined);
+
+        const value = await getDrivePassphrase();
+
+        expect(value).toBe('legacy-passphrase');
+        expect(getSpy).toHaveBeenCalledWith('takagelo_drive_passphrase');
+        expect(setSpy).toHaveBeenCalledWith('takagelo_drive_passphrase', 'legacy-passphrase');
+        expect(localStorage.getItem('takagelo_drive_passphrase')).toBeNull();
+
+        getSpy.mockRestore();
+        setSpy.mockRestore();
     });
 });

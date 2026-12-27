@@ -10,6 +10,7 @@ export {
     type PersistenceAdapter
 } from './store.ts';
 export { encryptJson, decryptJson, encryptText, decryptText, type EncryptedPayload } from './crypto.ts';
+export { secureSecrets, type SecureSecrets } from './secureSecrets.ts';
 export {
     DriveRestClient,
     syncWithDrive,

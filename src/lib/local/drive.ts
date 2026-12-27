@@ -11,6 +11,7 @@ import { Capacitor } from '@capacitor/core';
 
 import { decryptJson, encryptJson } from './crypto.ts';
 import type { LocalSnapshot, LocalStore } from './store.ts';
+import { secureSecrets } from './secureSecrets.ts';
 
 export const DRIVE_BACKUP_FOLDER_NAME = 'TakaGelo Backup';
 export const DRIVE_SYNC_FILE_NAME = 'takagelo-backup.json';
@@ -50,13 +51,14 @@ export interface DriveConnectionState {
     readonly tokenValid: boolean;
 }
 
-export function getDriveConnectionState(): DriveConnectionState {
+export async function getDriveConnectionState(): Promise<DriveConnectionState> {
     try {
-        const email = localStorage.getItem(DRIVE_CONNECTED_EMAIL_KEY) ?? '';
-        const autoBackupRaw = localStorage.getItem(DRIVE_AUTO_BACKUP_KEY);
+        const email = (await secureSecrets.get(DRIVE_CONNECTED_EMAIL_KEY)) ?? '';
+        const autoBackupRaw = await secureSecrets.get(DRIVE_AUTO_BACKUP_KEY);
         const autoBackupEnabled = autoBackupRaw === null ? true : autoBackupRaw === '1';
-        const accessToken = localStorage.getItem(DRIVE_ACCESS_TOKEN_KEY) ?? '';
-        const expiry = Number(localStorage.getItem(DRIVE_ACCESS_TOKEN_EXPIRY_KEY) ?? '0');
+        const accessToken = (await secureSecrets.get(DRIVE_ACCESS_TOKEN_KEY)) ?? '';
+        const expiryRaw = await secureSecrets.get(DRIVE_ACCESS_TOKEN_EXPIRY_KEY);
+        const expiry = expiryRaw === null ? 0 : Number(expiryRaw);
         const tokenValid = Boolean(accessToken) && expiry > Date.now() + 60_000;
 
         return { email, autoBackupEnabled, accessToken, tokenValid };
@@ -65,43 +67,45 @@ export function getDriveConnectionState(): DriveConnectionState {
     }
 }
 
-export function getDrivePassphrase(): string {
+export async function getDrivePassphrase(): Promise<string> {
     try {
-        return localStorage.getItem(DRIVE_PASSPHRASE_STORAGE_KEY) ?? '';
-    } catch {
-        return '';
-    }
-}
-
-export function getDriveRefreshToken(): string {
-    try {
-        return localStorage.getItem(DRIVE_REFRESH_TOKEN_KEY) ?? '';
-    } catch {
-        return '';
-    }
-}
-
-export function saveDriveRefreshToken(refreshToken: string): void {
-    try {
-        if (refreshToken) {
-            localStorage.setItem(DRIVE_REFRESH_TOKEN_KEY, refreshToken);
-        } else {
-            localStorage.removeItem(DRIVE_REFRESH_TOKEN_KEY);
+        const value = await secureSecrets.get(DRIVE_PASSPHRASE_STORAGE_KEY);
+        if (value !== null && value !== '') {
+            return value;
         }
-    } catch {
-        // ignore storage errors
-    }
-}
-
-export function setDrivePassphrase(passphrase: string): void {
-    try {
-        if (passphrase) {
-            localStorage.setItem(DRIVE_PASSPHRASE_STORAGE_KEY, passphrase);
-        } else {
+        const legacy = localStorage.getItem(DRIVE_PASSPHRASE_STORAGE_KEY);
+        if (legacy !== null && legacy !== '') {
+            // Migrate a legacy plaintext value into secure storage.
+            await secureSecrets.set(DRIVE_PASSPHRASE_STORAGE_KEY, legacy);
             localStorage.removeItem(DRIVE_PASSPHRASE_STORAGE_KEY);
         }
+        return legacy ?? '';
     } catch {
-        // ignore storage errors
+        return '';
+    }
+}
+
+export async function getDriveRefreshToken(): Promise<string> {
+    try {
+        return (await secureSecrets.get(DRIVE_REFRESH_TOKEN_KEY)) ?? '';
+    } catch {
+        return '';
+    }
+}
+
+export async function saveDriveRefreshToken(refreshToken: string): Promise<void> {
+    if (refreshToken) {
+        await secureSecrets.set(DRIVE_REFRESH_TOKEN_KEY, refreshToken);
+    } else {
+        await secureSecrets.remove(DRIVE_REFRESH_TOKEN_KEY);
+    }
+}
+
+export async function setDrivePassphrase(passphrase: string): Promise<void> {
+    if (passphrase) {
+        await secureSecrets.set(DRIVE_PASSPHRASE_STORAGE_KEY, passphrase);
+    } else {
+        await secureSecrets.remove(DRIVE_PASSPHRASE_STORAGE_KEY);
     }
 }
 
@@ -113,37 +117,46 @@ export function setDriveAutoBackupEnabled(enabled: boolean): void {
     }
 }
 
-export function saveDriveSession(
+export async function saveDriveSession(
     accessToken: string,
     email: string,
     expiresInSeconds: number = 3500,
     refreshToken?: string
-): void {
-    try {
-        localStorage.setItem(DRIVE_ACCESS_TOKEN_KEY, accessToken);
-        localStorage.setItem(DRIVE_ACCESS_TOKEN_EXPIRY_KEY, String(Date.now() + expiresInSeconds * 1000));
-        if (refreshToken) {
-            saveDriveRefreshToken(refreshToken);
-        }
-        if (email) {
-            localStorage.setItem(DRIVE_CONNECTED_EMAIL_KEY, email);
-        }
-        if (localStorage.getItem(DRIVE_AUTO_BACKUP_KEY) === null) {
-            localStorage.setItem(DRIVE_AUTO_BACKUP_KEY, '1');
-        }
-    } catch {
-        // ignore storage errors
+): Promise<void> {
+    await secureSecrets.set(DRIVE_ACCESS_TOKEN_KEY, accessToken);
+    await secureSecrets.set(DRIVE_ACCESS_TOKEN_EXPIRY_KEY, String(Date.now() + expiresInSeconds * 1000));
+    if (refreshToken) {
+        await secureSecrets.set(DRIVE_REFRESH_TOKEN_KEY, refreshToken);
+    }
+    if (email) {
+        await secureSecrets.set(DRIVE_CONNECTED_EMAIL_KEY, email);
+    }
+    if (localStorage.getItem(DRIVE_AUTO_BACKUP_KEY) === null) {
+        await secureSecrets.set(DRIVE_AUTO_BACKUP_KEY, '1');
     }
 }
 
-export function disconnectGoogleDrive(): void {
-    try {
-        localStorage.removeItem(DRIVE_CONNECTED_EMAIL_KEY);
-        localStorage.removeItem(DRIVE_ACCESS_TOKEN_KEY);
-        localStorage.removeItem(DRIVE_ACCESS_TOKEN_EXPIRY_KEY);
-        localStorage.removeItem(DRIVE_PASSPHRASE_STORAGE_KEY);
-    } catch {
-        // ignore storage errors
+export async function disconnectGoogleDrive(): Promise<void> {
+    const keys = [
+        DRIVE_CONNECTED_EMAIL_KEY,
+        DRIVE_ACCESS_TOKEN_KEY,
+        DRIVE_ACCESS_TOKEN_EXPIRY_KEY,
+        DRIVE_REFRESH_TOKEN_KEY,
+        DRIVE_PASSPHRASE_STORAGE_KEY
+    ];
+
+    for (const key of keys) {
+        try {
+            await secureSecrets.remove(key);
+        } catch {
+            // ignore storage errors
+        }
+
+        try {
+            localStorage.removeItem(key);
+        } catch {
+            // ignore storage errors
+        }
     }
 }
 
@@ -572,7 +585,7 @@ export async function restoreFromDrive(store: LocalStore, options: DriveSyncOpti
 export async function runDailyAutoBackupIfNeeded(store: LocalStore): Promise<void> {
     try {
         await store.ready();
-        const state = getDriveConnectionState();
+        const state = await getDriveConnectionState();
 
         if (!state.email || !state.autoBackupEnabled || !state.tokenValid) {
             return;
@@ -584,7 +597,7 @@ export async function runDailyAutoBackupIfNeeded(store: LocalStore): Promise<voi
 
         await syncWithDrive(store, {
             accessToken: state.accessToken,
-            passphrase: getDrivePassphrase() || undefined
+            passphrase: await getDrivePassphrase() || undefined
         });
     } catch {
         // Silent background task — never interrupt app startup

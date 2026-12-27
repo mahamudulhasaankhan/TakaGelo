@@ -1,5 +1,11 @@
 # TakaGelo Changelog
 
+## v1.2.55
+- Moved Google Drive tokens, email, and backup passphrase into OS-backed secure storage (`@aparajita/capacitor-secure-storage`) on native devices with automatic legacy plaintext migration
+- Initialized secure storage prefix (`takagelo_`) before startup auto-backup runs
+- Added `npm audit --audit-level=high` security check to CI and documented threat model in `SECURITY.md`
+- Enabled `happy-dom` environment for `local.test.ts` so secure storage migration tests run cleanly
+
 ## v1.2.54
 - Fixed duplicate `numpad-value` element IDs when multiple amount pads are mounted on one page (paste popover now targets the correct pad)
 - Speech recognition listeners are now independent per consumer (no more callback overwriting between the voice sheet and the amount pad), and a one-time voice disclosure is shown before first microphone use

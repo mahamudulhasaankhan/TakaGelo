@@ -121,16 +121,25 @@ const { tt } = useI18n();
 const { showToast, showConfirm } = useI18nUIComponents();
 
 const store = getLocalStore();
-const initialState = getDriveConnectionState();
 
-const connectedEmail = ref<string>(initialState.email);
-const autoBackupEnabled = ref<boolean>(initialState.autoBackupEnabled);
-const accessToken = ref<string>(initialState.tokenValid ? initialState.accessToken : '');
+const connectedEmail = ref<string>('');
+const autoBackupEnabled = ref<boolean>(true);
+const accessToken = ref<string>('');
 const busy = ref<boolean>(false);
 const lastSyncAt = ref<number | undefined>(store.getLastSyncAt());
 const dirty = ref<boolean>(store.isDirty());
 const backupInfo = ref<DriveBackupInfo>({ exists: false });
-const passphrase = ref<string>(getDrivePassphrase());
+const passphrase = ref<string>('');
+
+async function init(): Promise<void> {
+    const state = await getDriveConnectionState();
+    connectedEmail.value = state.email;
+    autoBackupEnabled.value = state.autoBackupEnabled;
+    accessToken.value = state.tokenValid ? state.accessToken : '';
+    passphrase.value = await getDrivePassphrase();
+}
+
+void init();
 
 const statusText = computed<string>(() => {
     if (!connectedEmail.value) {
@@ -169,8 +178,8 @@ function onAutoBackupToggle(checked: boolean): void {
     setDriveAutoBackupEnabled(checked);
 }
 
-function onPassphraseInput(): void {
-    setDrivePassphrase(passphrase.value);
+function onPassphraseInput(): Promise<void> {
+    return setDrivePassphrase(passphrase.value);
 }
 
 function currentPassphrase(): string | undefined {
@@ -179,7 +188,7 @@ function currentPassphrase(): string | undefined {
 
 async function ensureToken(forcePrompt: boolean = false): Promise<string> {
     if (!forcePrompt) {
-        const state = getDriveConnectionState();
+        const state = await getDriveConnectionState();
         if (state.tokenValid) {
             accessToken.value = state.accessToken;
             return state.accessToken;
@@ -188,14 +197,14 @@ async function ensureToken(forcePrompt: boolean = false): Promise<string> {
 
     const auth = await requestGoogleDriveAuth(undefined, forcePrompt ? 'select_account' : undefined);
     const email = await fetchGoogleUserEmail(auth.accessToken) || connectedEmail.value || 'Google Account';
-    saveDriveSession(auth.accessToken, email, auth.expiresIn);
+    await saveDriveSession(auth.accessToken, email, auth.expiresIn);
     accessToken.value = auth.accessToken;
     connectedEmail.value = email;
     return auth.accessToken;
 }
 
 async function refreshBackupInfo(token?: string): Promise<void> {
-    const accessToken = token || getDriveConnectionState().accessToken;
+    const accessToken = token || (await getDriveConnectionState()).accessToken;
 
     if (!accessToken) {
         return;
@@ -336,8 +345,8 @@ async function restoreNow(): Promise<void> {
     }
 }
 
-function disconnect(): void {
-    disconnectGoogleDrive();
+async function disconnect(): Promise<void> {
+    await disconnectGoogleDrive();
     connectedEmail.value = '';
     accessToken.value = '';
     passphrase.value = '';

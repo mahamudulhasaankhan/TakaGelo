@@ -51,6 +51,7 @@ import { useUserStore } from '@/stores/user.ts';
 import { useTokensStore } from '@/stores/token.ts';
 import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
 import { useAppUpdateStore } from '@/stores/appUpdate.ts';
+import { secureSecrets } from '@/lib/local/secureSecrets.ts';
 
 import { APPLICATION_LOGO_PATH } from '@/consts/asset.ts';
 import { ThemeType } from '@/core/theme.ts';
@@ -371,6 +372,7 @@ onMounted(() => {
     void initNativeAppUpdateFlow();
     initWebAppUpdatePrompt();
     setAppFontSize(settingsStore.appSettings.fontSize);
+    void secureSecrets.init();
     void runDailyAutoBackupIfNeeded(getLocalStore());
     void syncHomeWidgetSummary();
     void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
