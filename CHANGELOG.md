@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.68
+- Permanently fixed `Multiple` payer panel placement in `SplitAddPage.vue` by wrapping `Single` and `Multiple` panels inside a stable `<div class="payer-mode-panel">` container and moving `<f7-actions>` to the bottom of the page
+- Removed the redundant `50/50`, `You paid all`, and `Friend paid all` preset button row and its unused helper functions from `SplitAddPage.vue`
+
 ## v1.2.67
 - Polished `Multiple` payer mode in `SplitAddPage.vue`: added visible rounded input borders, moved `Paid remaining` directly beneath the `Multiple` paid list (with a `Select a friend` hint when empty), kept `Share remaining` under `How to split?`, and scoped quick-fill presets to `Single` mode
 

@@ -153,56 +153,38 @@
             <f7-button :active="payerMode === 'single'" @click="setPayerMode('single')">{{ tt('Single') }}</f7-button>
             <f7-button :active="payerMode === 'multiple'" @click="setPayerMode('multiple')">{{ tt('Multiple') }}</f7-button>
         </f7-segmented>
-        <f7-list strong inset dividers class="slim-list" v-if="payerMode === 'single'">
-            <f7-list-item
-                class="list-item-with-header-and-title"
-                link="#" no-chevron
-                :header="tt('Paid By')"
-                :title="payerDisplayName"
-                @click="showPayerSheet = true"
-            ></f7-list-item>
-        </f7-list>
-        <template v-else>
-            <f7-list strong inset dividers class="slim-list">
-                <f7-list-item v-for="row in participantRows" :key="'paid-' + row.id" :title="row.name">
-                    <template #after>
-                        <input class="exact-amount-input" type="number" inputmode="decimal" placeholder="0"
-                               :value="row.paidText" @input="onPaidInput(row.id, $event)"
-                               :aria-label="`${row.name} ${tt('Paid')}`" />
-                    </template>
-                </f7-list-item>
-            </f7-list>
-            <f7-block class="no-margin-top margin-bottom-half">
-                <p class="remaining-line" :class="paidRemaining !== 0 ? 'text-expense' : 'text-color-gray'">
-                    {{ tt('Paid remaining') }}: {{ formatAmount(paidRemaining) }}
-                </p>
-                <p v-if="selectedFriendIds.length < 1" class="remaining-line text-expense">
-                    {{ tt('Select a friend') }}
-                </p>
-            </f7-block>
-        </template>
-
-        <f7-actions close-by-outside-click close-on-escape :opened="showPayerSheet" @actions:closed="showPayerSheet = false">
-            <f7-actions-group>
-                <f7-actions-button @click="payerId = ME_PARTICIPANT_ID">{{ tt('You') }}</f7-actions-button>
-                <f7-actions-button v-for="friend in selectedFriends" :key="friend.id" @click="payerId = friend.id">{{ friend.name }}</f7-actions-button>
-            </f7-actions-group>
-            <f7-actions-group>
-                <f7-actions-button bold close>{{ tt('Cancel') }}</f7-actions-button>
-            </f7-actions-group>
-        </f7-actions>
-
-        <f7-row tag="div" class="margin-horizontal margin-top-half" v-if="payerMode === 'single'">
-            <f7-col>
-                <f7-button small fill color="gray" @click="applyPreset5050">50/50</f7-button>
-            </f7-col>
-            <f7-col>
-                <f7-button small fill color="gray" @click="applyPresetYouPaidAll">{{ tt('You paid all') }}</f7-button>
-            </f7-col>
-            <f7-col>
-                <f7-button small fill color="gray" @click="applyPresetFriendPaidAll">{{ tt('Friend paid all') }}</f7-button>
-            </f7-col>
-        </f7-row>
+        <div class="payer-mode-panel">
+            <div v-if="payerMode === 'single'" key="payer-single">
+                <f7-list strong inset dividers class="slim-list no-margin-top">
+                    <f7-list-item
+                        class="list-item-with-header-and-title"
+                        link="#" no-chevron
+                        :header="tt('Paid By')"
+                        :title="payerDisplayName"
+                        @click="showPayerSheet = true"
+                    ></f7-list-item>
+                </f7-list>
+            </div>
+            <div v-else key="payer-multiple">
+                <f7-list strong inset dividers class="slim-list no-margin-top margin-bottom-half">
+                    <f7-list-item v-for="row in participantRows" :key="'paid-' + row.id" :title="row.name">
+                        <template #after>
+                            <input class="exact-amount-input" type="number" inputmode="decimal" placeholder="0"
+                                   :value="row.paidText" @input="onPaidInput(row.id, $event)"
+                                   :aria-label="`${row.name} ${tt('Paid')}`" />
+                        </template>
+                    </f7-list-item>
+                </f7-list>
+                <f7-block class="no-margin-top margin-bottom-half">
+                    <p class="remaining-line" :class="paidRemaining !== 0 ? 'text-expense' : 'text-color-gray'">
+                        {{ tt('Paid remaining') }}: {{ formatAmount(paidRemaining) }}
+                    </p>
+                    <p v-if="selectedFriendIds.length < 1" class="remaining-line text-expense">
+                        {{ tt('Select a friend') }}
+                    </p>
+                </f7-block>
+            </div>
+        </div>
 
         <f7-block-title>{{ tt('How to split?') }}</f7-block-title>
         <f7-segmented class="margin-horizontal" strong round>
@@ -258,6 +240,16 @@
                 {{ tt('Only your own share is booked as expense from your account. If a friend paid, your share is booked against your split balance.') }}
             </p>
         </f7-block>
+
+        <f7-actions close-by-outside-click close-on-escape :opened="showPayerSheet" @actions:closed="showPayerSheet = false">
+            <f7-actions-group>
+                <f7-actions-button @click="payerId = ME_PARTICIPANT_ID">{{ tt('You') }}</f7-actions-button>
+                <f7-actions-button v-for="friend in selectedFriends" :key="friend.id" @click="payerId = friend.id">{{ friend.name }}</f7-actions-button>
+            </f7-actions-group>
+            <f7-actions-group>
+                <f7-actions-button bold close>{{ tt('Cancel') }}</f7-actions-button>
+            </f7-actions-group>
+        </f7-actions>
 
         <friend-quick-add-sheet v-model:show="showQuickAdd" @saved="onFriendQuickAdded"></friend-quick-add-sheet>
     </f7-page>
@@ -621,43 +613,6 @@ const recentFriends = computed<FriendRecord[]>(() => {
         .map(([friendId]) => activeFriends.value.find(f => f.id === friendId))
         .filter((friend): friend is FriendRecord => !!friend);
 });
-
-function applyPreset5050(): void {
-    splitMode.value = 'equal';
-    if (selectedFriendIds.value.length !== 1) {
-        const first = recentFriends.value[0] ?? activeFriends.value[0];
-        if (first) {
-            selectedFriendIds.value = [first.id];
-        }
-    }
-}
-
-function applyPresetYouPaidAll(): void {
-    payerMode.value = 'single';
-    manualPaidTexts.value = {};
-    myPaymentsManuallyEdited.value = false;
-    payerId.value = ME_PARTICIPANT_ID;
-    const row = myPaymentRows.value[0];
-    if (row && myPaymentRows.value.length === 1) {
-        if (!row.accountId && paidByMeAccountId.value) {
-            row.accountId = paidByMeAccountId.value;
-        }
-        row.amountText = parsedTotal.value > 0 ? String(parsedTotal.value) : '';
-    }
-}
-
-function applyPresetFriendPaidAll(): void {
-    const friend = selectedFriends.value[0] ?? recentFriends.value[0] ?? activeFriends.value[0];
-    if (friend) {
-        if (!selectedFriendIds.value.includes(friend.id)) {
-            selectedFriendIds.value = [...selectedFriendIds.value, friend.id];
-        }
-        payerMode.value = 'single';
-        manualPaidTexts.value = {};
-        myPaymentsManuallyEdited.value = false;
-        payerId.value = friend.id;
-    }
-}
 
 const editingExpenseId = computed<string>(() => props.f7route?.query?.['id'] ?? '');
 const duplicateExpenseId = computed<string>(() => props.f7route?.query?.['duplicateId'] ?? '');
