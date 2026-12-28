@@ -1,5 +1,5 @@
 <template>
-    <f7-page @page:beforein="onPageBeforeIn">
+    <f7-page ptr @ptr:refresh="reload" @page:beforein="onPageBeforeIn">
         <f7-navbar>
             <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="friendName"></f7-nav-title>
@@ -47,6 +47,7 @@
                     <span>{{ formatDate(entry.time) }} · {{ tt('Balance') }}: {{ formatAmount(entry.runningBalance) }}</span>
                 </template>
                 <f7-swipeout-actions right>
+                    <f7-swipeout-button v-if="entry.kind === 'expense'" color="blue" close @click="duplicateExpense(entry.id)">{{ tt('Duplicate') }}</f7-swipeout-button>
                     <f7-swipeout-button v-if="entry.kind === 'expense'" color="orange" close @click="editExpense(entry.id)">{{ tt('Edit') }}</f7-swipeout-button>
                     <f7-swipeout-button color="red" close @click="removeEntry(entry)">{{ tt('Delete') }}</f7-swipeout-button>
                 </f7-swipeout-actions>
@@ -304,6 +305,19 @@ function editPaymentInfo(): void {
 
 function editExpense(expenseId: string): void {
     props.f7router.navigate(`/friend/split/add?id=${expenseId}`);
+}
+
+function duplicateExpense(expenseId: string): void {
+    props.f7router.navigate(`/friend/split/add?duplicateId=${expenseId}`);
+}
+
+async function reload(done?: () => void): Promise<void> {
+    try {
+        friendsStore.loadFriendsData();
+        await accountsStore.loadAllAccounts({ force: true });
+    } finally {
+        done?.();
+    }
 }
 
 async function saveSettlement(): Promise<void> {

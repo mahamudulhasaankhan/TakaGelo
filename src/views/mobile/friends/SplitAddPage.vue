@@ -653,28 +653,23 @@ function applyPresetFriendPaidAll(): void {
 }
 
 const editingExpenseId = computed<string>(() => props.f7route?.query?.['id'] ?? '');
+const duplicateExpenseId = computed<string>(() => props.f7route?.query?.['duplicateId'] ?? '');
 const isEditing = computed<boolean>(() => !!editingExpenseId.value);
 const appliedEditingId = ref<string>('');
+const appliedDuplicateId = ref<string>('');
 
-function applyEditingExpense(): void {
-    const expenseId = editingExpenseId.value;
-    if (!expenseId || appliedEditingId.value === expenseId) {
-        return;
-    }
-    const expense = friendsStore.sharedExpenses.find(e => e.id === expenseId);
-    if (!expense) {
-        return;
-    }
-    appliedEditingId.value = expenseId;
+function prefillFromExpense(expense: NonNullable<typeof friendsStore.sharedExpenses[number]>, keepOriginalTime: boolean): void {
     title.value = expense.title;
     totalAmountMinor.value = toMinorUnits(expense.totalAmount);
     comment.value = expense.comment;
     categoryId.value = expense.categoryId;
     paidByMeAccountId.value = expense.paidByMeAccountId;
-    splitTime.value = expense.time;
+    if (keepOriginalTime) {
+        splitTime.value = expense.time;
+    }
     tagIds.value = [...expense.tagIds];
     const existingPayments = getMyPayments(expense);
-    myPaymentsManuallyEdited.value = true;
+    myPaymentsManuallyEdited.value = !keepOriginalTime ? false : true;
     myPaymentRows.value = existingPayments.length > 0
         ? existingPayments.map(p => ({ accountId: p.accountId, amountText: String(p.amount) }))
         : [{ accountId: expense.paidByMeAccountId, amountText: '' }];
@@ -686,6 +681,27 @@ function applyEditingExpense(): void {
     suppressPaidReset.value = true;
     payerMode.value = solePayer ? 'single' : 'multiple';
     payerId.value = solePayer ? solePayer.participantId : ME_PARTICIPANT_ID;
+}
+
+function applyEditingExpense(): void {
+    const expenseId = editingExpenseId.value;
+    if (expenseId && appliedEditingId.value !== expenseId) {
+        const expense = friendsStore.sharedExpenses.find(e => e.id === expenseId);
+        if (expense) {
+            appliedEditingId.value = expenseId;
+            prefillFromExpense(expense, true);
+        }
+        return;
+    }
+
+    const dupId = duplicateExpenseId.value;
+    if (dupId && appliedDuplicateId.value !== dupId) {
+        const expense = friendsStore.sharedExpenses.find(e => e.id === dupId);
+        if (expense) {
+            appliedDuplicateId.value = dupId;
+            prefillFromExpense(expense, false);
+        }
+    }
 }
 
 function formatAmount(amount: number): string {
@@ -829,7 +845,10 @@ function applyPreselectAndDraft(): void {
             tagIds.value = [...draft.tagIds];
             title.value = draft.comment;
             payerMode.value = 'single';
-            payerId.value = ME_PARTICIPANT_ID;
+            payerId.value = draft.payerId || ME_PARTICIPANT_ID;
+            if (draft.friendIds && draft.friendIds.length > 0) {
+                selectedFriendIds.value = [...new Set([...selectedFriendIds.value, ...draft.friendIds])];
+            }
             manualPaidTexts.value = {};
             myPaymentsManuallyEdited.value = false;
             suppressPaidReset.value = true;

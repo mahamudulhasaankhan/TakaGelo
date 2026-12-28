@@ -34,6 +34,7 @@ import {
     type SettlementDirection,
     type SharedExpense
 } from '@/lib/friends.ts';
+import { groupToRecord, recordToGroup, type SplitGroup } from '@/lib/splitGroups.ts';
 import logger from '@/lib/logger.ts';
 
 const FRIEND_AVATAR_COLORS = ['8bc34a', 'f44336', '2196f3', 'ff9800', '9c27b0', '009688', 'e91e63', '3f51b5'];
@@ -43,6 +44,7 @@ const FRIEND_AVATAR_COLORS = ['8bc34a', 'f44336', '2196f3', 'ff9800', '9c27b0', 
 // This personal build is local-first; server mode is not supported for splits.
 export const useFriendsStore = defineStore('friend', () => {
     const friends = ref<FriendRecord[]>([]);
+    const groups = ref<SplitGroup[]>([]);
     const sharedExpenses = ref<SharedExpense[]>([]);
     const settlements = ref<Settlement[]>([]);
     const loaded = ref<boolean>(false);
@@ -72,6 +74,7 @@ export const useFriendsStore = defineStore('friend', () => {
     function loadFriendsData(): void {
         const store = getLocalStore();
         friends.value = store.getAll(COLLECTIONS.friends).map(recordToFriend).filter(f => f.id);
+        groups.value = store.getAll(COLLECTIONS.splitGroups).map(recordToGroup).filter(g => g.id);
         sharedExpenses.value = store.getAll(COLLECTIONS.sharedExpenses).map(recordToSharedExpense).filter(e => e.id)
             .sort((a, b) => b.time - a.time);
         settlements.value = store.getAll(COLLECTIONS.settlements).map(recordToSettlement).filter(s => s.id)
@@ -513,8 +516,30 @@ export const useFriendsStore = defineStore('friend', () => {
         return friends.value.find(f => f.id === participantId)?.name ?? 'Friend';
     }
 
+    async function addGroup(input: { name: string, memberIds: string[], note?: string }): Promise<SplitGroup> {
+        const name = input.name.trim();
+        if (!name) {
+            throw new Error('Group name is required');
+        }
+        const group: SplitGroup = {
+            id: newRecordId(),
+            name,
+            memberIds: [...new Set(input.memberIds)],
+            note: (input.note ?? '').trim()
+        };
+        await getLocalStore().put(COLLECTIONS.splitGroups, groupToRecord(group));
+        loadFriendsData();
+        return group;
+    }
+
+    async function deleteGroup(groupId: string): Promise<void> {
+        await getLocalStore().remove(COLLECTIONS.splitGroups, groupId);
+        loadFriendsData();
+    }
+
     return {
         friends,
+        groups,
         sharedExpenses,
         settlements,
         loaded,
@@ -529,6 +554,8 @@ export const useFriendsStore = defineStore('friend', () => {
         addFriend,
         updateFriend,
         archiveOrDeleteFriend,
+        addGroup,
+        deleteGroup,
         addSharedExpense,
         updateSharedExpense,
         mergeFriends,

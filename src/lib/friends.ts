@@ -48,6 +48,7 @@ export interface SharedExpense {
     time: number; // unix seconds
     comment: string;
     tagIds: string[];
+    groupId?: string;
     participants: SplitParticipant[];
     linkedTransactionIds: string[];
 }
@@ -63,6 +64,8 @@ export interface SplitDraft {
     time: number;
     tagIds: string[];
     comment: string;
+    friendIds?: string[];
+    payerId?: string;
 }
 
 export interface SplitPreviewFriendDelta {
@@ -379,6 +382,7 @@ export function recordToSharedExpense(record: JsonRecord): SharedExpense {
         time: num(record['time']),
         comment: str(record['comment']),
         tagIds: Array.isArray(record['tagIds']) ? (record['tagIds'] as unknown[]).filter((v): v is string => typeof v === 'string') : [],
+        groupId: str(record['groupId']) || undefined,
         participants: rawParticipants.map(p => ({
             participantId: str(p['participantId']),
             shareAmount: num(p['shareAmount']),

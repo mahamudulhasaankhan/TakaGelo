@@ -123,6 +123,7 @@ import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import { useTransactionTemplatesStore } from '@/stores/transactionTemplate.ts';
+import { useFriendsStore } from '@/stores/friend.ts';
 import { useOverviewStore } from '@/stores/overview.ts';
 
 import type { PartialRecord } from '@/core/base.ts';
@@ -148,6 +149,7 @@ import {
 } from '@/lib/overview_layout.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { parseBanglaVoiceTransaction } from '@/lib/local/voiceParser.ts';
+import { parseBanglaVoiceSplit } from '@/lib/local/voiceSplitParser.ts';
 import { matchAccountByHint, resolveVoiceCategoryId } from '@/lib/local/voiceApply.ts';
 import { centerButtonAction } from '@/lib/quick_action.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
@@ -173,6 +175,7 @@ const accountsStore = useAccountsStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
 const transactionTemplatesStore = useTransactionTemplatesStore();
 const overviewStore = useOverviewStore();
+const friendsStore = useFriendsStore();
 
 const aiImageRecognitionSheet = useTemplateRef<AIImageRecognitionSheetType>('aiImageRecognitionSheet');
 
@@ -423,6 +426,31 @@ function onReceiptRecognitionChanged(result: AIImageRecognitionResult): void {
 }
 
 function onSpeechRecognitionConfirm(text: string): void {
+    friendsStore.loadFriendsData();
+    const activeFriends = friendsStore.friends.filter(f => !f.archived);
+    const splitParsed = parseBanglaVoiceSplit(text, activeFriends);
+
+    if (splitParsed.isSplit && splitParsed.friendIds.length > 0) {
+        const matchedAccount = matchAccountByHint(accountsStore.allAccounts, splitParsed.accountHint);
+        const resolvedCategoryId = resolveVoiceCategoryId(
+            splitParsed,
+            transactionCategoriesStore.allTransactionCategoriesMap,
+            transactionCategoriesStore.allTransactionCategories
+        );
+        friendsStore.setPendingSplitDraft({
+            totalAmountMinor: splitParsed.amountMinor ?? 0,
+            categoryId: resolvedCategoryId ?? '',
+            accountId: matchedAccount?.id ?? '',
+            time: Math.floor(Date.now() / 1000),
+            tagIds: [],
+            comment: splitParsed.comment,
+            friendIds: splitParsed.friendIds,
+            payerId: splitParsed.payerId
+        });
+        props.f7router.navigate('/friend/split/add?fromTransaction=1');
+        return;
+    }
+
     const parsed = parseBanglaVoiceTransaction(text);
     const params: string[] = [`type=${parsed.type}`];
 

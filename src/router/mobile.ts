@@ -56,6 +56,7 @@ import TagGroupListPage from '@/views/mobile/tags/GroupListPage.vue';
 import FriendListPage from '@/views/mobile/friends/ListPage.vue';
 import FriendDetailPage from '@/views/mobile/friends/DetailPage.vue';
 import FriendSplitAddPage from '@/views/mobile/friends/SplitAddPage.vue';
+import FriendGroupListPage from '@/views/mobile/friends/GroupListPage.vue';
 
 import TemplateListPage from '@/views/mobile/templates/ListPage.vue';
 import ScheduledTransactionListPage from '@/views/mobile/schedules/ListPage.vue';
@@ -364,6 +365,11 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/friend/split/add',
         async: asyncResolve(FriendSplitAddPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/friend/groups',
+        async: asyncResolve(FriendGroupListPage),
         beforeEnter: [checkLogin]
     },
     {

@@ -1,5 +1,5 @@
 <template>
-    <f7-page @page:beforein="onPageBeforeIn">
+    <f7-page ptr @ptr:refresh="reload" @page:beforein="onPageBeforeIn">
         <f7-navbar>
             <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="tt('Friends & Splits')"></f7-nav-title>
@@ -16,6 +16,7 @@
 
         <f7-block>
             <f7-button raised fill :class="{ disabled: checkingIntegrity }" @click="runCheck">{{ tt('Check records') }}</f7-button>
+            <f7-button raised class="margin-top-half" icon-f7="person_3" @click="props.f7router.navigate('/friend/groups')">{{ tt('Groups') }}</f7-button>
             <template v-if="integrityReport">
                 <p class="integrity-line" :class="integrityReport.balanced ? 'text-income' : 'text-expense'">
                     {{ integrityReport.balanced ? tt('Records are balanced') : tt('Records need repair') }}
@@ -63,8 +64,9 @@
                 </f7-swipeout-actions>
             </f7-list-item>
         </f7-list>
-        <f7-block v-else-if="searchText.trim()">
+        <f7-block v-else-if="visibleFriends.length > 0 && displayFriends.length === 0">
             <p>{{ tt('No friends found') }}</p>
+            <f7-button outline color="gray" @click="clearFilters">{{ tt('Clear') }}</f7-button>
         </f7-block>
         <f7-block v-else-if="!friendsStore.loaded">
             <f7-preloader></f7-preloader>
@@ -283,6 +285,16 @@ async function repair(): Promise<void> {
     } finally {
         repairingIntegrity.value = false;
     }
+}
+
+function clearFilters(): void {
+    searchText.value = '';
+    filterMode.value = 'all';
+}
+
+function reload(done?: () => void): void {
+    friendsStore.loadFriendsData();
+    done?.();
 }
 
 function onPageBeforeIn(): void {

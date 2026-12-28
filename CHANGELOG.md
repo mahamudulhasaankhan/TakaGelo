@@ -1,5 +1,12 @@
 # TakaGelo Changelog
 
+## v1.2.65
+- Added swipe `Duplicate` action + pull-to-refresh on `DetailPage.vue` and `?duplicateId=` prefill support in `SplitAddPage.vue`
+- Added pull-to-refresh and `Clear` filter button for empty search/filter results in `ListPage.vue`
+- Added offline **Bangla Voice Split** parser (`voiceSplitParser.ts`) wired into `HomePage.vue` to detect mentioned friends, amount, category, account, and payer from speech and open `SplitAddPage.vue` prefilled
+- Added **Groups / Trips** (`splitGroups.ts`, `GroupListPage.vue`, `/friend/groups`) with Drive-sync-ready `splitGroups` collection and greedy debt simplification (minimal transfers to settle group balances)
+- Added `"Groups"` key across all 28 locale files and unit tests (`voiceSplitParser.test.ts`, `splitGroups.test.ts`)
+
 ## v1.2.64
 - Simplified `SplitAddPage.vue` by removing the extra bottom `Add Payment` / `Paid From Accounts` section and its unused helpers (`addMyPayment`, `removeMyPayment`, `extraPaymentEntries`)
 
