@@ -423,6 +423,8 @@ async function toggleVoice(): Promise<void> {
 }
 
 async function startVoiceListening(): Promise<void> {
+    voiceUnsubscribers.forEach((unsubscribe) => unsubscribe());
+    voiceUnsubscribers.length = 0;
     voiceInterim.value = '';
 
     try {

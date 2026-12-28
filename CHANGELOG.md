@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.70
+- Added `<queries>` declaration for `android.speech.RecognitionService` in `AndroidManifest.xml` so voice recognition is visible on Android 11+ (API 30+)
+- Added automatic fallback from headless (`popup: false`) to native Android speech dialog (`popup: true`) in `src/lib/speech.ts`
+- Fixed duplicate speech listener accumulation on repeated mic taps in `NumberPadSheet.vue`
+
 ## v1.2.69
 - Removed the App PIN re-entry prompt when saving/editing transactions in `EditPage.vue` (once unlocked, saving is immediate)
 - Added a post-save Summary sheet in `EditPage.vue` showing the saved amount, category, and account with `Add Another` and `Back to Home` buttons (dismissing also returns to Home)

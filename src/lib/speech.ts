@@ -142,7 +142,13 @@ const speechService: SpeechService = {
                     }
                 });
                 setState('listening');
-                const result = await SpeechRecognition.start({ language: lang, maxResults: 5, partialResults: true, popup: false });
+                let result: { matches?: string[] } | undefined;
+                try {
+                    result = await SpeechRecognition.start({ language: lang, maxResults: 5, partialResults: true, popup: false });
+                } catch {
+                    // Fallback to native Android speech dialog for devices where headless recognition fails
+                    result = await SpeechRecognition.start({ language: lang, maxResults: 5, partialResults: false, popup: true });
+                }
                 const finalText = result?.matches?.[0]?.trim();
                 if (finalText) {
                     emitResult({ text: finalText, isFinal: true });
