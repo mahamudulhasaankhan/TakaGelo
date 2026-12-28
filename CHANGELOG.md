@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.64
+- Simplified `SplitAddPage.vue` by removing the extra bottom `Add Payment` / `Paid From Accounts` section and its unused helpers (`addMyPayment`, `removeMyPayment`, `extraPaymentEntries`)
+
 ## v1.2.63
 - Added inline live widget preview in Home Page Layout → Add Widget (`LayoutEditorPage.vue`): tapping a widget expands a live Home-screen preview (only one open at a time) with `Cancel` and `Add` buttons
 

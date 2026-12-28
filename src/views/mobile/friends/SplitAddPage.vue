@@ -224,30 +224,6 @@
             </p>
         </f7-block>
 
-        <template v-if="myPaidAmount > 0 && myPaymentRows.length > 1">
-            <f7-block-title>{{ tt('Paid From Accounts') }}</f7-block-title>
-            <f7-list strong inset dividers class="slim-list">
-                <f7-list-item v-for="entry in extraPaymentEntries" :key="entry.index" link="#" no-chevron @click="openPaymentAccountSheet(entry.index)">
-                    <template #title>
-                        <span>{{ paymentAccountName(entry.payment.accountId) }}</span>
-                    </template>
-                    <template #after>
-                        <input class="exact-amount-input" type="number" :value="entry.payment.amountText" @input="onPaymentAmountInput(entry.index, $event)" :aria-label="tt('Amount')" @click.stop />
-                        <f7-link class="payment-remove-link" icon-f7="trash" @click.stop="removeMyPayment(entry.index)"></f7-link>
-                    </template>
-                </f7-list-item>
-                <f7-list-item link="#" no-chevron :title="tt('Add Payment')" @click="addMyPayment">
-                    <template #media><f7-icon f7="plus_circle_fill"></f7-icon></template>
-                </f7-list-item>
-            </f7-list>
-            <f7-block v-if="myPaymentsRemaining !== 0">
-                <p class="remaining-line text-expense">{{ tt('Paid remaining') }}: {{ formatAmount(myPaidAmount - myPaymentsSum) }}</p>
-            </f7-block>
-        </template>
-        <f7-block v-else-if="myPaidAmount > 0">
-            <f7-button @click="addMyPayment">{{ tt('Add Payment') }}</f7-button>
-        </f7-block>
-
         <f7-block class="split-preview-box" v-if="participantRows.length > 0 && parsedTotal > 0">
             <div class="split-preview-row">
                 <span>{{ tt('Your share') }}:</span>
@@ -412,15 +388,6 @@ function onPaymentAmountInput(index: number, event: Event): void {
     }
 }
 
-function addMyPayment(): void {
-    myPaymentsManuallyEdited.value = true;
-    myPaymentRows.value = [...myPaymentRows.value, { accountId: paidByMeAccountId.value, amountText: '' }];
-}
-
-function removeMyPayment(index: number): void {
-    myPaymentRows.value = myPaymentRows.value.filter((_, i) => i !== index);
-}
-
 const showPaymentAccountSheet = ref<boolean>(false);
 const paymentAccountSelection = ref<string>('');
 const activePaymentIndex = ref<number>(-1);
@@ -554,8 +521,6 @@ function buildMyPayments(): MyPayment[] {
 
 const myPaymentsSum = computed<number>(() => roundMoney(buildMyPayments().reduce((sum, p) => sum + p.amount, 0)));
 const myPaymentsRemaining = computed<number>(() => roundMoney(myPaidAmount.value - myPaymentsSum.value));
-
-const extraPaymentEntries = computed(() => myPaymentRows.value.map((payment, index) => ({ payment, index })).filter(entry => entry.index > 0));
 
 const showPayerSheet = ref<boolean>(false);
 const payerDisplayName = computed<string>(() => payerId.value === ME_PARTICIPANT_ID ? tt('You') : friendsStore.getFriendName(payerId.value));
