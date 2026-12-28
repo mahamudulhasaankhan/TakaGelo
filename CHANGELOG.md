@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.67
+- Polished `Multiple` payer mode in `SplitAddPage.vue`: added visible rounded input borders, moved `Paid remaining` directly beneath the `Multiple` paid list (with a `Select a friend` hint when empty), kept `Share remaining` under `How to split?`, and scoped quick-fill presets to `Single` mode
+
 ## v1.2.66
 - Added optional **Smart Offline Spending Insights** Home Screen Layout widget (`spendingInsights.ts`, `SpendingInsightsWidget.vue`, `OverviewWidgetType.SpendingInsights`) showing month-over-month category trend, budget pacing, and top shared-bill friend (with unit tests in `spendingInsights.test.ts` and `"Spending Insights"` across all 28 locales)
 - Upgraded the native **Android Home Screen Widget** to a standard resizable 4×2 rounded frame with 3 one-tap quick action buttons (`+ Expense`, `Voice`, `+ Split`) bridged cleanly through `TakaGeloWidgetProvider.java`, `MainActivity.java`, and `HomePage.vue`

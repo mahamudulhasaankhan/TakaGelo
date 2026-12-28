@@ -162,15 +162,25 @@
                 @click="showPayerSheet = true"
             ></f7-list-item>
         </f7-list>
-        <f7-list strong inset dividers class="slim-list" v-else>
-            <f7-list-item v-for="row in participantRows" :key="'paid-' + row.id" :title="row.name">
-                <template #after>
-                    <input class="exact-amount-input" type="number" inputmode="decimal" placeholder="0"
-                           :value="row.paidText" @input="onPaidInput(row.id, $event)"
-                           :aria-label="`${row.name} ${tt('Paid')}`" />
-                </template>
-            </f7-list-item>
-        </f7-list>
+        <template v-else>
+            <f7-list strong inset dividers class="slim-list">
+                <f7-list-item v-for="row in participantRows" :key="'paid-' + row.id" :title="row.name">
+                    <template #after>
+                        <input class="exact-amount-input" type="number" inputmode="decimal" placeholder="0"
+                               :value="row.paidText" @input="onPaidInput(row.id, $event)"
+                               :aria-label="`${row.name} ${tt('Paid')}`" />
+                    </template>
+                </f7-list-item>
+            </f7-list>
+            <f7-block class="no-margin-top margin-bottom-half">
+                <p class="remaining-line" :class="paidRemaining !== 0 ? 'text-expense' : 'text-color-gray'">
+                    {{ tt('Paid remaining') }}: {{ formatAmount(paidRemaining) }}
+                </p>
+                <p v-if="selectedFriendIds.length < 1" class="remaining-line text-expense">
+                    {{ tt('Select a friend') }}
+                </p>
+            </f7-block>
+        </template>
 
         <f7-actions close-by-outside-click close-on-escape :opened="showPayerSheet" @actions:closed="showPayerSheet = false">
             <f7-actions-group>
@@ -182,7 +192,7 @@
             </f7-actions-group>
         </f7-actions>
 
-        <f7-row tag="div" class="margin-horizontal margin-top-half">
+        <f7-row tag="div" class="margin-horizontal margin-top-half" v-if="payerMode === 'single'">
             <f7-col>
                 <f7-button small fill color="gray" @click="applyPreset5050">50/50</f7-button>
             </f7-col>
@@ -216,11 +226,8 @@
         </f7-list>
 
         <f7-block v-if="participantRows.length > 0">
-            <p class="remaining-line" :class="{ 'text-expense': shareRemaining !== 0 }">
+            <p class="remaining-line" :class="shareRemaining !== 0 ? 'text-expense' : 'text-color-gray'">
                 {{ tt('Share remaining') }}: {{ formatAmount(shareRemaining) }}
-            </p>
-            <p class="remaining-line" :class="{ 'text-expense': paidRemaining !== 0 }">
-                {{ tt('Paid remaining') }}: {{ formatAmount(paidRemaining) }}
             </p>
         </f7-block>
 
@@ -950,9 +957,11 @@ function onPageAfterIn(): void {
     color: var(--f7-color-red);
 }
 .exact-amount-input {
-    width: 110px;
-    border: none;
-    background: transparent;
+    width: 112px;
+    border: 1px solid var(--f7-list-border-color);
+    border-radius: 8px;
+    padding: 5px 10px;
+    background: var(--f7-page-bg-color, transparent);
     text-align: right;
     font-size: 15px;
     font-variant-numeric: tabular-nums;
