@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.71
+- Added standalone `authenticate()` method to `DeviceLockPlugin.java` and `authenticateWithDeviceLock()` helper in `src/lib/deviceLock.ts` (`BIOMETRIC_STRONG | DEVICE_CREDENTIAL`)
+- Updated transaction deletion in `ListPage.vue` to always try Device Lock (biometric / screen lock) first when available on the phone — even if Device Lock isn't toggled on inside Application Lock — and fall back cleanly to App PIN with error logging
+
 ## v1.2.70
 - Added `<queries>` declaration for `android.speech.RecognitionService` in `AndroidManifest.xml` so voice recognition is visible on Android 11+ (API 30+)
 - Added automatic fallback from headless (`popup: false`) to native Android speech dialog (`popup: true`) in `src/lib/speech.ts`

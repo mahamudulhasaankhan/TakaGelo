@@ -665,7 +665,7 @@ import {
 } from '@/lib/ui/mobile.ts';
 
 import { unlockTokenByPinCode, getUserAppLockState, getDeviceLockConfig, unlockTokenBySecret } from '@/lib/userstate.ts';
-import { decryptSecretWithDeviceLock } from '@/lib/deviceLock.ts';
+import { decryptSecretWithDeviceLock, isDeviceLockAvailable, authenticateWithDeviceLock } from '@/lib/deviceLock.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { TransactionListPageType, useTransactionListPageBase } from '@/views/base/transactions/TransactionListPageBase.ts';
 
@@ -1575,11 +1575,29 @@ function remove(transaction: Transaction | null, confirm: boolean): void {
         decryptSecretWithDeviceLock(deviceLockConfig).then(secret => {
             unlockTokenBySecret(user.username, secret);
             executeDelete();
-        }).catch(() => {
+        }).catch(err => {
+            logger.warn('device lock decrypt failed on delete, falling back to PIN', err);
             promptPinForDelete();
         });
     } else {
-        promptPinForDelete();
+        isDeviceLockAvailable().then(available => {
+            if (!available) {
+                promptPinForDelete();
+                return;
+            }
+            authenticateWithDeviceLock('Confirm deletion', 'Use fingerprint or screen lock').then(ok => {
+                if (ok) {
+                    executeDelete();
+                } else {
+                    promptPinForDelete();
+                }
+            }).catch(err => {
+                logger.warn('standalone device lock failed on delete, falling back to PIN', err);
+                promptPinForDelete();
+            });
+        }).catch(() => {
+            promptPinForDelete();
+        });
     }
 }
 

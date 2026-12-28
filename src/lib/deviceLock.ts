@@ -14,6 +14,7 @@ export interface DeviceLockEncryptedSecret {
 
 interface DeviceLockCapacitorPlugin {
     available(options: Record<string, never>): Promise<{ available: boolean; code: number }>;
+    authenticate(options: { title?: string; subtitle?: string }): Promise<{ authenticated: boolean }>;
     encryptSecret(options: { secret: string }): Promise<{ ciphertext: string; iv: string }>;
     decryptSecret(options: { ciphertext: string; iv: string }): Promise<{ secret: string }>;
     deleteKey(options: Record<string, never>): Promise<void>;
@@ -85,6 +86,25 @@ export async function decryptSecretWithDeviceLock(encryptedSecret: DeviceLockEnc
     }
 
     return result.secret;
+}
+
+/**
+ * Standalone biometric / device-credential prompt without needing a wrapped
+ * KeyStore secret (works even if the user only configured an App PIN).
+ */
+export async function authenticateWithDeviceLock(title?: string, subtitle?: string): Promise<boolean> {
+    const plugin = getDeviceLockPlugin();
+
+    if (!plugin?.authenticate) {
+        return false;
+    }
+
+    const result = await plugin.authenticate({
+        title: title ?? 'Confirm identity',
+        subtitle: subtitle ?? 'Use fingerprint or screen lock'
+    });
+
+    return result?.authenticated === true;
 }
 
 export async function deleteDeviceLockKey(): Promise<void> {

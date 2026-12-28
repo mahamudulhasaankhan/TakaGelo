@@ -159,6 +159,77 @@ public class DeviceLockPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void authenticate(PluginCall call) {
+        FragmentActivity activity = getActivity();
+
+        if (activity == null) {
+            call.reject("Activity not available");
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT < MIN_SDK_FOR_DEVICE_CREDENTIAL) {
+            call.reject("Device lock not supported on this Android version");
+            return;
+        }
+
+        int code = BiometricManager.from(getContext()).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG
+                | BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        );
+        if (code != BiometricManager.BIOMETRIC_SUCCESS) {
+            call.reject("Device lock not available");
+            return;
+        }
+
+        String title = call.getString("title", "Confirm identity");
+        String subtitle = call.getString("subtitle", "Use fingerprint or screen lock");
+
+        activity.runOnUiThread(() -> {
+            callSettled = false;
+
+            BiometricPrompt prompt = new BiometricPrompt(
+                activity,
+                ContextCompat.getMainExecutor(activity),
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationError(int errorCode, CharSequence errString) {
+                        super.onAuthenticationError(errorCode, errString);
+                        if (!markSettled()) {
+                            call.reject(errString.toString());
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                        super.onAuthenticationSucceeded(result);
+                        if (!markSettled()) {
+                            JSObject res = new JSObject();
+                            res.put("authenticated", true);
+                            call.resolve(res);
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationFailed() {
+                        super.onAuthenticationFailed();
+                    }
+                }
+            );
+
+            BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(title)
+                .setSubtitle(subtitle)
+                .setAllowedAuthenticators(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG
+                        | BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                )
+                .build();
+
+            prompt.authenticate(promptInfo);
+        });
+    }
+
+    @PluginMethod
     public void deleteKey(PluginCall call) {
         try {
             KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
