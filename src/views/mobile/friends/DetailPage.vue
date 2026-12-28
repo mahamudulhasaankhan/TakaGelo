@@ -1,0 +1,269 @@
+<template>
+    <f7-page @page:beforein="onPageBeforeIn">
+        <f7-navbar>
+            <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
+            <f7-nav-title :title="friendName"></f7-nav-title>
+        </f7-navbar>
+
+        <f7-block-title>{{ tt('Balance') }}</f7-block-title>
+        <f7-list strong inset dividers class="slim-list">
+            <f7-list-item :title="balanceTitle" :after="formatAmount(Math.abs(balance))" :class="balance > 0 ? 'balance-receivable' : balance < 0 ? 'balance-payable' : ''">
+                <template #footer v-if="friend">
+                    <span v-if="friend.phone">{{ friend.phone }}</span>
+                    <span v-if="friend.note"> · {{ friend.note }}</span>
+                </template>
+            </f7-list-item>
+        </f7-list>
+
+        <f7-block>
+            <f7-button fill raised :disabled="balance === 0" @click="openSettleSheet">{{ tt('Settle Up') }}</f7-button>
+        </f7-block>
+
+        <f7-block-title>{{ tt('History') }}</f7-block-title>
+        <f7-list strong inset dividers class="slim-list" v-if="timeline.length > 0">
+            <f7-list-item v-for="entry in timeline" :key="entry.key">
+                <template #title>
+                    <span>{{ entry.title }}</span>
+                    <span class="entry-delta" :class="entry.delta >= 0 ? 'text-income' : 'text-expense'">
+                        {{ entry.delta >= 0 ? '+' : '−' }}{{ formatAmount(Math.abs(entry.delta)) }}
+                    </span>
+                </template>
+                <template #subtitle>
+                    <span>{{ entry.subtitle }}</span>
+                </template>
+                <template #footer>
+                    <span>{{ formatDate(entry.time) }} · {{ tt('Balance') }}: {{ formatAmount(entry.runningBalance) }}</span>
+                    <f7-link class="delete-link" @click="removeEntry(entry)">{{ tt('Delete') }}</f7-link>
+                </template>
+            </f7-list-item>
+        </f7-list>
+        <f7-block v-else>
+            <p>{{ tt('No split bills with this friend yet.') }}</p>
+        </f7-block>
+
+        <f7-sheet style="height: auto" swipe-to-close swipe-handler=".swipe-handler" :opened="showSettleSheet" @sheet:closed="showSettleSheet = false">
+            <div class="swipe-handler"></div>
+            <f7-page-content class="margin-top no-padding-top">
+                <div class="display-flex padding justify-content-space-between align-items-center">
+                    <div class="sheet-action"><f7-link @click="showSettleSheet = false">{{ tt('Cancel') }}</f7-link></div>
+                    <div class="sheet-title">{{ tt('Settle Up') }}</div>
+                    <div class="sheet-action text-align-right"><f7-link strong :class="{ disabled: savingSettle }" @click="saveSettlement">{{ tt('Save') }}</f7-link></div>
+                </div>
+                <div class="padding-horizontal padding-bottom">
+                    <f7-segmented strong class="margin-bottom">
+                        <f7-button :active="settleDirection === 'friend_paid_me'" @click="settleDirection = 'friend_paid_me'">{{ tt('Friend pays me') }}</f7-button>
+                        <f7-button :active="settleDirection === 'i_paid_friend'" @click="settleDirection = 'i_paid_friend'">{{ tt('I pay friend') }}</f7-button>
+                    </f7-segmented>
+                    <f7-list class="no-margin">
+                        <f7-list-input :label="tt('Amount')" type="number" v-model:value="settleAmountText" clear-button></f7-list-input>
+                        <f7-list-input :label="tt('Account (optional, blank = cash)')" type="select" v-model:value="settleAccountId">
+                            <option value="">{{ tt('Cash / no account') }}</option>
+                            <option v-for="account in plainAccounts" :key="account.id" :value="account.id">{{ account.name }}</option>
+                        </f7-list-input>
+                        <f7-list-input :label="tt('Note')" v-model:value="settleComment" clear-button></f7-list-input>
+                    </f7-list>
+                </div>
+            </f7-page-content>
+        </f7-sheet>
+    </f7-page>
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from 'vue';
+import type { Router } from 'framework7/types';
+
+import { useI18n } from '@/locales/helpers.ts';
+import { useI18nUIComponents } from '@/lib/ui/mobile.ts';
+import { useFriendsStore } from '@/stores/friend.ts';
+import { useAccountsStore } from '@/stores/account.ts';
+import { useUserStore } from '@/stores/user.ts';
+import { AccountType } from '@/core/account.ts';
+import { parseBigDecimal } from '@/lib/numeral.ts';
+import {
+    ME_PARTICIPANT_ID,
+    toMinorUnits,
+    type SettlementDirection
+} from '@/lib/friends.ts';
+
+const props = defineProps<{
+    f7router: Router.Router;
+    f7route?: { query?: Record<string, string> };
+}>();
+
+const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
+const { showToast, showConfirm } = useI18nUIComponents();
+const friendsStore = useFriendsStore();
+const accountsStore = useAccountsStore();
+const userStore = useUserStore();
+
+const friendId = computed<string>(() => props.f7route?.query?.['id'] ?? '');
+const friend = computed(() => friendsStore.friends.find(f => f.id === friendId.value));
+const friendName = computed<string>(() => friend.value?.name ?? tt('Friend'));
+const balance = computed<number>(() => friendsStore.friendBalances[friendId.value] ?? 0);
+const balanceTitle = computed<string>(() => balance.value > 0 ? tt('Will receive') : balance.value < 0 ? tt('Will pay') : tt('Settled'));
+
+const plainAccounts = computed(() => {
+    const accounts = accountsStore.allPlainAccounts?.length ? accountsStore.allPlainAccounts : accountsStore.allAccounts;
+    return accounts.filter(a => a.type === AccountType.SingleAccount.type);
+});
+
+interface TimelineEntry {
+    key: string;
+    kind: 'expense' | 'settlement';
+    id: string;
+    title: string;
+    subtitle: string;
+    delta: number;
+    time: number;
+    runningBalance: number;
+}
+
+const timeline = computed<TimelineEntry[]>(() => {
+    const entries: Omit<TimelineEntry, 'runningBalance'>[] = [];
+
+    for (const expense of friendsStore.sharedExpenses) {
+        const participant = expense.participants.find(p => p.participantId === friendId.value);
+        if (!participant) {
+            continue;
+        }
+        const myEntry = expense.participants.find(p => p.participantId === ME_PARTICIPANT_ID);
+        entries.push({
+            key: `expense-${expense.id}`,
+            kind: 'expense',
+            id: expense.id,
+            title: expense.title || tt('Split Bill'),
+            subtitle: `${tt('Their share')}: ${formatAmount(participant.shareAmount)} · ${tt('They paid')}: ${formatAmount(participant.paidAmount)} · ${tt('Your share')}: ${formatAmount(myEntry?.shareAmount ?? 0)}`,
+            delta: participant.shareAmount - participant.paidAmount,
+            time: expense.time
+        });
+    }
+
+    for (const settlement of friendsStore.settlements) {
+        if (settlement.friendId !== friendId.value) {
+            continue;
+        }
+        entries.push({
+            key: `settlement-${settlement.id}`,
+            kind: 'settlement',
+            id: settlement.id,
+            title: settlement.direction === 'friend_paid_me' ? tt('Settlement received') : tt('Settlement paid'),
+            subtitle: settlement.comment || tt('Settle Up'),
+            delta: settlement.direction === 'friend_paid_me' ? -settlement.amount : settlement.amount,
+            time: settlement.time
+        });
+    }
+
+    entries.sort((a, b) => a.time - b.time);
+    let running = 0;
+    const withRunning = entries.map(entry => {
+        running += entry.delta;
+        return { ...entry, runningBalance: running };
+    });
+    return withRunning.reverse();
+});
+
+const showSettleSheet = ref<boolean>(false);
+const settleDirection = ref<SettlementDirection>('friend_paid_me');
+const settleAmountText = ref<string>('');
+const settleAccountId = ref<string>('');
+const settleComment = ref<string>('');
+const savingSettle = ref<boolean>(false);
+
+function formatAmount(amount: number): string {
+    return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(amount)));
+}
+
+function formatDate(unixSeconds: number): string {
+    return new Date(unixSeconds * 1000).toLocaleDateString();
+}
+
+function openSettleSheet(): void {
+    settleDirection.value = balance.value < 0 ? 'i_paid_friend' : 'friend_paid_me';
+    settleAmountText.value = String(Math.abs(balance.value));
+    settleComment.value = '';
+    if (!settleAccountId.value && plainAccounts.value.length > 0) {
+        settleAccountId.value = plainAccounts.value[0]?.id ?? '';
+    }
+    showSettleSheet.value = true;
+}
+
+async function saveSettlement(): Promise<void> {
+    if (savingSettle.value) {
+        return;
+    }
+    const amount = Number(settleAmountText.value.replace(',', '.')) || 0;
+    if (!(amount > 0)) {
+        showToast(tt('Amount must be greater than 0'));
+        return;
+    }
+    savingSettle.value = true;
+    try {
+        await friendsStore.addSettlement({
+            friendId: friendId.value,
+            amount,
+            direction: settleDirection.value,
+            accountId: settleAccountId.value,
+            time: Math.floor(Date.now() / 1000),
+            comment: settleComment.value.trim()
+        }, userStore.currentUserDefaultCurrency);
+        await accountsStore.loadAllAccounts({ force: true });
+        showSettleSheet.value = false;
+    } catch (e) {
+        showToast(e instanceof Error ? e.message : String(e));
+    } finally {
+        savingSettle.value = false;
+    }
+}
+
+async function removeEntry(entry: TimelineEntry): Promise<void> {
+    showConfirm(tt('Delete this entry? The linked transaction will also be removed.'), async () => {
+        if (entry.kind === 'expense') {
+            await friendsStore.deleteSharedExpense(entry.id);
+        } else {
+            await friendsStore.deleteSettlement(entry.id);
+        }
+        await accountsStore.loadAllAccounts({ force: true });
+    });
+}
+
+async function loadData(): Promise<void> {
+    friendsStore.loadFriendsData();
+    await accountsStore.loadAllAccounts({ force: false });
+}
+
+function onPageBeforeIn(): void {
+    void loadData();
+}
+</script>
+
+<style scoped>
+.balance-receivable .item-after {
+    color: var(--f7-color-green);
+}
+.balance-payable .item-after {
+    color: var(--f7-color-red);
+}
+.entry-delta {
+    float: right;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.delete-link {
+    margin-left: 8px;
+    color: var(--f7-color-red);
+}
+.sheet-action {
+    flex: 0 0 72px;
+}
+.sheet-action .link {
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+.sheet-title {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+}
+</style>

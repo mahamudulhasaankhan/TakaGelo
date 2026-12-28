@@ -1,0 +1,206 @@
+<template>
+    <f7-page @page:beforein="onPageBeforeIn">
+        <f7-navbar>
+            <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
+            <f7-nav-title :title="tt('Friends & Splits')"></f7-nav-title>
+            <f7-nav-right>
+                <f7-link icon-f7="plus" :aria-label="tt('Add Friend')" @click="showQuickAdd = true"></f7-link>
+            </f7-nav-right>
+        </f7-navbar>
+
+        <f7-block-title>{{ tt('Summary') }}</f7-block-title>
+        <f7-list strong inset dividers class="slim-list">
+            <f7-list-item :title="tt('Total Receivable')" :after="formatAmount(friendsStore.totalReceivable)" class="balance-receivable"></f7-list-item>
+            <f7-list-item :title="tt('Total Payable')" :after="formatAmount(friendsStore.totalPayable)" class="balance-payable"></f7-list-item>
+        </f7-list>
+
+        <f7-block-title>{{ tt('Friends') }}</f7-block-title>
+        <f7-list strong inset dividers class="slim-list" v-if="visibleFriends.length > 0">
+            <f7-list-item
+                swipeout
+                link="#"
+                no-chevron
+                :key="friend.id"
+                v-for="friend in visibleFriends"
+                @click="openDetail(friend.id)"
+            >
+                <template #media>
+                    <span class="friend-avatar" :style="{ backgroundColor: `#${friend.color || '8bc34a'}` }">{{ friend.name.charAt(0).toUpperCase() }}</span>
+                </template>
+                <template #title>
+                    <span>{{ friend.name }}</span>
+                    <span class="friend-balance" :class="balanceClass(friend.id)">{{ balanceText(friend.id) }}</span>
+                </template>
+                <template #subtitle v-if="friend.phone">
+                    <span>{{ friend.phone }}</span>
+                </template>
+                <f7-swipeout-actions right>
+                    <f7-swipeout-button color="orange" close @click="startEdit(friend)">{{ tt('Edit') }}</f7-swipeout-button>
+                    <f7-swipeout-button color="red" close @click="remove(friend)">{{ tt('Archive') }}</f7-swipeout-button>
+                </f7-swipeout-actions>
+            </f7-list-item>
+        </f7-list>
+        <f7-block v-else-if="!friendsStore.loaded">
+            <f7-preloader></f7-preloader>
+        </f7-block>
+        <f7-block v-else>
+            <p>{{ tt('No friends yet. Tap + to add your first friend, or add one while creating a split bill.') }}</p>
+            <f7-button fill @click="showQuickAdd = true">{{ tt('Add Friend') }}</f7-button>
+        </f7-block>
+
+        <f7-block>
+            <f7-button fill raised icon-f7="plus_square" @click="props.f7router.navigate('/friend/split/add')">{{ tt('New Split Bill') }}</f7-button>
+            <p class="text-color-gray" style="font-size: 12px">{{ tt('Positive balance (green) means you will receive; negative (red) means you will pay.') }}</p>
+        </f7-block>
+
+        <friend-quick-add-sheet v-model:show="showQuickAdd" @saved="onFriendSaved"></friend-quick-add-sheet>
+
+        <f7-sheet style="height: auto" swipe-to-close swipe-handler=".swipe-handler" :opened="showEditSheet" @sheet:closed="showEditSheet = false">
+            <div class="swipe-handler"></div>
+            <f7-page-content class="margin-top no-padding-top">
+                <div class="display-flex padding justify-content-space-between align-items-center">
+                    <div class="sheet-action"><f7-link @click="showEditSheet = false">{{ tt('Cancel') }}</f7-link></div>
+                    <div class="sheet-title">{{ tt('Edit Friend') }}</div>
+                    <div class="sheet-action text-align-right"><f7-link strong @click="saveEdit">{{ tt('Save') }}</f7-link></div>
+                </div>
+                <div class="padding-horizontal padding-bottom">
+                    <f7-list class="no-margin">
+                        <f7-list-input :label="tt('Name')" v-model:value="editingName" clear-button></f7-list-input>
+                        <f7-list-input :label="tt('Phone / bKash No')" v-model:value="editingPhone" clear-button></f7-list-input>
+                        <f7-list-input :label="tt('Note')" v-model:value="editingNote" clear-button></f7-list-input>
+                    </f7-list>
+                </div>
+            </f7-page-content>
+        </f7-sheet>
+    </f7-page>
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from 'vue';
+import type { Router } from 'framework7/types';
+
+import FriendQuickAddSheet from '@/components/mobile/FriendQuickAddSheet.vue';
+import { useI18n } from '@/locales/helpers.ts';
+import { useFriendsStore } from '@/stores/friend.ts';
+import { parseBigDecimal } from '@/lib/numeral.ts';
+import { toMinorUnits, type FriendRecord } from '@/lib/friends.ts';
+
+const props = defineProps<{
+    f7router: Router.Router;
+}>();
+
+const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
+const friendsStore = useFriendsStore();
+
+const showQuickAdd = ref<boolean>(false);
+const showEditSheet = ref<boolean>(false);
+const editingFriend = ref<FriendRecord | undefined>(undefined);
+const editingName = ref<string>('');
+const editingPhone = ref<string>('');
+const editingNote = ref<string>('');
+
+const visibleFriends = computed<FriendRecord[]>(() => friendsStore.friends.filter(f => !f.archived));
+
+function formatAmount(amount: number): string {
+    return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(amount)));
+}
+
+function balanceOf(friendId: string): number {
+    return friendsStore.friendBalances[friendId] ?? 0;
+}
+
+function balanceClass(friendId: string): string {
+    const balance = balanceOf(friendId);
+    if (balance > 0) {
+        return 'text-income';
+    } else if (balance < 0) {
+        return 'text-expense';
+    }
+    return 'text-color-gray';
+}
+
+function balanceText(friendId: string): string {
+    const balance = balanceOf(friendId);
+    if (balance > 0) {
+        return `${tt('Will receive')} ${formatAmount(balance)}`;
+    } else if (balance < 0) {
+        return `${tt('Will pay')} ${formatAmount(-balance)}`;
+    }
+    return tt('Settled');
+}
+
+function openDetail(friendId: string): void {
+    props.f7router.navigate(`/friend/detail?id=${friendId}`);
+}
+
+function onFriendSaved(friend: FriendRecord): void {
+    openDetail(friend.id);
+}
+
+function startEdit(friend: FriendRecord): void {
+    editingFriend.value = friend;
+    editingName.value = friend.name;
+    editingPhone.value = friend.phone;
+    editingNote.value = friend.note;
+    showEditSheet.value = true;
+}
+
+async function saveEdit(): Promise<void> {
+    if (!editingFriend.value || !editingName.value.trim()) {
+        return;
+    }
+    await friendsStore.updateFriend({
+        ...editingFriend.value,
+        name: editingName.value,
+        phone: editingPhone.value,
+        note: editingNote.value
+    });
+    showEditSheet.value = false;
+}
+
+async function remove(friend: FriendRecord): Promise<void> {
+    await friendsStore.archiveOrDeleteFriend(friend.id);
+}
+
+function onPageBeforeIn(): void {
+    friendsStore.loadFriendsData();
+}
+</script>
+
+<style scoped>
+.friend-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: 600;
+}
+.friend-balance {
+    float: right;
+    font-size: 13px;
+    font-weight: 600;
+}
+.balance-receivable .item-after {
+    color: var(--f7-color-green);
+}
+.balance-payable .item-after {
+    color: var(--f7-color-red);
+}
+.sheet-action {
+    flex: 0 0 72px;
+}
+.sheet-action .link {
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+.sheet-title {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+}
+</style>

@@ -53,6 +53,10 @@ import CategoryPresetPage from '@/views/mobile/categories/PresetPage.vue';
 import TagListPage from '@/views/mobile/tags/ListPage.vue';
 import TagGroupListPage from '@/views/mobile/tags/GroupListPage.vue';
 
+import FriendListPage from '@/views/mobile/friends/ListPage.vue';
+import FriendDetailPage from '@/views/mobile/friends/DetailPage.vue';
+import FriendSplitAddPage from '@/views/mobile/friends/SplitAddPage.vue';
+
 import TemplateListPage from '@/views/mobile/templates/ListPage.vue';
 import ScheduledTransactionListPage from '@/views/mobile/schedules/ListPage.vue';
 
@@ -345,6 +349,21 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/tag/group/list',
         async: asyncResolve(TagGroupListPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/friend/list',
+        async: asyncResolve(FriendListPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/friend/detail',
+        async: asyncResolve(FriendDetailPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/friend/split/add',
+        async: asyncResolve(FriendSplitAddPage),
         beforeEnter: [checkLogin]
     },
     {

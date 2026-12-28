@@ -61,6 +61,13 @@
                         <f7-icon f7="plus_square"></f7-icon>
                     </template>
                 </f7-list-item>
+                <f7-list-item key="SplitBill" link="#" no-chevron popover-close
+                              :title="tt('Split Bill with Friends')"
+                              @click="props.f7router.navigate('/friend/split/add')">
+                    <template #media>
+                        <f7-icon f7="person_2_square_stack"></f7-icon>
+                    </template>
+                </f7-list-item>
                 <f7-list-item key="SpeechRecognition" link="#" no-chevron popover-close
                               :title="tt('Speech Recognition')"
                               @click="showSpeechRecognitionSheet = true"

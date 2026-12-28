@@ -18,7 +18,10 @@ export const COLLECTIONS = {
     pictures: 'pictures',
     explorations: 'explorations',
     importPresets: 'importPresets',
-    customIcons: 'customIcons'
+    customIcons: 'customIcons',
+    friends: 'friends',
+    sharedExpenses: 'sharedExpenses',
+    settlements: 'settlements'
 } as const;
 
 // Transaction types mirror src/core/transaction.ts

@@ -1,5 +1,13 @@
 # TakaGelo Changelog
 
+## v1.2.57
+- Added Friends & Split Bills ledger (`friends`, `sharedExpenses`, `settlements` local collections with Google Drive sync support)
+- Added Split Bill shortcut to the Home `+` button long-press menu and Friends & Splits entry in Settings
+- Supported equal and exact-amount splits, single or multiple payers, per-friend net balance tracking (receivable/payable), timeline history with delete confirmation, and Settle Up transfers
+- Kept personal expense statistics accurate by booking only the user's own share as expense and mirroring net split position in a single `Friend Split` system account (using minor units across all transactions and UI formatting)
+- Added unique per-transaction `clientSessionId` generation and partial-failure rollback when creating linked split transactions or settlements
+- Added i18n keys across all locale files and unit tests in `src/lib/__tests__/friends.test.ts`
+
 ## v1.2.56
 - Lowered app update check cache from 24 hours to 30 minutes and skipped caching while a release APK is still building
 - Added `downloadFailed` event listener and shortened update download timeout from 10 to 5 minutes for faster error reporting
