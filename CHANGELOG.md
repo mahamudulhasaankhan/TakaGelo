@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.74
+- Synced the `"Edit Settlement"` translation key across all 28 locale JSON files to maintain locale parity
+
 ## v1.2.73
 - Fixed Framework7 router freeze/crash when editing a split-linked transaction from `EditPage.vue` by moving the auto-redirect out of the `{ immediate: true }` setup watcher into `onPageAfterIn()` (deferred via `setTimeout(..., 0)` so the page transition finishes first)
 
