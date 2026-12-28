@@ -509,6 +509,26 @@
         <f7-photo-browser ref="pictureBrowser" type="popup" navbar-of-text="/"
                           :navbar-show-count="true" :exposition="false"
                           :photos="transactionPictures" :thumbs="transactionThumbs" />
+        <f7-sheet style="height: auto" swipe-to-close swipe-handler=".swipe-handler"
+                  :opened="showSavedSummarySheet" @sheet:closed="onSavedSummaryClosed">
+            <div class="swipe-handler"></div>
+            <f7-page-content class="margin-top no-padding-top">
+                <div class="padding text-align-center">
+                    <f7-icon f7="checkmark_circle_fill" color="green" size="42"></f7-icon>
+                    <h3 class="margin-top-half margin-bottom-half">{{ tt('Saved') }}</h3>
+                </div>
+                <f7-list strong inset dividers class="no-margin-top margin-bottom" v-if="savedSummary">
+                    <f7-list-item :title="tt('Amount')" :after="savedSummary.amount"></f7-list-item>
+                    <f7-list-item v-if="savedSummary.categoryName" :title="tt('Category')" :after="savedSummary.categoryName"></f7-list-item>
+                    <f7-list-item v-if="savedSummary.accountName" :title="tt('Account')" :after="savedSummary.accountName"></f7-list-item>
+                </f7-list>
+                <div class="padding-horizontal padding-bottom saved-summary-actions">
+                    <f7-button large outline @click="onAddAnotherAfterSave">{{ tt('Add Another') }}</f7-button>
+                    <f7-button large fill @click="onBackToHomeAfterSave">{{ tt('Back to Home') }}</f7-button>
+                </div>
+            </f7-page-content>
+        </f7-sheet>
+
         <input ref="pictureInput" type="file" style="display: none" :accept="`${SUPPORTED_IMAGE_EXTENSIONS};capture=camera`" @change="onUploadPicture($event)" />
     </f7-page>
 </template>
@@ -556,7 +576,6 @@ import { Transaction } from '@/models/transaction.ts';
 
 import { isDefined } from '@/lib/common.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
-import { getUserAppLockState, unlockTokenByPinCode } from '@/lib/userstate.ts';
 import {
     getTimezoneOffset,
     getTimezoneOffsetMinutes,
@@ -598,9 +617,10 @@ const {
     formatGregorianTextualYearMonthDayToLongDate,
     formatTimezoneUtcOffset,
     parseAmountFromLocalizedNumerals,
+    formatAmountToLocalizedNumeralsWithCurrency,
     formatCoordinate
 } = useI18n();
-const { showAlert, showConfirm, showPrompt, showCancelableLoading, showToast, routeBackOnError } = useI18nUIComponents();
+const { showAlert, showConfirm, showCancelableLoading, showToast, routeBackOnError } = useI18nUIComponents();
 
 const {
     mode,
@@ -684,6 +704,59 @@ const pictureInput = useTemplateRef<HTMLInputElement>('pictureInput');
 
 const loadingError = ref<unknown | null>(null);
 const isSplitLinkedTx = ref<boolean>(false);
+
+interface SavedTransactionSummary {
+    amount: string;
+    categoryName: string;
+    accountName: string;
+}
+
+const showSavedSummarySheet = ref<boolean>(false);
+const savedSummary = ref<SavedTransactionSummary | null>(null);
+const savedSummaryActionTaken = ref<boolean>(false);
+
+function captureSavedSummary(): SavedTransactionSummary {
+    const tx = transaction.value as Transaction;
+    const categoryName = tx.type !== TransactionType.ModifyBalance && tx.categoryId
+        ? (getTransactionSecondaryCategoryName(tx.categoryId, allCategories.value[tx.type] ?? [])
+            || getTransactionPrimaryCategoryName(tx.categoryId, allCategories.value[tx.type] ?? [])
+            || '')
+        : '';
+    const accountName = tx.sourceAccountId ? (accountsStore.allAccountsMap[tx.sourceAccountId]?.name ?? '') : '';
+    const amount = formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(tx.sourceAmount));
+    return { amount, categoryName, accountName };
+}
+
+function navigateToHome(): void {
+    props.f7router.navigate('/', {
+        clearPreviousHistory: true,
+        browserHistory: false
+    });
+}
+
+function onAddAnotherAfterSave(): void {
+    savedSummaryActionTaken.value = true;
+    showSavedSummarySheet.value = false;
+    savedSummary.value = null;
+    updateTransactionModelByAfterSaveAction(AfterSaveAction.StayWithNewTransaction, getQueryTransactionOptions());
+    clientSessionId.value = generateRandomUUID();
+}
+
+function onBackToHomeAfterSave(): void {
+    savedSummaryActionTaken.value = true;
+    showSavedSummarySheet.value = false;
+    savedSummary.value = null;
+    navigateToHome();
+}
+
+function onSavedSummaryClosed(): void {
+    showSavedSummarySheet.value = false;
+    if (!savedSummaryActionTaken.value) {
+        savedSummary.value = null;
+        navigateToHome();
+    }
+    savedSummaryActionTaken.value = false;
+}
 
 watch(() => transaction.value.id, transactionId => {
     if (!transactionId || pageTypeAndMode?.type !== TransactionEditPageType.Transaction) {
@@ -1189,14 +1262,17 @@ function save(afterAction: AfterSaveAction): void {
                     transactionsStore.clearTransactionDraft();
                 }
 
-                if (mode.value === TransactionEditPageMode.Add && (afterAction === AfterSaveAction.StayWithNewTransaction || afterAction === AfterSaveAction.StayWithCurrentTransaction)) {
+                if (mode.value === TransactionEditPageMode.Add && afterAction === AfterSaveAction.StayWithCurrentTransaction) {
                     showToast('You have added a new transaction');
                     updateTransactionModelByAfterSaveAction(afterAction, getQueryTransactionOptions());
                     clientSessionId.value = generateRandomUUID();
+                } else if (mode.value === TransactionEditPageMode.Add) {
+                    showToast('You have added a new transaction');
+                    savedSummary.value = captureSavedSummary();
+                    savedSummaryActionTaken.value = false;
+                    showSavedSummarySheet.value = true;
                 } else {
-                    if (mode.value === TransactionEditPageMode.Add) {
-                        showToast('You have added a new transaction');
-                    } else if (mode.value === TransactionEditPageMode.Edit) {
+                    if (mode.value === TransactionEditPageMode.Edit) {
                         showToast('You have saved this transaction');
                     }
 
@@ -1233,51 +1309,14 @@ function save(afterAction: AfterSaveAction): void {
             });
         };
 
-        // Sensitive action re-lock: require PIN re-entry before saving/editing transaction
-        const user = useUserStore().currentUserBasicInfo;
-        const appLockState = getUserAppLockState();
-
-        const verifyPinAndSubmit = (): void => {
-            // If app lock is not configured, skip PIN verification and submit directly
-            if (!appLockState) {
-                doSubmit();
-                return;
-            }
-
-            if (!user || !user.username) {
-                showAlert('An error occurred');
-                return;
-            }
-
-            showPrompt(
-                tt('Enter your App PIN to confirm saving'),
-                '',
-                (pinCode) => {
-                    if (!pinCode || pinCode.length !== 6) {
-                        showToast('Invalid PIN code');
-                        return;
-                    }
-
-                    try {
-                        unlockTokenByPinCode(user.username, pinCode);
-                        doSubmit();
-                    } catch (ex) {
-                        logger.error('failed to verify PIN for saving transaction', ex);
-                        showToast('Incorrect PIN code');
-                    }
-                },
-                () => {
-                    // User cancelled
-                }
-            );
-        };
-
+        // Once the app is already unlocked, save/edit transactions directly
+        // without re-prompting for the App PIN on every entry.
         if (transaction.value.sourceAmount === 0) {
             showConfirm('Are you sure you want to save this transaction with a zero amount?', () => {
-                verifyPinAndSubmit();
+                doSubmit();
             });
         } else {
-            verifyPinAndSubmit();
+            doSubmit();
         }
     } else if (pageTypeAndMode?.type === TransactionEditPageType.Template && (mode.value === TransactionEditPageMode.Add || mode.value === TransactionEditPageMode.Edit)) {
         submitting.value = true;
@@ -1598,6 +1637,12 @@ init();
     background: var(--f7-color-orange-tint);
     color: #fff;
     font-size: 13px;
+}
+
+.saved-summary-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
 }
 
 .category-separate-icon.icon {

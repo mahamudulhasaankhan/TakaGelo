@@ -1,5 +1,11 @@
 # TakaGelo Changelog
 
+## v1.2.69
+- Removed the App PIN re-entry prompt when saving/editing transactions in `EditPage.vue` (once unlocked, saving is immediate)
+- Added a post-save Summary sheet in `EditPage.vue` showing the saved amount, category, and account with `Add Another` and `Back to Home` buttons (dismissing also returns to Home)
+- Updated transaction deletion lock in `ListPage.vue` to accept either **Device Lock** (biometric / screen lock) or **App PIN** fallback, and to allow direct deletion when Application Lock is disabled
+- Added `"Add Another"` and `"Back to Home"` keys across all 28 locale files
+
 ## v1.2.68
 - Permanently fixed `Multiple` payer panel placement in `SplitAddPage.vue` by wrapping `Single` and `Multiple` panels inside a stable `<div class="payer-mode-panel">` container and moving `<f7-actions>` to the bottom of the page
 - Removed the redundant `50/50`, `You paid all`, and `Friend paid all` preset button row and its unused helper functions from `SplitAddPage.vue`

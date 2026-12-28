@@ -664,7 +664,8 @@ import {
     onInfiniteScrolling
 } from '@/lib/ui/mobile.ts';
 
-import { unlockTokenByPinCode, getUserAppLockState } from '@/lib/userstate.ts';
+import { unlockTokenByPinCode, getUserAppLockState, getDeviceLockConfig, unlockTokenBySecret } from '@/lib/userstate.ts';
+import { decryptSecretWithDeviceLock } from '@/lib/deviceLock.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { TransactionListPageType, useTransactionListPageBase } from '@/views/base/transactions/TransactionListPageBase.ts';
 
@@ -1506,57 +1507,80 @@ function remove(transaction: Transaction | null, confirm: boolean): void {
         return;
     }
 
-    // Sensitive action re-lock: require PIN re-entry before deleting
+    // Sensitive action re-lock: allow Device Lock (biometric / screen lock) OR App PIN before deleting.
+    // If Application Lock is not configured, proceed directly with deletion.
+    const executeDelete = (): void => {
+        showDeleteActionSheet.value = false;
+        transactionToDelete.value = null;
+        showLoading();
+
+        transactionsStore.deleteTransaction({
+            transaction: transaction,
+            defaultCurrency: selectedAccountDefaultCurrency.value,
+            beforeResolve: (done) => {
+                onSwipeoutDeleted(getTransactionDomId(transaction), done);
+            }
+        }).then(() => {
+            hideLoading();
+        }).catch(error => {
+            hideLoading();
+
+            if (!error.processed) {
+                showToast(error.message || error);
+            }
+        });
+    };
+
     const user = userStore.currentUserBasicInfo;
     const appLockState = getUserAppLockState();
 
-    if (!user || !user.username || !appLockState) {
+    if (!appLockState) {
+        executeDelete();
+        return;
+    }
+
+    if (!user || !user.username) {
         showAlert('An error occurred');
         return;
     }
 
-    showPrompt(
-        tt('Enter your App PIN to confirm deletion'),
-        '',
-        (pinCode) => {
-            if (!pinCode || pinCode.length !== 6) {
-                showToast('Invalid PIN code');
-                return;
-            }
+    const promptPinForDelete = (): void => {
+        showPrompt(
+            tt('Enter your App PIN to confirm deletion'),
+            '',
+            (pinCode) => {
+                if (!pinCode || pinCode.length !== 6) {
+                    showToast('Invalid PIN code');
+                    return;
+                }
 
-            try {
-                unlockTokenByPinCode(user.username, pinCode);
-                // PIN verified — proceed with deletion
+                try {
+                    unlockTokenByPinCode(user.username, pinCode);
+                    executeDelete();
+                } catch (ex) {
+                    logger.error('failed to verify PIN for deletion', ex);
+                    showToast('Incorrect PIN code');
+                }
+            },
+            () => {
+                // User cancelled
                 showDeleteActionSheet.value = false;
                 transactionToDelete.value = null;
-                showLoading();
-
-                transactionsStore.deleteTransaction({
-                    transaction: transaction,
-                    defaultCurrency: selectedAccountDefaultCurrency.value,
-                    beforeResolve: (done) => {
-                        onSwipeoutDeleted(getTransactionDomId(transaction), done);
-                    }
-                }).then(() => {
-                    hideLoading();
-                }).catch(error => {
-                    hideLoading();
-
-                    if (!error.processed) {
-                        showToast(error.message || error);
-                    }
-                });
-            } catch (ex) {
-                logger.error('failed to verify PIN for deletion', ex);
-                showToast('Incorrect PIN code');
             }
-        },
-        () => {
-            // User cancelled
-            showDeleteActionSheet.value = false;
-            transactionToDelete.value = null;
-        }
-    );
+        );
+    };
+
+    const deviceLockConfig = getDeviceLockConfig();
+    if (deviceLockConfig) {
+        decryptSecretWithDeviceLock(deviceLockConfig).then(secret => {
+            unlockTokenBySecret(user.username, secret);
+            executeDelete();
+        }).catch(() => {
+            promptPinForDelete();
+        });
+    } else {
+        promptPinForDelete();
+    }
 }
 
 function collapseTransactionMonthList(monthList: TransactionMonthList, collapse: boolean): void {
