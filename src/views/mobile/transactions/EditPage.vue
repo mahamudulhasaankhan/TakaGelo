@@ -12,7 +12,7 @@
         <f7-block v-if="isSplitLinkedTx">
             <div class="split-linked-banner">
                 <span>{{ tt('This transaction belongs to a split bill and cannot be edited here.') }}</span>
-                <f7-button small fill @click="props.f7router.navigate('/friend/list')">{{ tt('Friends & Splits') }}</f7-button>
+                <f7-button small fill @click="openLinkedSplitRecord()">{{ linkedSplitButtonLabel }}</f7-button>
             </div>
         </f7-block>
 
@@ -704,6 +704,46 @@ const pictureInput = useTemplateRef<HTMLInputElement>('pictureInput');
 
 const loadingError = ref<unknown | null>(null);
 const isSplitLinkedTx = ref<boolean>(false);
+const linkedSplitId = ref<string>('');
+const redirectedSplitTxId = ref<string>('');
+
+const linkedSplitButtonLabel = computed<string>(() => {
+    const splitId = linkedSplitId.value;
+    if (splitId) {
+        try {
+            if (getLocalStore().get(COLLECTIONS.sharedExpenses, splitId)) {
+                return tt('Edit Split Bill');
+            }
+        } catch {
+            // ignore store read errors
+        }
+    }
+    return tt('Friends & Splits');
+});
+
+function resolveSplitTargetRoute(splitId: string): string {
+    if (!splitId) {
+        return '/friend/list';
+    }
+    try {
+        const store = getLocalStore();
+        if (store.get(COLLECTIONS.sharedExpenses, splitId)) {
+            return `/friend/split/add?id=${splitId}`;
+        }
+        const settlement = store.get(COLLECTIONS.settlements, splitId);
+        if (settlement && typeof settlement['friendId'] === 'string' && settlement['friendId']) {
+            return `/friend/detail?id=${settlement['friendId']}`;
+        }
+    } catch {
+        // fallback below
+    }
+    return '/friend/list';
+}
+
+function openLinkedSplitRecord(reloadCurrent = false): void {
+    const route = resolveSplitTargetRoute(linkedSplitId.value);
+    props.f7router.navigate(route, reloadCurrent ? { reloadCurrent: true } : undefined);
+}
 
 interface SavedTransactionSummary {
     amount: string;
@@ -761,12 +801,22 @@ function onSavedSummaryClosed(): void {
 watch(() => transaction.value.id, transactionId => {
     if (!transactionId || pageTypeAndMode?.type !== TransactionEditPageType.Transaction) {
         isSplitLinkedTx.value = false;
+        linkedSplitId.value = '';
         return;
     }
     try {
-        isSplitLinkedTx.value = typeof getLocalStore().get(COLLECTIONS.transactions, transactionId)?.['linkedSplitId'] === 'string';
+        const rawSplitId = getLocalStore().get(COLLECTIONS.transactions, transactionId)?.['linkedSplitId'];
+        const splitId = typeof rawSplitId === 'string' ? rawSplitId : '';
+        linkedSplitId.value = splitId;
+        isSplitLinkedTx.value = !!splitId;
+
+        if (splitId && mode.value === TransactionEditPageMode.Edit && redirectedSplitTxId.value !== transactionId) {
+            redirectedSplitTxId.value = transactionId;
+            openLinkedSplitRecord(true);
+        }
     } catch {
         isSplitLinkedTx.value = false;
+        linkedSplitId.value = '';
     }
 }, { immediate: true });
 const removingPictureId = ref<string | null>(null);

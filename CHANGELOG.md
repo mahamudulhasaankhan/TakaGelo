@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.72
+- Updated split-linked transactions in `EditPage.vue` to track the exact `linkedSplitId` and route directly to `/friend/split/add?id=<splitId>` for shared expenses or `/friend/detail?id=<friendId>` for settlements
+- Changed the warning banner button to `Edit Split Bill` and added automatic redirect (`reloadCurrent: true`) when opening a split-linked transaction in `Edit` mode
+
 ## v1.2.71
 - Added standalone `authenticate()` method to `DeviceLockPlugin.java` and `authenticateWithDeviceLock()` helper in `src/lib/deviceLock.ts` (`BIOMETRIC_STRONG | DEVICE_CREDENTIAL`)
 - Updated transaction deletion in `ListPage.vue` to always try Device Lock (biometric / screen lock) first when available on the phone — even if Device Lock isn't toggled on inside Application Lock — and fall back cleanly to App PIN with error logging
