@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.73
+- Fixed Framework7 router freeze/crash when editing a split-linked transaction from `EditPage.vue` by moving the auto-redirect out of the `{ immediate: true }` setup watcher into `onPageAfterIn()` (deferred via `setTimeout(..., 0)` so the page transition finishes first)
+
 ## v1.2.72
 - Updated split-linked transactions in `EditPage.vue` to track the exact `linkedSplitId` and route directly to `/friend/split/add?id=<splitId>` for shared expenses or `/friend/detail?id=<friendId>` for settlements
 - Changed the warning banner button to `Edit Split Bill` and added automatic redirect (`reloadCurrent: true`) when opening a split-linked transaction in `Edit` mode

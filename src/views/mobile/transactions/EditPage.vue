@@ -705,14 +705,18 @@ const pictureInput = useTemplateRef<HTMLInputElement>('pictureInput');
 const loadingError = ref<unknown | null>(null);
 const isSplitLinkedTx = ref<boolean>(false);
 const linkedSplitId = ref<string>('');
-const redirectedSplitTxId = ref<string>('');
 
 const linkedSplitButtonLabel = computed<string>(() => {
     const splitId = linkedSplitId.value;
     if (splitId) {
         try {
-            if (getLocalStore().get(COLLECTIONS.sharedExpenses, splitId)) {
+            const store = getLocalStore();
+            if (store.get(COLLECTIONS.sharedExpenses, splitId)) {
                 return tt('Edit Split Bill');
+            }
+            const settlement = store.get(COLLECTIONS.settlements, splitId);
+            if (settlement && typeof settlement['friendId'] === 'string' && settlement['friendId']) {
+                return tt('Edit Settlement');
             }
         } catch {
             // ignore store read errors
@@ -809,11 +813,6 @@ watch(() => transaction.value.id, transactionId => {
         const splitId = typeof rawSplitId === 'string' ? rawSplitId : '';
         linkedSplitId.value = splitId;
         isSplitLinkedTx.value = !!splitId;
-
-        if (splitId && mode.value === TransactionEditPageMode.Edit && redirectedSplitTxId.value !== transactionId) {
-            redirectedSplitTxId.value = transactionId;
-            openLinkedSplitRecord(true);
-        }
     } catch {
         isSplitLinkedTx.value = false;
         linkedSplitId.value = '';
