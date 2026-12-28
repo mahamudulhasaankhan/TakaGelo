@@ -4,7 +4,7 @@
             <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="isEditing ? tt('Edit Split Bill') : tt('New Split Bill')"></f7-nav-title>
             <f7-nav-right>
-                <f7-link strong :class="{ disabled: saving }" @click="save">{{ tt('Save') }}</f7-link>
+                <f7-link icon-f7="checkmark_alt" :class="{ disabled: !canSave }" :aria-label="tt('Save')" @click="save"></f7-link>
             </f7-nav-right>
         </f7-navbar>
 
@@ -43,6 +43,33 @@
                                            v-model:show="showCategorySheet"
                                            v-model="categoryId">
                 </tree-view-selection-sheet>
+            </f7-list-item>
+
+            <f7-list-item
+                class="list-item-with-header-and-title"
+                link="#" no-chevron
+                :header="tt('Account')"
+                :title="firstPaymentAccountName"
+                @click="openPaymentAccountSheet(0)"
+                v-if="myPaidAmount > 0 && myPaymentRows[0]"
+            >
+                <two-column-list-item-selection-sheet primary-key-field="id" primary-value-field="category"
+                                                      primary-title-field="name" primary-footer-field="displayBalance"
+                                                      primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="account"
+                                                      primary-sub-items-field="accounts"
+                                                      :primary-title-i18n="true"
+                                                      secondary-key-field="id" secondary-value-field="id"
+                                                      secondary-title-field="name" secondary-footer-field="displayBalance"
+                                                      secondary-icon-field="icon" secondary-icon-type-field="iconType" secondary-icon-type="account" secondary-color-field="color"
+                                                      :enable-filter="true" :filter-placeholder="tt('Find account')" :filter-no-items-text="tt('No available account')"
+                                                      :items="categorizedAccounts"
+                                                      v-model:show="showPaymentAccountSheet"
+                                                      v-model="paymentAccountSelection"
+                                                      @update:model-value="onPaymentAccountSelected">
+                </two-column-list-item-selection-sheet>
+                <template #after>
+                    <input class="exact-amount-input" type="number" :value="myPaymentRows[0].amountText" @input="onPaymentAmountInput(0, $event)" :aria-label="tt('Amount')" @click.stop />
+                </template>
             </f7-list-item>
 
             <f7-list-item
@@ -107,14 +134,27 @@
 
         <f7-block-title>{{ tt('Who paid the bill?') }}</f7-block-title>
         <f7-list strong inset dividers class="slim-list">
-            <f7-list-input :label="tt('Paid By')" type="select" v-model:value="payerId">
-                <option :value="ME_PARTICIPANT_ID">{{ tt('You') }}</option>
-                <option v-for="friend in selectedFriends" :key="friend.id" :value="friend.id">{{ friend.name }}</option>
-            </f7-list-input>
+            <f7-list-item
+                class="list-item-with-header-and-title"
+                link="#" no-chevron
+                :header="tt('Paid By')"
+                :title="payerDisplayName"
+                @click="showPayerSheet = true"
+            ></f7-list-item>
         </f7-list>
 
+        <f7-actions close-by-outside-click close-on-escape :opened="showPayerSheet" @actions:closed="showPayerSheet = false">
+            <f7-actions-group>
+                <f7-actions-button @click="payerId = ME_PARTICIPANT_ID">{{ tt('You') }}</f7-actions-button>
+                <f7-actions-button v-for="friend in selectedFriends" :key="friend.id" @click="payerId = friend.id">{{ friend.name }}</f7-actions-button>
+            </f7-actions-group>
+            <f7-actions-group>
+                <f7-actions-button bold close>{{ tt('Cancel') }}</f7-actions-button>
+            </f7-actions-group>
+        </f7-actions>
+
         <f7-block-title>{{ tt('How to split?') }}</f7-block-title>
-        <f7-segmented class="margin-horizontal" strong>
+        <f7-segmented class="margin-horizontal" strong round>
             <f7-button :active="splitMode === 'equal'" @click="splitMode = 'equal'">{{ tt('Equal') }}</f7-button>
             <f7-button :active="splitMode === 'exact'" @click="splitMode = 'exact'">{{ tt('Exact Amount') }}</f7-button>
         </f7-segmented>
@@ -144,43 +184,32 @@
             </p>
         </f7-block>
 
-        <template v-if="myPaidAmount > 0">
+        <template v-if="myPaidAmount > 0 && myPaymentRows.length > 1">
             <f7-block-title>{{ tt('Paid From Accounts') }}</f7-block-title>
             <f7-list strong inset dividers class="slim-list">
-                <f7-list-item v-for="(payment, index) in myPaymentRows" :key="index" link="#" no-chevron @click="openPaymentAccountSheet(index)">
+                <f7-list-item v-for="entry in extraPaymentEntries" :key="entry.index" link="#" no-chevron @click="openPaymentAccountSheet(entry.index)">
                     <template #title>
-                        <span>{{ paymentAccountName(payment.accountId) }}</span>
+                        <span>{{ paymentAccountName(entry.payment.accountId) }}</span>
                     </template>
                     <template #after>
-                        <input class="exact-amount-input" type="number" :value="payment.amountText" @input="onPaymentAmountInput(index, $event)" :aria-label="tt('Amount')" @click.stop />
-                        <f7-link v-if="myPaymentRows.length > 1" class="payment-remove-link" icon-f7="trash" @click.stop="removeMyPayment(index)"></f7-link>
+                        <input class="exact-amount-input" type="number" :value="entry.payment.amountText" @input="onPaymentAmountInput(entry.index, $event)" :aria-label="tt('Amount')" @click.stop />
+                        <f7-link class="payment-remove-link" icon-f7="trash" @click.stop="removeMyPayment(entry.index)"></f7-link>
                     </template>
                 </f7-list-item>
                 <f7-list-item link="#" no-chevron :title="tt('Add Payment')" @click="addMyPayment">
                     <template #media><f7-icon f7="plus_circle_fill"></f7-icon></template>
                 </f7-list-item>
             </f7-list>
-            <two-column-list-item-selection-sheet primary-key-field="id" primary-value-field="category"
-                                                  primary-title-field="name" primary-footer-field="displayBalance"
-                                                  primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="account"
-                                                  primary-sub-items-field="accounts"
-                                                  :primary-title-i18n="true"
-                                                  secondary-key-field="id" secondary-value-field="id"
-                                                  secondary-title-field="name" secondary-footer-field="displayBalance"
-                                                  secondary-icon-field="icon" secondary-icon-type-field="iconType" secondary-icon-type="account" secondary-color-field="color"
-                                                  :enable-filter="true" :filter-placeholder="tt('Find account')" :filter-no-items-text="tt('No available account')"
-                                                  :items="categorizedAccounts"
-                                                  v-model:show="showPaymentAccountSheet"
-                                                  v-model="paymentAccountSelection"
-                                                  @update:model-value="onPaymentAccountSelected">
-            </two-column-list-item-selection-sheet>
             <f7-block v-if="myPaymentsRemaining !== 0">
                 <p class="remaining-line text-expense">{{ tt('Paid remaining') }}: {{ formatAmount(myPaidAmount - myPaymentsSum) }}</p>
             </f7-block>
         </template>
+        <f7-block v-else-if="myPaidAmount > 0">
+            <f7-button @click="addMyPayment">{{ tt('Add Payment') }}</f7-button>
+        </f7-block>
 
         <f7-block>
-            <f7-button fill raised :class="{ disabled: saving }" @click="save">{{ tt('Save Split Bill') }}</f7-button>
+            <f7-button fill raised :class="{ disabled: !canSave }" @click="save">{{ tt('Save Split Bill') }}</f7-button>
             <p class="text-color-gray" style="font-size: 12px">
                 {{ tt('Only your own share is booked as expense from your account. If a friend paid, your share is booked against your split balance.') }}
             </p>
@@ -405,6 +434,13 @@ function buildMyPayments(): MyPayment[] {
 const myPaymentsSum = computed<number>(() => roundMoney(buildMyPayments().reduce((sum, p) => sum + p.amount, 0)));
 const myPaymentsRemaining = computed<number>(() => roundMoney(myPaidAmount.value - myPaymentsSum.value));
 
+const extraPaymentEntries = computed(() => myPaymentRows.value.map((payment, index) => ({ payment, index })).filter(entry => entry.index > 0));
+
+const showPayerSheet = ref<boolean>(false);
+const payerDisplayName = computed<string>(() => payerId.value === ME_PARTICIPANT_ID ? tt('You') : friendsStore.getFriendName(payerId.value));
+const firstPaymentAccountName = computed<string>(() => paymentAccountName(myPaymentRows.value[0]?.accountId ?? ''));
+
+
 watch(myPaidAmount, value => {
     if (myPaymentsManuallyEdited.value || myPaymentRows.value.length !== 1) {
         return;
@@ -417,6 +453,20 @@ watch(myPaidAmount, value => {
 
 const shareRemaining = computed<number>(() => roundMoney(parsedTotal.value - participantRows.value.reduce((sum, r) => sum + r.shareAmount, 0)));
 const paidRemaining = computed<number>(() => roundMoney(parsedTotal.value - participantRows.value.reduce((sum, r) => sum + r.paidAmount, 0)));
+
+const canSave = computed<boolean>(() => {
+    if (saving.value || !(parsedTotal.value > 0) || !categoryId.value || selectedFriendIds.value.length < 1) {
+        return false;
+    }
+    if (shareRemaining.value !== 0 || paidRemaining.value !== 0) {
+        return false;
+    }
+    if (myPaidAmount.value > 0) {
+        const payments = buildMyPayments();
+        return payments.length > 0 && payments.every(p => !!p.accountId) && myPaymentsRemaining.value === 0;
+    }
+    return true;
+});
 
 const editingExpenseId = computed<string>(() => props.f7route?.query?.['id'] ?? '');
 const isEditing = computed<boolean>(() => !!editingExpenseId.value);

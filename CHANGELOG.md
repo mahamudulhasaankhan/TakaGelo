@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.59
+- Polished Split Bill editor (`SplitAddPage.vue`) to match the native transaction editor UX with a navbar checkmark save icon, primary Account row grouped with Category and Date/Time, Action Sheet picker for Paid By, round segmented control, extra-payment cleanup with delete icon, and live `canSave` validation
+
 ## v1.2.58
 - Upgraded Split Bill page (`SplitAddPage.vue`) to match the native transaction editor UI with number pad sheet, icon-based category/account pickers, date/time picker, tags selector, multi-account payments (`myPayments`), and edit mode
 - Protected split-linked transactions with `linkedSplitId`, hid/locked the `Friend Split` system account, prevented editing split transactions in `transactions/EditPage.vue` with a warning banner, and blocked deleting referenced accounts/categories
