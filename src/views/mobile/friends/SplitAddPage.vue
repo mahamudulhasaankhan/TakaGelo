@@ -67,7 +67,7 @@
                                                       v-model="paymentAccountSelection"
                                                       @update:model-value="onPaymentAccountSelected">
                 </two-column-list-item-selection-sheet>
-                <template #after>
+                <template #after v-if="myPaymentRows.length > 1">
                     <input class="exact-amount-input" type="number" :value="myPaymentRows[0].amountText" @input="onPaymentAmountInput(0, $event)" :aria-label="tt('Amount')" @click.stop />
                 </template>
             </f7-list-item>
@@ -149,7 +149,11 @@
         </f7-list>
 
         <f7-block-title>{{ tt('Who paid the bill?') }}</f7-block-title>
-        <f7-list strong inset dividers class="slim-list">
+        <f7-segmented class="margin-horizontal margin-bottom-half" strong round>
+            <f7-button :active="payerMode === 'single'" @click="setPayerMode('single')">{{ tt('Single') }}</f7-button>
+            <f7-button :active="payerMode === 'multiple'" @click="setPayerMode('multiple')">{{ tt('Multiple') }}</f7-button>
+        </f7-segmented>
+        <f7-list strong inset dividers class="slim-list" v-if="payerMode === 'single'">
             <f7-list-item
                 class="list-item-with-header-and-title"
                 link="#" no-chevron
@@ -157,6 +161,15 @@
                 :title="payerDisplayName"
                 @click="showPayerSheet = true"
             ></f7-list-item>
+        </f7-list>
+        <f7-list strong inset dividers class="slim-list" v-else>
+            <f7-list-item v-for="row in participantRows" :key="'paid-' + row.id" :title="row.name">
+                <template #after>
+                    <input class="exact-amount-input" type="number" inputmode="decimal" placeholder="0"
+                           :value="row.paidText" @input="onPaidInput(row.id, $event)"
+                           :aria-label="`${row.name} ${tt('Paid')}`" />
+                </template>
+            </f7-list-item>
         </f7-list>
 
         <f7-actions close-by-outside-click close-on-escape :opened="showPayerSheet" @actions:closed="showPayerSheet = false">
@@ -174,7 +187,7 @@
                 <f7-button small fill color="gray" @click="applyPreset5050">50/50</f7-button>
             </f7-col>
             <f7-col>
-                <f7-button small fill color="gray" @click="payerId = ME_PARTICIPANT_ID">{{ tt('You paid all') }}</f7-button>
+                <f7-button small fill color="gray" @click="applyPresetYouPaidAll">{{ tt('You paid all') }}</f7-button>
             </f7-col>
             <f7-col>
                 <f7-button small fill color="gray" @click="applyPresetFriendPaidAll">{{ tt('Friend paid all') }}</f7-button>
@@ -197,8 +210,7 @@
                     <span v-else>{{ formatAmount(row.shareAmount) }}</span>
                 </template>
                 <template #footer>
-                    <span>{{ tt('Share') }}: {{ formatAmount(row.shareAmount) }} · {{ tt('Paid') }}:</span>
-                    <input class="exact-amount-input paid-amount-input" type="number" :value="row.paidText" @input="onPaidInput(row.id, $event)" :aria-label="`${row.name} ${tt('Paid')}`" />
+                    <span>{{ tt('Share') }}: {{ formatAmount(row.shareAmount) }} · {{ tt('Paid') }}: {{ formatAmount(row.paidAmount) }}</span>
                 </template>
             </f7-list-item>
         </f7-list>
@@ -317,6 +329,7 @@ const totalAmountMinor = ref<number>(0);
 const comment = ref<string>('');
 const categoryId = ref<string>('');
 const payerId = ref<string>(ME_PARTICIPANT_ID);
+const payerMode = ref<'single' | 'multiple'>('single');
 const paidByMeAccountId = ref<string>('');
 const selectedFriendIds = ref<string[]>([]);
 const splitMode = ref<'equal' | 'exact'>('equal');
@@ -433,22 +446,43 @@ interface ParticipantRow {
     exactText: string;
 }
 
+function setPayerMode(mode: 'single' | 'multiple'): void {
+    if (payerMode.value === mode) {
+        return;
+    }
+    if (mode === 'multiple') {
+        const seeded: Record<string, string> = {};
+        for (const id of [ME_PARTICIPANT_ID, ...selectedFriendIds.value]) {
+            const existing = paidAmountFor(id);
+            seeded[id] = existing > 0 ? String(existing) : '';
+        }
+        manualPaidTexts.value = seeded;
+    } else {
+        manualPaidTexts.value = {};
+        myPaymentsManuallyEdited.value = false;
+    }
+    payerMode.value = mode;
+}
+
 function paidAmountFor(participantId: string): number {
-    const manual = manualPaidTexts.value[participantId];
-    if (typeof manual !== 'undefined') {
-        return roundMoney(Number(manual.replace(',', '.')) || 0);
+    if (payerMode.value === 'multiple') {
+        const manual = manualPaidTexts.value[participantId];
+        return roundMoney(Number((manual ?? '').replace(',', '.')) || 0);
     }
     return payerId.value === participantId ? parsedTotal.value : 0;
 }
 
-// Changing the quick-fill preset resets manual paid overrides.
+// Changing the quick-fill preset resets manual paid overrides when in single mode.
 const suppressPaidReset = ref<boolean>(false);
 watch(payerId, () => {
     if (suppressPaidReset.value) {
         suppressPaidReset.value = false;
         return;
     }
-    manualPaidTexts.value = {};
+    if (payerMode.value === 'single') {
+        manualPaidTexts.value = {};
+        myPaymentsManuallyEdited.value = false;
+    }
 });
 
 const participantRows = computed<ParticipantRow[]>(() => {
@@ -489,12 +523,16 @@ const firstPaymentAccountName = computed<string>(() => paymentAccountName(myPaym
 
 
 watch(myPaidAmount, value => {
-    if (myPaymentsManuallyEdited.value || myPaymentRows.value.length !== 1) {
+    if (myPaymentRows.value.length !== 1) {
         return;
     }
     const row = myPaymentRows.value[0];
     if (row) {
+        if (!row.accountId && paidByMeAccountId.value) {
+            row.accountId = paidByMeAccountId.value;
+        }
         row.amountText = value > 0 ? String(value) : '';
+        myPaymentsManuallyEdited.value = false;
     }
 });
 
@@ -549,12 +587,29 @@ function applyPreset5050(): void {
     }
 }
 
+function applyPresetYouPaidAll(): void {
+    payerMode.value = 'single';
+    manualPaidTexts.value = {};
+    myPaymentsManuallyEdited.value = false;
+    payerId.value = ME_PARTICIPANT_ID;
+    const row = myPaymentRows.value[0];
+    if (row && myPaymentRows.value.length === 1) {
+        if (!row.accountId && paidByMeAccountId.value) {
+            row.accountId = paidByMeAccountId.value;
+        }
+        row.amountText = parsedTotal.value > 0 ? String(parsedTotal.value) : '';
+    }
+}
+
 function applyPresetFriendPaidAll(): void {
     const friend = selectedFriends.value[0] ?? recentFriends.value[0] ?? activeFriends.value[0];
     if (friend) {
         if (!selectedFriendIds.value.includes(friend.id)) {
             selectedFriendIds.value = [...selectedFriendIds.value, friend.id];
         }
+        payerMode.value = 'single';
+        manualPaidTexts.value = {};
+        myPaymentsManuallyEdited.value = false;
         payerId.value = friend.id;
     }
 }
@@ -591,6 +646,7 @@ function applyEditingExpense(): void {
     manualPaidTexts.value = Object.fromEntries(expense.participants.map(p => [p.participantId, String(p.paidAmount)]));
     const solePayer = expense.participants.find(p => p.paidAmount === expense.totalAmount);
     suppressPaidReset.value = true;
+    payerMode.value = solePayer ? 'single' : 'multiple';
     payerId.value = solePayer ? solePayer.participantId : ME_PARTICIPANT_ID;
 }
 
@@ -623,10 +679,21 @@ function onExactInput(participantId: string, event: Event): void {
 }
 
 function onPaidInput(participantId: string, event: Event): void {
-    manualPaidTexts.value = {
+    const rawValue = (event.target as HTMLInputElement).value;
+    const next: Record<string, string> = {
         ...manualPaidTexts.value,
-        [participantId]: (event.target as HTMLInputElement).value
+        [participantId]: rawValue
     };
+    const ids = [ME_PARTICIPANT_ID, ...selectedFriendIds.value];
+    if (ids.length === 2 && parsedTotal.value > 0) {
+        const otherId = ids.find(id => id !== participantId);
+        const entered = roundMoney(Number(rawValue.replace(',', '.')) || 0);
+        if (otherId && entered >= 0 && entered <= parsedTotal.value) {
+            const remainder = roundMoney(parsedTotal.value - entered);
+            next[otherId] = remainder > 0 ? String(remainder) : '0';
+        }
+    }
+    manualPaidTexts.value = next;
 }
 
 function onFriendQuickAdded(friend: FriendRecord): void {
@@ -718,11 +785,18 @@ function applyPreselectAndDraft(): void {
             splitTime.value = draft.time;
             tagIds.value = [...draft.tagIds];
             title.value = draft.comment;
+            payerMode.value = 'single';
             payerId.value = ME_PARTICIPANT_ID;
+            manualPaidTexts.value = {};
+            myPaymentsManuallyEdited.value = false;
             suppressPaidReset.value = true;
             const row = myPaymentRows.value[0];
-            if (row && draft.accountId) {
-                row.accountId = draft.accountId;
+            if (row) {
+                if (draft.accountId) {
+                    row.accountId = draft.accountId;
+                }
+                const draftMajor = roundMoney(draft.totalAmountMinor / AMOUNT_FACTOR);
+                row.amountText = draftMajor > 0 ? String(draftMajor) : '';
             }
             friendsStore.setPendingSplitDraft(null);
         }

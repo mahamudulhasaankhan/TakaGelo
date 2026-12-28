@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.61
+- Fixed `SplitAddPage.vue` so the single-account payment row stays synced with `myPaidAmount` (including after presets or transaction drafts) and hides the redundant inline amount box when paying from one account
+- Added a `Single` / `Multiple` payer mode toggle in `SplitAddPage.vue` with clean per-participant `Paid` inputs and automatic remainder fill for 2-person splits (e.g., entering 20 auto-fills 80 for the friend on a 100 bill)
+
 ## v1.2.60
 - Removed the hardcoded Friends & Splits summary card from `HomePage.vue`
 - Converted it into an optional Home Screen Layout widget (`OverviewWidgetType.FriendSplits` / `FriendSplitsWidget.vue`) that only appears when added from Preferences → Home Screen Layout
