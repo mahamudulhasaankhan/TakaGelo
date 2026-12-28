@@ -17,7 +17,8 @@ export enum OverviewWidgetType {
     ScheduledTransactionCalendar = 'scheduled-transaction-calendar',
     AddTransactionButton = 'add-transaction-button',
     MonthlyBudget = 'monthly-budget',
-    FriendSplits = 'friend-splits'
+    FriendSplits = 'friend-splits',
+    SpendingInsights = 'spending-insights'
 }
 
 export enum OverviewWidgetDataRequirement {

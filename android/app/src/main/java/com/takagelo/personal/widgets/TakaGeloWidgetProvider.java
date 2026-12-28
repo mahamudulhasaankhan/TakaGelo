@@ -24,6 +24,11 @@ import java.time.ZoneId;
 
 public class TakaGeloWidgetProvider extends AppWidgetProvider {
 
+    public static final String EXTRA_QUICK_ACTION = "extra_quick_action";
+    public static final String QUICK_ACTION_EXPENSE = "expense";
+    public static final String QUICK_ACTION_VOICE = "voice";
+    public static final String QUICK_ACTION_SPLIT = "split";
+
     private static final String SUMMARY_FILE = "widget-summary.json";
     private static final DecimalFormat AMOUNT_FORMAT = new DecimalFormat("#,##0");
     // Taka sign (BDT), as unicode escape to avoid source-encoding issues.
@@ -127,17 +132,26 @@ public class TakaGeloWidgetProvider extends AppWidgetProvider {
             views.setTextViewText(R.id.widget_budget, "Balance: " + formatAmount(summary.optDouble("totalBalance", 0)));
         }
 
+        views.setOnClickPendingIntent(R.id.widget_root, createActionIntent(context, 0, null));
+        views.setOnClickPendingIntent(R.id.widget_action_expense, createActionIntent(context, 1, QUICK_ACTION_EXPENSE));
+        views.setOnClickPendingIntent(R.id.widget_action_voice, createActionIntent(context, 2, QUICK_ACTION_VOICE));
+        views.setOnClickPendingIntent(R.id.widget_action_split, createActionIntent(context, 3, QUICK_ACTION_SPLIT));
+
+        appWidgetManager.updateAppWidget(appWidgetId, views);
+    }
+
+    private static PendingIntent createActionIntent(Context context, int requestCode, String quickAction) {
         Intent intent = new Intent(context, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent pendingIntent = PendingIntent.getActivity(
+        if (quickAction != null) {
+            intent.putExtra(EXTRA_QUICK_ACTION, quickAction);
+        }
+        return PendingIntent.getActivity(
             context,
-            0,
+            requestCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        views.setOnClickPendingIntent(R.id.widget_root, pendingIntent);
-
-        appWidgetManager.updateAppWidget(appWidgetId, views);
     }
 
     private static String formatAmount(double amount) {

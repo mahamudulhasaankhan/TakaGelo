@@ -1020,6 +1020,19 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
         // Data is read from the local store by the widget itself.
         dataRequirements: []
     },
+    [OverviewWidgetType.SpendingInsights]: {
+        type: OverviewWidgetType.SpendingInsights,
+        name: 'Spending Insights',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING,
+            WIDGET_SHOW_TITLE_SETTING
+        ],
+        defaultSettings: {
+            showTitle: true
+        },
+        // Data is read from the local store by the widget itself.
+        dataRequirements: []
+    },
     [OverviewWidgetType.PeriodIncomeExpense]: {
         type: OverviewWidgetType.PeriodIncomeExpense,
         name: 'Period Income and Expense',

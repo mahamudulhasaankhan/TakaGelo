@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.66
+- Added optional **Smart Offline Spending Insights** Home Screen Layout widget (`spendingInsights.ts`, `SpendingInsightsWidget.vue`, `OverviewWidgetType.SpendingInsights`) showing month-over-month category trend, budget pacing, and top shared-bill friend (with unit tests in `spendingInsights.test.ts` and `"Spending Insights"` across all 28 locales)
+- Upgraded the native **Android Home Screen Widget** to a standard resizable 4×2 rounded frame with 3 one-tap quick action buttons (`+ Expense`, `Voice`, `+ Split`) bridged cleanly through `TakaGeloWidgetProvider.java`, `MainActivity.java`, and `HomePage.vue`
+
 ## v1.2.65
 - Added swipe `Duplicate` action + pull-to-refresh on `DetailPage.vue` and `?duplicateId=` prefill support in `SplitAddPage.vue`
 - Added pull-to-refresh and `Clear` filter button for empty search/filter results in `ListPage.vue`

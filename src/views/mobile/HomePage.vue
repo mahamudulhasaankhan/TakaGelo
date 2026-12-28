@@ -113,7 +113,7 @@ import SpeechRecognitionSheet from '@/components/mobile/SpeechRecognitionSheet.v
 import QuickTextEntrySheet from '@/components/mobile/QuickTextEntrySheet.vue';
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
-import { ref, computed, useTemplateRef } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, useTemplateRef } from 'vue';
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -494,10 +494,51 @@ function onNavigate(type: MobileOverviewWidgetNavigationType, path?: string): vo
     }
 }
 
+function handleQuickAction(action: string | undefined): void {
+    if (!action || !isUserLogined() || !isUserUnlocked()) {
+        return;
+    }
+    if (action === 'expense') {
+        props.f7router.navigate('/transaction/add?type=3');
+    } else if (action === 'voice') {
+        showSpeechRecognitionSheet.value = true;
+    } else if (action === 'split') {
+        props.f7router.navigate('/friend/split/add');
+    }
+}
+
+function consumePendingQuickAction(): void {
+    const win = window as Window & { __takageloPendingQuickAction?: string };
+    if (win.__takageloPendingQuickAction) {
+        const action = win.__takageloPendingQuickAction;
+        delete win.__takageloPendingQuickAction;
+        handleQuickAction(action);
+    }
+}
+
+function onQuickActionEvent(event: Event): void {
+    const detail = (event as CustomEvent<string>).detail;
+    const win = window as Window & { __takageloPendingQuickAction?: string };
+    if (win.__takageloPendingQuickAction === detail) {
+        delete win.__takageloPendingQuickAction;
+    }
+    handleQuickAction(detail);
+}
+
+onMounted(() => {
+    window.addEventListener('takagelo:quickAction', onQuickActionEvent);
+    consumePendingQuickAction();
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('takagelo:quickAction', onQuickActionEvent);
+});
+
 function onPageAfterIn(): void {
     if (!loading.value) {
         reload();
     }
+    consumePendingQuickAction();
 }
 
 init();
