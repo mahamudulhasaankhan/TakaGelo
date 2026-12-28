@@ -3279,5 +3279,15 @@
     "into": "into",
     "Friends merged": "Friends merged",
     "This transaction belongs to a split bill and cannot be edited here.": "This transaction belongs to a split bill and cannot be edited here.",
-    "Split With Friends": "Split With Friends"
+    "Split With Friends": "Split With Friends",
+    "Share / Split": "Share / Split",
+    "Split this expense with friends": "Split this expense with friends",
+    "Recent friends": "Recent friends",
+    "You paid all": "You paid all",
+    "Friend paid all": "Friend paid all",
+    "Add Split Bill": "Add Split Bill",
+    "Share Reminder": "Share Reminder",
+    "My Payment Info": "My Payment Info",
+    "Copied to clipboard": "Copied to clipboard",
+    "Saved": "Saved"
 }

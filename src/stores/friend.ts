@@ -10,6 +10,7 @@ import { AccountCategory } from '@/core/account.ts';
 
 import {
     ME_PARTICIPANT_ID,
+    type SplitDraft,
     SPLIT_SYSTEM_ACCOUNT_COMMENT,
     SPLIT_SYSTEM_ACCOUNT_NAME,
     computeFriendBalances,
@@ -45,6 +46,24 @@ export const useFriendsStore = defineStore('friend', () => {
     const sharedExpenses = ref<SharedExpense[]>([]);
     const settlements = ref<Settlement[]>([]);
     const loaded = ref<boolean>(false);
+    const pendingSplitDraft = ref<SplitDraft | null>(null);
+
+    function setPendingSplitDraft(draft: SplitDraft | null): void {
+        pendingSplitDraft.value = draft;
+    }
+
+    function loadMyPaymentInfo(): string {
+        try {
+            const value = getLocalStore().getKv<unknown>('myPaymentInfo');
+            return typeof value === 'string' ? value : '';
+        } catch {
+            return '';
+        }
+    }
+
+    async function saveMyPaymentInfo(value: string): Promise<void> {
+        await getLocalStore().setKv('myPaymentInfo', value.trim());
+    }
 
     const friendBalances = computed<Record<string, number>>(() => computeFriendBalances(sharedExpenses.value, settlements.value));
     const totalReceivable = computed<number>(() => Object.values(friendBalances.value).filter(v => v > 0).reduce((s, v) => s + v, 0));
@@ -499,6 +518,10 @@ export const useFriendsStore = defineStore('friend', () => {
         sharedExpenses,
         settlements,
         loaded,
+        pendingSplitDraft,
+        setPendingSplitDraft,
+        loadMyPaymentInfo,
+        saveMyPaymentInfo,
         friendBalances,
         totalReceivable,
         totalPayable,

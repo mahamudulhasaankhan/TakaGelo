@@ -34,6 +34,10 @@
                            :show-title="widget.settings['showTitle'] as boolean"
                            v-else-if="widget.type === OverviewWidgetType.MonthlyBudget" />
 
+    <friend-splits-widget :loading="loading" :editing="editing" :title="widgetTitle" @navigate="onNavigate"
+                          :show-title="widget.settings['showTitle'] as boolean"
+                          v-else-if="widget.type === OverviewWidgetType.FriendSplits" />
+
     <period-income-expense-widget :loading="loading" :date-ranges="widget.settings['dateRanges'] as number[]"
                                   v-else-if="widget.type === OverviewWidgetType.PeriodIncomeExpense" />
 
@@ -91,6 +95,7 @@ import AccountUnreconciledTransactionsWidget from './widgets/AccountUnreconciled
 import MonthlyExpenseOverviewWidget from './widgets/MonthlyExpenseOverviewWidget.vue';
 import MonthlyExpenseProgressWidget from './widgets/MonthlyExpenseProgressWidget.vue';
 import MonthlyBudgetWidget from './widgets/MonthlyBudgetWidget.vue';
+import FriendSplitsWidget from './widgets/FriendSplitsWidget.vue';
 import PeriodIncomeExpenseWidget from './widgets/PeriodIncomeExpenseWidget.vue';
 import PeriodNetIncomeAndSavingsRateWidget from './widgets/PeriodNetIncomeAndSavingsRateWidget.vue';
 import ExpenseCategoryRankingWidget from './widgets/ExpenseCategoryRankingWidget.vue';

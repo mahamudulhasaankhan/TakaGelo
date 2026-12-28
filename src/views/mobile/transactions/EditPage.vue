@@ -419,6 +419,20 @@
                 v-textarea-auto-size
                 v-model:value="transaction.comment"
             ></f7-list-input>
+
+            <f7-list-item
+                link="#" no-chevron
+                class="list-item-with-header-and-title"
+                :class="{ 'disabled': !(transaction.sourceAmount > 0) }"
+                :header="tt('Share / Split')"
+                :title="tt('Split this expense with friends')"
+                @click="openSplitFromExpense"
+                v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.Add && transaction.type === TransactionType.Expense"
+            >
+                <template #media>
+                    <f7-icon f7="person_2_square_stack"></f7-icon>
+                </template>
+            </f7-list-item>
         </f7-list>
 
         <f7-actions close-by-outside-click close-on-escape :opened="showGeoLocationActionSheet" @actions:closed="showGeoLocationActionSheet = false">
@@ -520,6 +534,7 @@ import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import { useTransactionTagsStore } from '@/stores/transactionTag.ts';
 import { useTransactionsStore } from '@/stores/transaction.ts';
 import { useTransactionTemplatesStore } from '@/stores/transactionTemplate.ts';
+import { useFriendsStore } from '@/stores/friend.ts';
 
 import { CategoryType } from '@/core/category.ts';
 import {
@@ -647,6 +662,22 @@ const transactionCategoriesStore = useTransactionCategoriesStore();
 const transactionTagsStore = useTransactionTagsStore();
 const transactionsStore = useTransactionsStore();
 const transactionTemplatesStore = useTransactionTemplatesStore();
+const friendsStore = useFriendsStore();
+
+function openSplitFromExpense(): void {
+    if (!(transaction.value.sourceAmount > 0)) {
+        return;
+    }
+    friendsStore.setPendingSplitDraft({
+        totalAmountMinor: transaction.value.sourceAmount,
+        categoryId: transaction.value.expenseCategoryId,
+        accountId: transaction.value.sourceAccountId,
+        time: transaction.value.time,
+        tagIds: [...transaction.value.tagIds],
+        comment: transaction.value.comment
+    });
+    props.f7router.navigate('/friend/split/add?fromTransaction=1');
+}
 
 const pictureBrowser = useTemplateRef<PhotoBrowser.PhotoBrowser>('pictureBrowser');
 const pictureInput = useTemplateRef<HTMLInputElement>('pictureInput');

@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.60
+- Removed the hardcoded Friends & Splits summary card from `HomePage.vue`
+- Converted it into an optional Home Screen Layout widget (`OverviewWidgetType.FriendSplits` / `FriendSplitsWidget.vue`) that only appears when added from Preferences → Home Screen Layout
+
 ## v1.2.59
 - Polished Split Bill editor (`SplitAddPage.vue`) to match the native transaction editor UX with a navbar checkmark save icon, primary Account row grouped with Category and Date/Time, Action Sheet picker for Paid By, round segmented control, extra-payment cleanup with delete icon, and live `canSave` validation
 

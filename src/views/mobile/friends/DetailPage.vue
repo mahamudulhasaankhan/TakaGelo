@@ -17,6 +17,17 @@
 
         <f7-block>
             <f7-button fill raised :disabled="balance === 0" @click="openSettleSheet">{{ tt('Settle Up') }}</f7-button>
+            <f7-row tag="div" class="margin-top-half">
+                <f7-col>
+                    <f7-button fill raised color="blue" icon-f7="plus_square" @click="addSplitBill">{{ tt('Add Split Bill') }}</f7-button>
+                </f7-col>
+                <f7-col>
+                    <f7-button fill raised color="gray" icon-f7="square_arrow_up" @click="shareReminder">{{ tt('Share Reminder') }}</f7-button>
+                </f7-col>
+            </f7-row>
+            <p class="text-align-center margin-top-half">
+                <f7-link @click="editPaymentInfo">{{ tt('My Payment Info') }}</f7-link>
+            </p>
         </f7-block>
 
         <f7-block-title>{{ tt('History') }}</f7-block-title>
@@ -83,6 +94,7 @@ import { parseBigDecimal } from '@/lib/numeral.ts';
 import {
     ME_PARTICIPANT_ID,
     SPLIT_SYSTEM_ACCOUNT_COMMENT,
+    buildSplitReminderMessage,
     getMyPayments,
     toMinorUnits,
     type SettlementDirection
@@ -94,7 +106,7 @@ const props = defineProps<{
 }>();
 
 const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
-const { showToast, showConfirm } = useI18nUIComponents();
+const { showToast, showConfirm, showPrompt } = useI18nUIComponents();
 const friendsStore = useFriendsStore();
 const accountsStore = useAccountsStore();
 const userStore = useUserStore();
@@ -196,6 +208,69 @@ function openSettleSheet(): void {
         settleAccountId.value = plainAccounts.value[0]?.id ?? '';
     }
     showSettleSheet.value = true;
+}
+
+function addSplitBill(): void {
+    props.f7router.navigate(`/friend/split/add?friendId=${friendId.value}`);
+}
+
+async function copyText(text: string): Promise<boolean> {
+    try {
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch {
+        // fall through to the textarea fallback
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    let copied = false;
+    try {
+        copied = document.execCommand('copy');
+    } catch {
+        copied = false;
+    }
+    textarea.remove();
+    return copied;
+}
+
+async function shareReminder(): Promise<void> {
+    const expenseTitles = friendsStore.sharedExpenses
+        .filter(expense => expense.participants.some(p => p.participantId === friendId.value))
+        .map(expense => expense.title || tt('Split Bill'));
+    const firstLine = balance.value > 0
+        ? `${friendName.value}, ${tt('Will receive')} ${formatAmount(balance.value)}`
+        : balance.value < 0
+            ? `${friendName.value}, ${tt('Will pay')} ${formatAmount(-balance.value)}`
+            : `${friendName.value}, ${tt('Settled')}`;
+    const message = buildSplitReminderMessage({
+        firstLine,
+        expenseTitles,
+        paymentInfo: friendsStore.loadMyPaymentInfo()
+    });
+
+    if (typeof navigator !== 'undefined' && 'share' in navigator) {
+        try {
+            await navigator.share({ text: message });
+            return;
+        } catch {
+            // user cancelled or share failed: fall back to copy
+        }
+    }
+    if (await copyText(message)) {
+        showToast(tt('Copied to clipboard'));
+    }
+}
+
+function editPaymentInfo(): void {
+    showPrompt(tt('My Payment Info'), friendsStore.loadMyPaymentInfo(), value => {
+        void friendsStore.saveMyPaymentInfo(value).then(() => showToast(tt('Saved')));
+    });
 }
 
 function editExpense(expenseId: string): void {

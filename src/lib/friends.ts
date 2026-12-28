@@ -54,6 +54,64 @@ export interface SharedExpense {
 
 export type SettlementDirection = 'friend_paid_me' | 'i_paid_friend';
 
+// One-time draft handed from the normal Add Expense page to SplitAddPage
+// (amounts are minor units, as in transactions).
+export interface SplitDraft {
+    totalAmountMinor: number;
+    categoryId: string;
+    accountId: string;
+    time: number;
+    tagIds: string[];
+    comment: string;
+}
+
+export interface SplitPreviewFriendDelta {
+    participantId: string;
+    // Positive: user will receive; negative: user will pay.
+    delta: number;
+}
+
+export interface SplitPreview {
+    myShare: number;
+    myPaid: number;
+    // Total money leaving each of the user's accounts.
+    walletDeductions: MyPayment[];
+    friendDeltas: SplitPreviewFriendDelta[];
+}
+
+export function buildSplitPreview(
+    participants: SplitParticipant[],
+    myPayments: MyPayment[]
+): SplitPreview {
+    const mine = participants.find(p => p.participantId === ME_PARTICIPANT_ID);
+    return {
+        myShare: mine?.shareAmount ?? 0,
+        myPaid: mine?.paidAmount ?? 0,
+        walletDeductions: myPayments.filter(p => p.accountId && p.amount > 0),
+        friendDeltas: participants
+            .filter(p => p.participantId !== ME_PARTICIPANT_ID)
+            .map(p => ({ participantId: p.participantId, delta: roundMoney(p.shareAmount - p.paidAmount) }))
+    };
+}
+
+// Reminder text shared/copied from a friend's detail page. The caller
+// builds the first line (localized wording + currency formatting).
+export function buildSplitReminderMessage(input: {
+    firstLine: string,
+    expenseTitles: string[],
+    paymentInfo: string
+}): string {
+    const lines: string[] = [input.firstLine];
+    const titles = input.expenseTitles.filter(t => t.trim()).slice(0, 5);
+    if (titles.length > 0) {
+        lines.push(titles.join(', '));
+    }
+    if (input.paymentInfo.trim()) {
+        lines.push(input.paymentInfo.trim());
+    }
+    return lines.join('\n');
+}
+
 export interface Settlement {
     id: string;
     friendId: string;

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
     ME_PARTICIPANT_ID,
+    buildSplitPreview,
+    buildSplitReminderMessage,
     checkSplitIntegrity,
     computeExpectedSystemBalance,
     computeFriendBalances,
@@ -171,6 +173,30 @@ describe('myPayments + merge', () => {
         });
         expect(report.unmarkedLinkedTransactionIds).toEqual(['txOld']);
         expect(report.balanced).toBe(false);
+    });
+});
+
+describe('buildSplitPreview + reminder', () => {
+    it('summarizes my share, wallet deductions, and per-friend deltas', () => {
+        const preview = buildSplitPreview(
+            [
+                { participantId: ME_PARTICIPANT_ID, shareAmount: 500, paidAmount: 1000 },
+                { participantId: 'rahim', shareAmount: 500, paidAmount: 0 }
+            ],
+            [{ accountId: 'bkash', amount: 1000 }]
+        );
+        expect(preview.myShare).toBe(500);
+        expect(preview.walletDeductions).toEqual([{ accountId: 'bkash', amount: 1000 }]);
+        expect(preview.friendDeltas).toEqual([{ participantId: 'rahim', delta: 500 }]);
+    });
+
+    it('builds reminder message with titles and payment info', () => {
+        const message = buildSplitReminderMessage({
+            firstLine: 'Rahim, Will receive 200',
+            expenseTitles: ['Kacchi dinner', 'Tea', '', 'Extra1', 'Extra2', 'Extra3', 'Extra4', 'Extra5'],
+            paymentInfo: 'bKash: 01XXX'
+        });
+        expect(message).toBe('Rahim, Will receive 200\nKacchi dinner, Tea, Extra1, Extra2, Extra3\nbKash: 01XXX');
     });
 });
 

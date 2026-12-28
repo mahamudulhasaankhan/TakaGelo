@@ -1,5 +1,5 @@
 <template>
-    <f7-page @page:beforein="onPageBeforeIn">
+    <f7-page @page:beforein="onPageBeforeIn" @page:afterin="onPageAfterIn">
         <f7-navbar>
             <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="isEditing ? tt('Edit Split Bill') : tt('New Split Bill')"></f7-nav-title>
@@ -122,6 +122,22 @@
         </f7-list>
 
         <f7-block-title>{{ tt('Split With Friends') }}</f7-block-title>
+
+        <f7-block v-if="recentFriends.length > 0">
+            <div class="recent-friends-label">{{ tt('Recent friends') }}</div>
+            <f7-chip
+                class="recent-friend-chip"
+                :text="friend.name"
+                :key="friend.id"
+                v-for="friend in recentFriends"
+                @click="toggleFriendById(friend.id, !selectedFriendIds.includes(friend.id))"
+            >
+                <template #media>
+                    <f7-icon :f7="selectedFriendIds.includes(friend.id) ? 'checkmark_circle_fill' : 'person_circle'"></f7-icon>
+                </template>
+            </f7-chip>
+        </f7-block>
+
         <f7-block-title>{{ tt('Who was there?') }}</f7-block-title>
         <f7-list strong inset dividers class="slim-list">
             <f7-list-item :title="tt('You')" checkbox checked disabled></f7-list-item>
@@ -152,6 +168,18 @@
                 <f7-actions-button bold close>{{ tt('Cancel') }}</f7-actions-button>
             </f7-actions-group>
         </f7-actions>
+
+        <f7-row tag="div" class="margin-horizontal margin-top-half">
+            <f7-col>
+                <f7-button small fill color="gray" @click="applyPreset5050">50/50</f7-button>
+            </f7-col>
+            <f7-col>
+                <f7-button small fill color="gray" @click="payerId = ME_PARTICIPANT_ID">{{ tt('You paid all') }}</f7-button>
+            </f7-col>
+            <f7-col>
+                <f7-button small fill color="gray" @click="applyPresetFriendPaidAll">{{ tt('Friend paid all') }}</f7-button>
+            </f7-col>
+        </f7-row>
 
         <f7-block-title>{{ tt('How to split?') }}</f7-block-title>
         <f7-segmented class="margin-horizontal" strong round>
@@ -208,6 +236,23 @@
             <f7-button @click="addMyPayment">{{ tt('Add Payment') }}</f7-button>
         </f7-block>
 
+        <f7-block class="split-preview-box" v-if="participantRows.length > 0 && parsedTotal > 0">
+            <div class="split-preview-row">
+                <span>{{ tt('Your share') }}:</span>
+                <strong>{{ formatAmount(splitPreview.myShare) }}</strong>
+            </div>
+            <div class="split-preview-row" v-for="(deduction, index) in splitPreview.walletDeductions" :key="`wallet-${index}`">
+                <span>{{ paymentAccountName(deduction.accountId) }} {{ tt('Paid') }}:</span>
+                <strong>{{ formatAmount(deduction.amount) }}</strong>
+            </div>
+            <div class="split-preview-row" v-for="delta in visibleFriendDeltas" :key="`friend-${delta.participantId}`">
+                <span>{{ friendsStore.getFriendName(delta.participantId) }}:</span>
+                <strong :class="delta.delta > 0 ? 'text-income' : 'text-expense'">
+                    {{ delta.delta > 0 ? `${tt('Will receive')} ${formatAmount(delta.delta)}` : `${tt('Will pay')} ${formatAmount(-delta.delta)}` }}
+                </strong>
+            </div>
+        </f7-block>
+
         <f7-block>
             <f7-button fill raised :class="{ disabled: !canSave }" @click="save">{{ tt('Save Split Bill') }}</f7-button>
             <p class="text-color-gray" style="font-size: 12px">
@@ -235,12 +280,14 @@ import { useTransactionTagsStore } from '@/stores/transactionTag.ts';
 import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName } from '@/lib/category.ts';
 import { getTimezoneOffsetMinutes, parseDateTimeFromUnixTimeWithTimezoneOffset } from '@/lib/datetime.ts';
 import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
+import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import { CategoryType } from '@/core/category.ts';
 import { AccountType } from '@/core/account.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import {
     ME_PARTICIPANT_ID,
     SPLIT_SYSTEM_ACCOUNT_COMMENT,
+    buildSplitPreview,
     equalShares,
     getMyPayments,
     roundMoney,
@@ -468,6 +515,50 @@ const canSave = computed<boolean>(() => {
     return true;
 });
 
+const splitPreview = computed(() => buildSplitPreview(buildParticipants(), buildMyPayments()));
+const visibleFriendDeltas = computed(() => splitPreview.value.friendDeltas.filter(d => d.delta !== 0));
+
+const recentFriends = computed<FriendRecord[]>(() => {
+    const counts = new Map<string, { count: number, lastTime: number }>();
+    for (const expense of friendsStore.sharedExpenses) {
+        for (const participant of expense.participants) {
+            if (participant.participantId === ME_PARTICIPANT_ID) {
+                continue;
+            }
+            const existing = counts.get(participant.participantId);
+            counts.set(participant.participantId, {
+                count: (existing?.count ?? 0) + 1,
+                lastTime: Math.max(existing?.lastTime ?? 0, expense.time)
+            });
+        }
+    }
+    return [...counts.entries()]
+        .sort((a, b) => b[1].count - a[1].count || b[1].lastTime - a[1].lastTime)
+        .slice(0, 5)
+        .map(([friendId]) => activeFriends.value.find(f => f.id === friendId))
+        .filter((friend): friend is FriendRecord => !!friend);
+});
+
+function applyPreset5050(): void {
+    splitMode.value = 'equal';
+    if (selectedFriendIds.value.length !== 1) {
+        const first = recentFriends.value[0] ?? activeFriends.value[0];
+        if (first) {
+            selectedFriendIds.value = [first.id];
+        }
+    }
+}
+
+function applyPresetFriendPaidAll(): void {
+    const friend = selectedFriends.value[0] ?? recentFriends.value[0] ?? activeFriends.value[0];
+    if (friend) {
+        if (!selectedFriendIds.value.includes(friend.id)) {
+            selectedFriendIds.value = [...selectedFriendIds.value, friend.id];
+        }
+        payerId.value = friend.id;
+    }
+}
+
 const editingExpenseId = computed<string>(() => props.f7route?.query?.['id'] ?? '');
 const isEditing = computed<boolean>(() => !!editingExpenseId.value);
 const appliedEditingId = ref<string>('');
@@ -507,16 +598,21 @@ function formatAmount(amount: number): string {
     return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(amount)));
 }
 
-function toggleFriend(friendId: string, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
+function toggleFriendById(friendId: string, checked: boolean): void {
     if (checked) {
-        selectedFriendIds.value = [...selectedFriendIds.value, friendId];
+        if (!selectedFriendIds.value.includes(friendId)) {
+            selectedFriendIds.value = [...selectedFriendIds.value, friendId];
+        }
     } else {
         selectedFriendIds.value = selectedFriendIds.value.filter(id => id !== friendId);
         if (payerId.value === friendId) {
             payerId.value = ME_PARTICIPANT_ID;
         }
     }
+}
+
+function toggleFriend(friendId: string, event: Event): void {
+    toggleFriendById(friendId, (event.target as HTMLInputElement).checked);
 }
 
 function onExactInput(participantId: string, event: Event): void {
@@ -599,9 +695,64 @@ async function save(): Promise<void> {
     }
 }
 
+const appliedPreselectFriendId = ref<string>('');
+const appliedTransactionDraft = ref<boolean>(false);
+
+function applyPreselectAndDraft(): void {
+    if (isEditing.value) {
+        return;
+    }
+    const friendId = props.f7route?.query?.['friendId'] ?? '';
+    if (friendId && appliedPreselectFriendId.value !== friendId) {
+        appliedPreselectFriendId.value = friendId;
+        toggleFriendById(friendId, true);
+    }
+
+    if (props.f7route?.query?.['fromTransaction'] === '1' && !appliedTransactionDraft.value) {
+        const draft = friendsStore.pendingSplitDraft;
+        if (draft) {
+            appliedTransactionDraft.value = true;
+            totalAmountMinor.value = draft.totalAmountMinor;
+            categoryId.value = draft.categoryId;
+            paidByMeAccountId.value = draft.accountId;
+            splitTime.value = draft.time;
+            tagIds.value = [...draft.tagIds];
+            title.value = draft.comment;
+            payerId.value = ME_PARTICIPANT_ID;
+            suppressPaidReset.value = true;
+            const row = myPaymentRows.value[0];
+            if (row && draft.accountId) {
+                row.accountId = draft.accountId;
+            }
+            friendsStore.setPendingSplitDraft(null);
+        }
+    }
+}
+
+function applyDefaultCategory(): void {
+    if (categoryId.value || isEditing.value) {
+        return;
+    }
+    const counts = new Map<string, number>();
+    for (const tx of getLocalStore().getAll(COLLECTIONS.transactions)) {
+        if (Number(tx['type']) !== 3) {
+            continue;
+        }
+        const txCategoryId = String(tx['categoryId'] ?? '');
+        if (txCategoryId && expenseCategories.value.some(c => c.id === txCategoryId || (c.subCategories ?? []).some(s => s.id === txCategoryId))) {
+            counts.set(txCategoryId, (counts.get(txCategoryId) ?? 0) + 1);
+        }
+    }
+    const topCategoryId = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (topCategoryId) {
+        categoryId.value = topCategoryId;
+    }
+}
+
 async function loadData(): Promise<void> {
     friendsStore.loadFriendsData();
     applyEditingExpense();
+    applyPreselectAndDraft();
     await Promise.all([
         accountsStore.loadAllAccounts({ force: false }),
         transactionCategoriesStore.loadAllCategories({ force: false }),
@@ -614,14 +765,44 @@ async function loadData(): Promise<void> {
     if (firstPaymentRow && !firstPaymentRow.accountId && paidByMeAccountId.value) {
         firstPaymentRow.accountId = paidByMeAccountId.value;
     }
+    applyDefaultCategory();
 }
 
 function onPageBeforeIn(): void {
     void loadData();
 }
+
+const autoOpenedAmountSheet = ref<boolean>(false);
+function onPageAfterIn(): void {
+    if (!autoOpenedAmountSheet.value && !isEditing.value && totalAmountMinor.value <= 0) {
+        autoOpenedAmountSheet.value = true;
+        showAmountSheet.value = true;
+    }
+}
 </script>
 
 <style scoped>
+.recent-friends-label {
+    font-size: 12px;
+    color: var(--f7-color-gray);
+    margin-bottom: 6px;
+}
+.recent-friend-chip {
+    margin: 0 6px 6px 0;
+}
+.split-preview-box {
+    border: 1px solid var(--f7-list-border-color);
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+.split-preview-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    padding: 2px 0;
+    font-variant-numeric: tabular-nums;
+}
 .remaining-line {
     margin: 2px 0;
     font-size: 13px;
