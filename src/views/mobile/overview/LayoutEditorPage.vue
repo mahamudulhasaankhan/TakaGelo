@@ -52,7 +52,7 @@
             </f7-actions-group>
         </f7-actions>
 
-        <f7-popup push swipe-to-close :opened="showAddWidgetPopup" @popup:closed="showAddWidgetPopup = false">
+        <f7-popup push swipe-to-close :opened="showAddWidgetPopup" @popup:closed="onAddWidgetPopupClosed">
             <f7-page>
                 <f7-navbar>
                     <div class="swipe-handler"></div>
@@ -60,14 +60,24 @@
                 </f7-navbar>
                 <f7-page-content class="no-padding-vertical">
                     <f7-list strong inset dividers class="margin-vertical">
-                        <f7-list-item link="#" no-chevron :key="definition.type"
-                                      :title="tt(definition.name)"
-                                      v-for="definition in mobileWidgetDefinitions"
-                                      @click="addWidget(definition.type)">
-                            <template #after>
-                                <f7-icon f7="plus"></f7-icon>
-                            </template>
-                        </f7-list-item>
+                        <template v-for="definition in mobileWidgetDefinitions" :key="definition.type">
+                            <f7-list-item link="#" no-chevron
+                                          :title="tt(definition.name)"
+                                          @click="toggleWidgetPreview(definition.type)">
+                                <template #after>
+                                    <f7-icon :f7="previewWidgetType === definition.type ? 'chevron_up' : 'chevron_down'"></f7-icon>
+                                </template>
+                            </f7-list-item>
+                            <li class="widget-preview-item" v-if="previewWidgetType === definition.type && previewWidget">
+                                <div class="widget-preview-card">
+                                    <overview-widget editing :widget="previewWidget" :loading="loadingOverview" />
+                                </div>
+                                <div class="widget-preview-actions">
+                                    <f7-button outline color="gray" @click="previewWidgetType = null">{{ tt('Cancel') }}</f7-button>
+                                    <f7-button fill @click="addWidget(definition.type)">{{ tt('Add') }}</f7-button>
+                                </div>
+                            </li>
+                        </template>
                     </f7-list>
                 </f7-page-content>
             </f7-page>
@@ -192,11 +202,27 @@ const initialLayout = ref<MobileOverviewLayout>(getInitialLayout());
 const draftLayout = ref<MobileOverviewLayout>(cloneMobileOverviewLayout(initialLayout.value));
 const initialJson = ref<string>(serializeMobileOverviewLayout(initialLayout.value));
 const selectedWidget = ref<MobileOverviewWidgetLayout | null>(null);
+const previewWidgetType = ref<OverviewWidgetType | null>(null);
 const importText = ref<string>('');
 
 const isModified = computed<boolean>(() => serializeMobileOverviewLayout(draftLayout.value) !== initialJson.value);
 const exportText = computed<string>(() => serializeMobileOverviewLayout(draftLayout.value, true));
 const mobileWidgetDefinitions = computed<MobileOverviewWidgetDefinition[]>(() => Object.values(MOBILE_OVERVIEW_WIDGET_DEFINITIONS).filter(Boolean) as MobileOverviewWidgetDefinition[]);
+const previewWidget = computed<MobileOverviewWidgetLayout | null>(() => {
+    const type = previewWidgetType.value;
+    if (!type) {
+        return null;
+    }
+    const definition = MOBILE_OVERVIEW_WIDGET_DEFINITIONS[type];
+    if (!definition) {
+        return null;
+    }
+    return {
+        id: `preview-${type}`,
+        type,
+        settings: { ...definition.defaultSettings }
+    };
+});
 
 function getInitialLayout(): MobileOverviewLayout {
     let initialLayout: MobileOverviewLayout;
@@ -297,6 +323,15 @@ function reload(force: boolean): void {
     });
 }
 
+function toggleWidgetPreview(type: OverviewWidgetType): void {
+    previewWidgetType.value = previewWidgetType.value === type ? null : type;
+}
+
+function onAddWidgetPopupClosed(): void {
+    showAddWidgetPopup.value = false;
+    previewWidgetType.value = null;
+}
+
 function addWidget(type: OverviewWidgetType): void {
     const definition = MOBILE_OVERVIEW_WIDGET_DEFINITIONS[type];
 
@@ -310,6 +345,7 @@ function addWidget(type: OverviewWidgetType): void {
         settings: { ...definition.defaultSettings }
     });
 
+    previewWidgetType.value = null;
     showAddWidgetPopup.value = false;
     reload(false);
 }
@@ -488,5 +524,22 @@ html[dir="rtl"] .overview-layout-editor {
     &.sortable-enabled:not(.sortable-opposite) > ul > li .overview-widget-editor-content .item-link .item-inner {
         padding-left: calc(var(--f7-list-chevron-icon-area) + var(--f7-list-item-padding-horizontal) + var(--f7-safe-area-left));
     }
+}
+
+.widget-preview-item {
+    list-style: none;
+    padding: 12px 12px 14px;
+    background: var(--f7-page-bg-color);
+}
+
+.widget-preview-card {
+    pointer-events: none;
+}
+
+.widget-preview-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 8px;
 }
 </style>

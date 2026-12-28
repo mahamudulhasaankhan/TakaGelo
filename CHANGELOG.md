@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.63
+- Added inline live widget preview in Home Page Layout → Add Widget (`LayoutEditorPage.vue`): tapping a widget expands a live Home-screen preview (only one open at a time) with `Cancel` and `Add` buttons
+
 ## v1.2.62
 - Added `saveBlockReasons` validation summary box with haptic feedback and last-used account memory (`takagelo_last_split_account_id`) in `SplitAddPage.vue` (plus fixed template `.value` unwrap bug on `saveBlockReasons` / `canSave`)
 - Added `Share Statement` export and completion toasts (`Settled with`, `Split bill deleted`) in `DetailPage.vue`
