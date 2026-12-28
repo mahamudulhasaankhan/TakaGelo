@@ -135,6 +135,47 @@ describe('local adapter', () => {
         expect(store.getAll(COLLECTIONS.transactions)).toHaveLength(0);
     });
 
+    it('locks split-linked transactions, system account, and referenced account/category deletes', async () => {
+        const store = new LocalStore(new MemoryPersistenceAdapter());
+        const adapter = createLocalAdapter(store);
+        await call(adapter, 'authorize.json', 'post', { username: 'personal', password: 'x' });
+
+        const account = (await call(adapter, 'v1/accounts/add.json', 'post', {
+            name: 'Cash', category: 1, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '10000', balanceTime: 0, comment: ''
+        })).result as unknown as JsonRecord;
+        const systemAccount = (await call(adapter, 'v1/accounts/add.json', 'post', {
+            name: 'Friend Split', category: 6, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: 'takagelo-split-system'
+        })).result as unknown as JsonRecord;
+        const category = (await call(adapter, 'v1/transaction/categories/add.json', 'post', {
+            name: 'Food', type: 3, parentId: '0', icon: '', iconType: 0, color: '', comment: '', clientSessionId: 'test'
+        })).result as unknown as JsonRecord;
+
+        const now = Math.floor(Date.now() / 1000);
+        const tx = (await call(adapter, 'v1/transactions/add.json', 'post', {
+            type: 3, categoryId: category['id'], time: now, utcOffset: 360,
+            sourceAccountId: account['id'], destinationAccountId: '0',
+            sourceAmount: 50000, destinationAmount: 0, hideAmount: false,
+            tagIds: [], pictureIds: [], comment: 'Split: Dinner', linkedSplitId: 'expense-1', clientSessionId: 'test'
+        })).result as unknown as JsonRecord;
+
+        // Normal modify/delete are rejected for split-linked transactions.
+        await expect(call(adapter, 'v1/transactions/delete.json', 'post', { id: tx['id'] })).rejects.toThrow();
+        await expect(call(adapter, 'v1/transactions/modify.json', 'post', { id: tx['id'], type: 3, categoryId: category['id'], time: now, utcOffset: 360, sourceAccountId: account['id'], destinationAccountId: '0', sourceAmount: 1, destinationAmount: 0 })).rejects.toThrow();
+
+        // Referenced account/category and the system account cannot be deleted.
+        await expect(call(adapter, 'v1/accounts/delete.json', 'post', { id: account['id'] })).rejects.toThrow();
+        await expect(call(adapter, 'v1/accounts/delete.json', 'post', { id: systemAccount['id'] })).rejects.toThrow();
+        await expect(call(adapter, 'v1/transaction/categories/delete.json', 'post', { id: category['id'] })).rejects.toThrow();
+
+        // The friends store bypass works.
+        await call(adapter, 'v1/transactions/delete.json', 'post', { id: tx['id'], fromFriendSplit: true });
+        expect(store.getAll(COLLECTIONS.transactions)).toHaveLength(0);
+
+        // Now the account/category can be deleted normally.
+        await call(adapter, 'v1/accounts/delete.json', 'post', { id: account['id'] });
+        await call(adapter, 'v1/transaction/categories/delete.json', 'post', { id: category['id'] });
+    });
+
     it('returns proper 2FA status shape and custom exchange rates', async () => {
         const store = new LocalStore(new MemoryPersistenceAdapter());
         const adapter = createLocalAdapter(store);

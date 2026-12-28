@@ -5,9 +5,16 @@
             <f7-nav-title :title="tt(title)"></f7-nav-title>
             <f7-nav-right :class="{ 'navbar-compact-icons': true, 'disabled': loading }" v-if="mode !== TransactionEditPageMode.View || transaction.type !== TransactionType.ModifyBalance">
                 <f7-link icon-f7="ellipsis" :aria-label="tt('More')" @click="showMoreActionSheet = true"></f7-link>
-                <f7-link icon-f7="checkmark_alt" :class="{ 'disabled': inputIsEmpty || submitting || recognizing }" :aria-label="tt('Save')" @click="save(AfterSaveAction.GoBack)" v-if="mode !== TransactionEditPageMode.View"></f7-link>
+                <f7-link icon-f7="checkmark_alt" :class="{ 'disabled': inputIsEmpty || submitting || recognizing || isSplitLinkedTx }" :aria-label="tt('Save')" @click="save(AfterSaveAction.GoBack)" v-if="mode !== TransactionEditPageMode.View && !isSplitLinkedTx"></f7-link>
             </f7-nav-right>
         </f7-navbar>
+
+        <f7-block v-if="isSplitLinkedTx">
+            <div class="split-linked-banner">
+                <span>{{ tt('This transaction belongs to a split bill and cannot be edited here.') }}</span>
+                <f7-button small fill @click="props.f7router.navigate('/friend/list')">{{ tt('Friends & Splits') }}</f7-button>
+            </div>
+        </f7-block>
 
         <f7-block :class="{ 'subnav-segmented-bar': true, 'disabled': loading }">
             <f7-segmented strong round :class="{ 'readonly': pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit }">
@@ -459,11 +466,11 @@
         <template #fixed v-if="quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomLeftFloating.type || quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomCenterFloating.type || quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomRightFloating.type">
             <f7-fab id="quick-save-button" :class="{ 'disabled': inputIsEmpty || submitting || recognizing }" :position="quickSaveButtonFloatingPosition"
                     :text="tt(quickSaveButtonTitle)"
-                    @click="quickSave" v-if="mode !== TransactionEditPageMode.View">
+                    @click="quickSave" v-if="mode !== TransactionEditPageMode.View && !isSplitLinkedTx">
             </f7-fab>
         </template>
 
-        <f7-toolbar id="quick-save-button" class="compact-tabbar" tabbar bottom v-if="quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomFixed.type && mode !== TransactionEditPageMode.View">
+        <f7-toolbar id="quick-save-button" class="compact-tabbar" tabbar bottom v-if="quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomFixed.type && mode !== TransactionEditPageMode.View && !isSplitLinkedTx">
             <f7-link :class="{ 'disabled': inputIsEmpty || submitting || recognizing }" @click="quickSave">
                 <span class="tabbar-primary-link">{{ tt(quickSaveButtonTitle) }}</span>
             </f7-link>
@@ -493,7 +500,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useTemplateRef } from 'vue';
+import { ref, computed, watch, useTemplateRef } from 'vue';
 import type { PhotoBrowser, Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -552,6 +559,7 @@ import {
     getMapProvider
 } from '@/lib/server_settings.ts';
 import { compressJpgImageByQuality } from '@/lib/ui/common.ts';
+import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import logger from '@/lib/logger.ts';
 
 const props = defineProps<{
@@ -644,6 +652,19 @@ const pictureBrowser = useTemplateRef<PhotoBrowser.PhotoBrowser>('pictureBrowser
 const pictureInput = useTemplateRef<HTMLInputElement>('pictureInput');
 
 const loadingError = ref<unknown | null>(null);
+const isSplitLinkedTx = ref<boolean>(false);
+
+watch(() => transaction.value.id, transactionId => {
+    if (!transactionId || pageTypeAndMode?.type !== TransactionEditPageType.Transaction) {
+        isSplitLinkedTx.value = false;
+        return;
+    }
+    try {
+        isSplitLinkedTx.value = typeof getLocalStore().get(COLLECTIONS.transactions, transactionId)?.['linkedSplitId'] === 'string';
+    } catch {
+        isSplitLinkedTx.value = false;
+    }
+}, { immediate: true });
 const removingPictureId = ref<string | null>(null);
 const pastedText = ref<string>('');
 const transactionDateTimeSheetMode = ref<string>('time');
@@ -1107,7 +1128,7 @@ function init(): void {
 function save(afterAction: AfterSaveAction): void {
     const router = props.f7router;
 
-    if (mode.value === TransactionEditPageMode.View) {
+    if (mode.value === TransactionEditPageMode.View || isSplitLinkedTx.value) {
         return;
     }
 
@@ -1536,6 +1557,18 @@ init();
 </script>
 
 <style>
+.split-linked-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--f7-color-orange-tint);
+    color: #fff;
+    font-size: 13px;
+}
+
 .category-separate-icon.icon {
     margin-inline-start: 5px;
     margin-inline-end: 5px;

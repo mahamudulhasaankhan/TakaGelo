@@ -2,22 +2,99 @@
     <f7-page @page:beforein="onPageBeforeIn">
         <f7-navbar>
             <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
-            <f7-nav-title :title="tt('New Split Bill')"></f7-nav-title>
+            <f7-nav-title :title="isEditing ? tt('Edit Split Bill') : tt('New Split Bill')"></f7-nav-title>
             <f7-nav-right>
                 <f7-link strong :class="{ disabled: saving }" @click="save">{{ tt('Save') }}</f7-link>
             </f7-nav-right>
         </f7-navbar>
 
-        <f7-list strong inset dividers class="slim-list">
+        <f7-list strong inset dividers class="margin-vertical-half">
+            <f7-list-item
+                class="transaction-edit-amount"
+                link="#" no-chevron
+                :header="tt('Total Amount')"
+                :title="formatAmount(parsedTotal)"
+                @click="showAmountSheet = true"
+            >
+                <number-pad-sheet :min-value="0"
+                                  :currency="userStore.currentUserDefaultCurrency"
+                                  v-model:show="showAmountSheet"
+                                  v-model="totalAmountMinor"
+                ></number-pad-sheet>
+            </f7-list-item>
+
+            <f7-list-item
+                class="list-item-with-header-and-title list-item-title-hide-overflow"
+                link="#" no-chevron
+                :header="tt('Category')"
+                @click="showCategorySheet = true"
+            >
+                <template #title>
+                    <span>{{ categoryDisplayName }}</span>
+                </template>
+                <tree-view-selection-sheet primary-key-field="id" primary-title-field="name"
+                                           primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="category" primary-color-field="color"
+                                           primary-hidden-field="hidden" primary-sub-items-field="subCategories"
+                                           secondary-key-field="id" secondary-value-field="id" secondary-title-field="name"
+                                           secondary-icon-field="icon" secondary-icon-type-field="iconType" secondary-icon-type="category" secondary-color-field="color"
+                                           secondary-hidden-field="hidden"
+                                           :enable-filter="true" :filter-placeholder="tt('Find category')" :filter-no-items-text="tt('No available category')"
+                                           :items="expenseCategories"
+                                           v-model:show="showCategorySheet"
+                                           v-model="categoryId">
+                </tree-view-selection-sheet>
+            </f7-list-item>
+
+            <f7-list-item
+                class="transaction-edit-datetime list-item-with-header-and-title"
+                link="#" no-chevron
+            >
+                <template #header>
+                    <div @click="showDateTimeSheet = true">{{ tt('Transaction Time') }}</div>
+                </template>
+                <template #title>
+                    <div @click="showDateTimeSheet = true">{{ splitTimeDisplay }}</div>
+                </template>
+                <date-time-selection-sheet :init-mode="'date'"
+                                           :timezone-utc-offset="splitTimezoneOffset"
+                                           :model-value="splitTime"
+                                           v-model:show="showDateTimeSheet"
+                                           @update:model-value="onSplitTimeChange">
+                </date-time-selection-sheet>
+            </f7-list-item>
+
+            <f7-list-item
+                link="#" no-chevron
+                class="list-item-with-header-and-title list-item-title-hide-overflow"
+                :header="tt('Tags')"
+                @click="showTagSheet = true"
+            >
+                <transaction-tag-selection-sheet :allow-add-new-tag="true" :enable-filter="true"
+                                                 v-model:show="showTagSheet"
+                                                 v-model="tagIds">
+                </transaction-tag-selection-sheet>
+                <template #footer>
+                    <f7-block class="margin-top-half no-padding no-margin" v-if="tagIds.length">
+                        <f7-chip class="transaction-edit-tag"
+                                 :text="allTagsMap[tagId]?.name ?? ''"
+                                 :key="tagId"
+                                 v-for="tagId in tagIds">
+                            <template #media>
+                                <f7-icon f7="number"></f7-icon>
+                            </template>
+                        </f7-chip>
+                    </f7-block>
+                    <f7-block class="margin-top-half no-padding no-margin" v-else>
+                        <f7-chip class="transaction-edit-tag" :text="tt('None')"></f7-chip>
+                    </f7-block>
+                </template>
+            </f7-list-item>
+
             <f7-list-input :label="tt('Title')" :placeholder="tt('e.g. Kacchi dinner')" v-model:value="title" clear-button></f7-list-input>
-            <f7-list-input :label="tt('Total Amount')" type="number" :placeholder="'0'" v-model:value="totalAmountText" clear-button></f7-list-input>
-            <f7-list-input :label="tt('Category')" type="select" v-model:value="categoryId">
-                <option value="">{{ tt('Select category') }}</option>
-                <option v-for="category in flatExpenseCategories" :key="category.id" :value="category.id">{{ category.name }}</option>
-            </f7-list-input>
-            <f7-list-input :label="tt('Note')" :placeholder="tt('Optional')" v-model:value="comment" clear-button></f7-list-input>
+            <f7-list-input type="textarea" :label="tt('Note')" :placeholder="tt('Optional')" v-model:value="comment"></f7-list-input>
         </f7-list>
 
+        <f7-block-title>{{ tt('Split With Friends') }}</f7-block-title>
         <f7-block-title>{{ tt('Who was there?') }}</f7-block-title>
         <f7-list strong inset dividers class="slim-list">
             <f7-list-item :title="tt('You')" checkbox checked disabled></f7-list-item>
@@ -33,10 +110,6 @@
             <f7-list-input :label="tt('Paid By')" type="select" v-model:value="payerId">
                 <option :value="ME_PARTICIPANT_ID">{{ tt('You') }}</option>
                 <option v-for="friend in selectedFriends" :key="friend.id" :value="friend.id">{{ friend.name }}</option>
-            </f7-list-input>
-            <f7-list-input v-if="myPaidAmount > 0" :label="tt('Paid From Account')" type="select" v-model:value="paidByMeAccountId">
-                <option value="">{{ tt('Select account') }}</option>
-                <option v-for="account in plainAccounts" :key="account.id" :value="account.id">{{ account.name }}</option>
             </f7-list-input>
         </f7-list>
 
@@ -62,6 +135,50 @@
             </f7-list-item>
         </f7-list>
 
+        <f7-block v-if="participantRows.length > 0">
+            <p class="remaining-line" :class="{ 'text-expense': shareRemaining !== 0 }">
+                {{ tt('Share remaining') }}: {{ formatAmount(shareRemaining) }}
+            </p>
+            <p class="remaining-line" :class="{ 'text-expense': paidRemaining !== 0 }">
+                {{ tt('Paid remaining') }}: {{ formatAmount(paidRemaining) }}
+            </p>
+        </f7-block>
+
+        <template v-if="myPaidAmount > 0">
+            <f7-block-title>{{ tt('Paid From Accounts') }}</f7-block-title>
+            <f7-list strong inset dividers class="slim-list">
+                <f7-list-item v-for="(payment, index) in myPaymentRows" :key="index" link="#" no-chevron @click="openPaymentAccountSheet(index)">
+                    <template #title>
+                        <span>{{ paymentAccountName(payment.accountId) }}</span>
+                    </template>
+                    <template #after>
+                        <input class="exact-amount-input" type="number" :value="payment.amountText" @input="onPaymentAmountInput(index, $event)" :aria-label="tt('Amount')" @click.stop />
+                        <f7-link v-if="myPaymentRows.length > 1" class="payment-remove-link" icon-f7="trash" @click.stop="removeMyPayment(index)"></f7-link>
+                    </template>
+                </f7-list-item>
+                <f7-list-item link="#" no-chevron :title="tt('Add Payment')" @click="addMyPayment">
+                    <template #media><f7-icon f7="plus_circle_fill"></f7-icon></template>
+                </f7-list-item>
+            </f7-list>
+            <two-column-list-item-selection-sheet primary-key-field="id" primary-value-field="category"
+                                                  primary-title-field="name" primary-footer-field="displayBalance"
+                                                  primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="account"
+                                                  primary-sub-items-field="accounts"
+                                                  :primary-title-i18n="true"
+                                                  secondary-key-field="id" secondary-value-field="id"
+                                                  secondary-title-field="name" secondary-footer-field="displayBalance"
+                                                  secondary-icon-field="icon" secondary-icon-type-field="iconType" secondary-icon-type="account" secondary-color-field="color"
+                                                  :enable-filter="true" :filter-placeholder="tt('Find account')" :filter-no-items-text="tt('No available account')"
+                                                  :items="categorizedAccounts"
+                                                  v-model:show="showPaymentAccountSheet"
+                                                  v-model="paymentAccountSelection"
+                                                  @update:model-value="onPaymentAccountSelected">
+            </two-column-list-item-selection-sheet>
+            <f7-block v-if="myPaymentsRemaining !== 0">
+                <p class="remaining-line text-expense">{{ tt('Paid remaining') }}: {{ formatAmount(myPaidAmount - myPaymentsSum) }}</p>
+            </f7-block>
+        </template>
+
         <f7-block>
             <f7-button fill raised :class="{ disabled: saving }" @click="save">{{ tt('Save Split Bill') }}</f7-button>
             <p class="text-color-gray" style="font-size: 12px">
@@ -84,30 +201,43 @@ import { useFriendsStore } from '@/stores/friend.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import { useUserStore } from '@/stores/user.ts';
+import { useSettingsStore } from '@/stores/setting.ts';
+import { useTransactionTagsStore } from '@/stores/transactionTag.ts';
+import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName } from '@/lib/category.ts';
+import { getTimezoneOffsetMinutes, parseDateTimeFromUnixTimeWithTimezoneOffset } from '@/lib/datetime.ts';
+import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
 import { CategoryType } from '@/core/category.ts';
 import { AccountType } from '@/core/account.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import {
     ME_PARTICIPANT_ID,
+    SPLIT_SYSTEM_ACCOUNT_COMMENT,
     equalShares,
+    getMyPayments,
     roundMoney,
     toMinorUnits,
     validateSharedExpense,
     type FriendRecord,
+    type MyPayment,
     type SplitParticipant
 } from '@/lib/friends.ts';
 
-const props = defineProps<{ f7router: Router.Router }>();
+const props = defineProps<{
+    f7router: Router.Router;
+    f7route?: { query?: Record<string, string> };
+}>();
 
-const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
+const { tt, formatAmountToLocalizedNumeralsWithCurrency, formatDateTimeToLongDate, formatDateTimeToLongTime, getCategorizedAccountsWithDisplayBalance } = useI18n();
 const { showToast } = useI18nUIComponents();
 const friendsStore = useFriendsStore();
 const accountsStore = useAccountsStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
 const userStore = useUserStore();
+const settingsStore = useSettingsStore();
+const transactionTagsStore = useTransactionTagsStore();
 
 const title = ref<string>('');
-const totalAmountText = ref<string>('');
+const totalAmountMinor = ref<number>(0);
 const comment = ref<string>('');
 const categoryId = ref<string>('');
 const payerId = ref<string>(ME_PARTICIPANT_ID);
@@ -121,26 +251,102 @@ const manualPaidTexts = ref<Record<string, string>>({});
 const showQuickAdd = ref<boolean>(false);
 const saving = ref<boolean>(false);
 
+const showAmountSheet = ref<boolean>(false);
+const showCategorySheet = ref<boolean>(false);
+const showDateTimeSheet = ref<boolean>(false);
+const showTagSheet = ref<boolean>(false);
+const splitTime = ref<number>(Math.floor(Date.now() / 1000));
+const tagIds = ref<string[]>([]);
+const splitTimezoneOffset = computed<number>(() => getTimezoneOffsetMinutes(splitTime.value));
+const splitTimeDisplay = computed<string>(() => {
+    const dateTime = parseDateTimeFromUnixTimeWithTimezoneOffset(splitTime.value, splitTimezoneOffset.value);
+    return `${formatDateTimeToLongDate(dateTime)} ${formatDateTimeToLongTime(dateTime)}`;
+});
+
+function onSplitTimeChange(value: number | string): void {
+    const parsed = typeof value === 'number' ? value : Number(value);
+    if (Number.isFinite(parsed) && parsed > 0) {
+        splitTime.value = parsed;
+    }
+}
+
+interface MyPaymentRow {
+    accountId: string;
+    amountText: string;
+}
+
+const myPaymentRows = ref<MyPaymentRow[]>([{ accountId: '', amountText: '' }]);
+const myPaymentsManuallyEdited = ref<boolean>(false);
+
+function onPaymentAmountInput(index: number, event: Event): void {
+    myPaymentsManuallyEdited.value = true;
+    const row = myPaymentRows.value[index];
+    if (row) {
+        row.amountText = (event.target as HTMLInputElement).value;
+    }
+}
+
+function addMyPayment(): void {
+    myPaymentsManuallyEdited.value = true;
+    myPaymentRows.value = [...myPaymentRows.value, { accountId: paidByMeAccountId.value, amountText: '' }];
+}
+
+function removeMyPayment(index: number): void {
+    myPaymentRows.value = myPaymentRows.value.filter((_, i) => i !== index);
+}
+
+const showPaymentAccountSheet = ref<boolean>(false);
+const paymentAccountSelection = ref<string>('');
+const activePaymentIndex = ref<number>(-1);
+
+function paymentAccountName(accountId: string): string {
+    if (!accountId) {
+        return tt('Select account');
+    }
+    return accountsStore.allAccountsMap[accountId]?.name ?? tt('Select account');
+}
+
+function openPaymentAccountSheet(index: number): void {
+    activePaymentIndex.value = index;
+    paymentAccountSelection.value = myPaymentRows.value[index]?.accountId ?? '';
+    showPaymentAccountSheet.value = true;
+}
+
+function onPaymentAccountSelected(value: string | number): void {
+    const row = myPaymentRows.value[activePaymentIndex.value];
+    if (row) {
+        row.accountId = String(value ?? '');
+    }
+}
+
 const activeFriends = computed<FriendRecord[]>(() => friendsStore.friends.filter(f => !f.archived));
 const selectedFriends = computed<FriendRecord[]>(() => activeFriends.value.filter(f => selectedFriendIds.value.includes(f.id)));
 
 const plainAccounts = computed(() => {
     const accounts = accountsStore.allPlainAccounts?.length ? accountsStore.allPlainAccounts : accountsStore.allAccounts;
-    return accounts.filter(a => a.type === AccountType.SingleAccount.type);
+    return accounts.filter(a => a.type === AccountType.SingleAccount.type && a.comment !== SPLIT_SYSTEM_ACCOUNT_COMMENT);
 });
 
-const flatExpenseCategories = computed(() => {
-    const result: { id: string, name: string }[] = [];
-    for (const category of transactionCategoriesStore.allTransactionCategories[CategoryType.Expense] ?? []) {
-        result.push({ id: category.id, name: category.name });
-        for (const sub of category.subCategories ?? []) {
-            result.push({ id: sub.id, name: `${category.name} / ${sub.name}` });
-        }
+const expenseCategories = computed(() => transactionCategoriesStore.allTransactionCategories[CategoryType.Expense] ?? []);
+
+const categoryDisplayName = computed<string>(() => {
+    if (!categoryId.value) {
+        return tt('None');
     }
-    return result;
+    const primary = getTransactionPrimaryCategoryName(categoryId.value, expenseCategories.value);
+    const secondary = getTransactionSecondaryCategoryName(categoryId.value, expenseCategories.value);
+    return secondary ? `${primary} / ${secondary}` : primary;
 });
 
-const parsedTotal = computed<number>(() => roundMoney(Number(totalAmountText.value.replace(',', '.')) || 0));
+const categorizedAccounts = computed(() => getCategorizedAccountsWithDisplayBalance(
+    accountsStore.allVisiblePlainAccounts.filter(a => a.comment !== SPLIT_SYSTEM_ACCOUNT_COMMENT),
+    settingsStore.appSettings.showAccountBalance,
+    settingsStore.appSettings.accountCategoryOrders
+));
+
+const allTagsMap = computed(() => transactionTagsStore.allTransactionTagsMap);
+
+const parsedTotal = computed<number>(() => roundMoney(totalAmountMinor.value / AMOUNT_FACTOR));
 
 interface ParticipantRow {
     id: string;
@@ -160,7 +366,12 @@ function paidAmountFor(participantId: string): number {
 }
 
 // Changing the quick-fill preset resets manual paid overrides.
+const suppressPaidReset = ref<boolean>(false);
 watch(payerId, () => {
+    if (suppressPaidReset.value) {
+        suppressPaidReset.value = false;
+        return;
+    }
     manualPaidTexts.value = {};
 });
 
@@ -181,6 +392,66 @@ const participantRows = computed<ParticipantRow[]>(() => {
 });
 
 const myPaidAmount = computed<number>(() => participantRows.value.find(r => r.id === ME_PARTICIPANT_ID)?.paidAmount ?? 0);
+
+function buildMyPayments(): MyPayment[] {
+    if (myPaidAmount.value <= 0) {
+        return [];
+    }
+    return myPaymentRows.value
+        .map(row => ({ accountId: row.accountId, amount: roundMoney(Number(row.amountText.replace(',', '.')) || 0) }))
+        .filter(p => p.accountId || p.amount > 0);
+}
+
+const myPaymentsSum = computed<number>(() => roundMoney(buildMyPayments().reduce((sum, p) => sum + p.amount, 0)));
+const myPaymentsRemaining = computed<number>(() => roundMoney(myPaidAmount.value - myPaymentsSum.value));
+
+watch(myPaidAmount, value => {
+    if (myPaymentsManuallyEdited.value || myPaymentRows.value.length !== 1) {
+        return;
+    }
+    const row = myPaymentRows.value[0];
+    if (row) {
+        row.amountText = value > 0 ? String(value) : '';
+    }
+});
+
+const shareRemaining = computed<number>(() => roundMoney(parsedTotal.value - participantRows.value.reduce((sum, r) => sum + r.shareAmount, 0)));
+const paidRemaining = computed<number>(() => roundMoney(parsedTotal.value - participantRows.value.reduce((sum, r) => sum + r.paidAmount, 0)));
+
+const editingExpenseId = computed<string>(() => props.f7route?.query?.['id'] ?? '');
+const isEditing = computed<boolean>(() => !!editingExpenseId.value);
+const appliedEditingId = ref<string>('');
+
+function applyEditingExpense(): void {
+    const expenseId = editingExpenseId.value;
+    if (!expenseId || appliedEditingId.value === expenseId) {
+        return;
+    }
+    const expense = friendsStore.sharedExpenses.find(e => e.id === expenseId);
+    if (!expense) {
+        return;
+    }
+    appliedEditingId.value = expenseId;
+    title.value = expense.title;
+    totalAmountMinor.value = toMinorUnits(expense.totalAmount);
+    comment.value = expense.comment;
+    categoryId.value = expense.categoryId;
+    paidByMeAccountId.value = expense.paidByMeAccountId;
+    splitTime.value = expense.time;
+    tagIds.value = [...expense.tagIds];
+    const existingPayments = getMyPayments(expense);
+    myPaymentsManuallyEdited.value = true;
+    myPaymentRows.value = existingPayments.length > 0
+        ? existingPayments.map(p => ({ accountId: p.accountId, amountText: String(p.amount) }))
+        : [{ accountId: expense.paidByMeAccountId, amountText: '' }];
+    selectedFriendIds.value = expense.participants.filter(p => p.participantId !== ME_PARTICIPANT_ID).map(p => p.participantId);
+    splitMode.value = 'exact';
+    exactShareTexts.value = Object.fromEntries(expense.participants.map(p => [p.participantId, String(p.shareAmount)]));
+    manualPaidTexts.value = Object.fromEntries(expense.participants.map(p => [p.participantId, String(p.paidAmount)]));
+    const solePayer = expense.participants.find(p => p.paidAmount === expense.totalAmount);
+    suppressPaidReset.value = true;
+    payerId.value = solePayer ? solePayer.participantId : ME_PARTICIPANT_ID;
+}
 
 function formatAmount(amount: number): string {
     return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(amount)));
@@ -230,13 +501,17 @@ async function save(): Promise<void> {
     if (saving.value) {
         return;
     }
+    const originalExpense = isEditing.value ? friendsStore.sharedExpenses.find(e => e.id === editingExpenseId.value) : undefined;
+    const myPayments = buildMyPayments();
     const input = {
         title: title.value.trim(),
         totalAmount: parsedTotal.value,
         categoryId: categoryId.value,
-        paidByMeAccountId: myPaidAmount.value > 0 ? paidByMeAccountId.value : '',
-        time: Math.floor(Date.now() / 1000),
+        paidByMeAccountId: myPaidAmount.value > 0 ? (myPayments[0]?.accountId ?? paidByMeAccountId.value) : '',
+        myPayments,
+        time: splitTime.value,
         comment: comment.value.trim(),
+        tagIds: [...tagIds.value],
         participants: buildParticipants()
     };
     const error = validateSharedExpense(input);
@@ -255,7 +530,11 @@ async function save(): Promise<void> {
 
     saving.value = true;
     try {
-        await friendsStore.addSharedExpense(input, userStore.currentUserDefaultCurrency);
+        if (isEditing.value && originalExpense) {
+            await friendsStore.updateSharedExpense({ ...input, id: originalExpense.id, linkedTransactionIds: originalExpense.linkedTransactionIds }, userStore.currentUserDefaultCurrency);
+        } else {
+            await friendsStore.addSharedExpense(input, userStore.currentUserDefaultCurrency);
+        }
         await accountsStore.loadAllAccounts({ force: true });
         const firstFriendId = selectedFriendIds.value[0];
         if (firstFriendId) {
@@ -272,12 +551,18 @@ async function save(): Promise<void> {
 
 async function loadData(): Promise<void> {
     friendsStore.loadFriendsData();
+    applyEditingExpense();
     await Promise.all([
         accountsStore.loadAllAccounts({ force: false }),
-        transactionCategoriesStore.loadAllCategories({ force: false })
+        transactionCategoriesStore.loadAllCategories({ force: false }),
+        transactionTagsStore.loadAllTags({ force: false })
     ]);
     if (!paidByMeAccountId.value && plainAccounts.value.length > 0) {
         paidByMeAccountId.value = plainAccounts.value[0]?.id ?? '';
+    }
+    const firstPaymentRow = myPaymentRows.value[0];
+    if (firstPaymentRow && !firstPaymentRow.accountId && paidByMeAccountId.value) {
+        firstPaymentRow.accountId = paidByMeAccountId.value;
     }
 }
 
@@ -287,6 +572,15 @@ function onPageBeforeIn(): void {
 </script>
 
 <style scoped>
+.remaining-line {
+    margin: 2px 0;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+.payment-remove-link {
+    margin-left: 8px;
+    color: var(--f7-color-red);
+}
 .exact-amount-input {
     width: 110px;
     border: none;

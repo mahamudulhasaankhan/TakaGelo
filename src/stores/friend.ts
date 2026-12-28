@@ -15,16 +15,21 @@ import {
     computeFriendBalances,
     friendToRecord,
     getMyPaid,
+    getMyPayments,
     getMyShare,
+    mergeFriendIntoExpenses,
+    roundMoney,
     recordToFriend,
     recordToSettlement,
     recordToSharedExpense,
     settlementToRecord,
     sharedExpenseToRecord,
+    checkSplitIntegrity,
     toMinorUnits,
     validateSharedExpense,
     type FriendRecord,
     type Settlement,
+    type SplitIntegrityReport,
     type SettlementDirection,
     type SharedExpense
 } from '@/lib/friends.ts';
@@ -99,6 +104,9 @@ export const useFriendsStore = defineStore('friend', () => {
         const store = getLocalStore();
         const existing = store.getAll(COLLECTIONS.accounts).find(a => a['comment'] === SPLIT_SYSTEM_ACCOUNT_COMMENT);
         if (existing && typeof existing['id'] === 'string') {
+            if (existing['hidden'] !== true) {
+                await store.put(COLLECTIONS.accounts, { ...existing, hidden: true });
+            }
             return existing['id'];
         }
         const record: JsonRecord = {
@@ -115,7 +123,7 @@ export const useFriendsStore = defineStore('friend', () => {
             balanceTime: Math.floor(Date.now() / 1000),
             comment: SPLIT_SYSTEM_ACCOUNT_COMMENT,
             displayOrder: 9999,
-            hidden: false
+            hidden: true
         };
         const stored = await store.put(COLLECTIONS.accounts, record);
         return String(stored['id']);
@@ -128,7 +136,9 @@ export const useFriendsStore = defineStore('friend', () => {
         destinationAccountId: string,
         amount: number,
         time: number,
-        comment: string
+        comment: string,
+        linkedSplitId: string,
+        tagIds?: string[]
     }): Promise<string> {
         const response = await services.addTransaction({
             type: input.type,
@@ -140,11 +150,15 @@ export const useFriendsStore = defineStore('friend', () => {
             sourceAmount: toMinorUnits(input.amount),
             destinationAmount: input.type === TransactionType.Transfer ? toMinorUnits(input.amount) : 0,
             hideAmount: false,
-            tagIds: [],
+            tagIds: input.tagIds ?? [],
             pictureIds: [],
             comment: input.comment,
+            // Extra field persisted by the local adapter record: marks the
+            // transaction as owned by the split ledger (edit/delete locked
+            // in the normal transaction UI).
+            linkedSplitId: input.linkedSplitId,
             clientSessionId: `friend-split-${newRecordId()}`
-        });
+        } as Parameters<typeof services.addTransaction>[0]);
         const result = response.data?.result as { id?: string } | undefined;
         return result?.id ?? '';
     }
@@ -154,7 +168,7 @@ export const useFriendsStore = defineStore('friend', () => {
             return;
         }
         try {
-            await services.deleteTransaction({ id });
+            await services.deleteTransaction({ id, fromFriendSplit: true } as Parameters<typeof services.deleteTransaction>[0]);
         } catch (error) {
             logger.warn(`failed to delete linked transaction ${id}: ${String(error)}`);
         }
@@ -176,40 +190,46 @@ export const useFriendsStore = defineStore('friend', () => {
         }
 
         try {
-        const systemAccountId = await ensureSplitSystemAccount(currency);
-        const walletExpenseAmount = Math.min(myPaid, myShare);
+            const systemAccountId = await ensureSplitSystemAccount(currency);
+            const walletExpenseAmount = Math.min(myPaid, myShare);
 
-        if (myPaid > 0) {
-            if (!expense.paidByMeAccountId) {
-                throw new Error('Paid-from account is required when you paid');
+            if (myPaid > 0) {
+                const myPayments = getMyPayments(expense);
+                if (myPayments.length < 1) {
+                    throw new Error('Paid-from account is required when you paid');
+                }
+                let walletExpenseRemaining = walletExpenseAmount;
+                for (const payment of myPayments) {
+                    const expenseAmount = Math.min(payment.amount, walletExpenseRemaining);
+                    walletExpenseRemaining = roundMoney(walletExpenseRemaining - expenseAmount);
+                    if (expenseAmount > 0) {
+                        linkedIds.push(await createTransaction({
+                            type: TransactionType.Expense, categoryId: expense.categoryId,
+                            sourceAccountId: payment.accountId, destinationAccountId: '0',
+                            amount: expenseAmount, time: expense.time, comment, linkedSplitId: expense.id, tagIds: expense.tagIds
+                        }));
+                    }
+                    const excess = roundMoney(payment.amount - expenseAmount);
+                    if (excess > 0) {
+                        linkedIds.push(await createTransaction({
+                            type: TransactionType.Transfer, categoryId: '',
+                            sourceAccountId: payment.accountId, destinationAccountId: systemAccountId,
+                            amount: excess, time: expense.time, comment, linkedSplitId: expense.id
+                        }));
+                    }
+                }
             }
-            if (walletExpenseAmount > 0) {
+
+            const systemExpenseAmount = myShare - walletExpenseAmount;
+            if (systemExpenseAmount > 0) {
                 linkedIds.push(await createTransaction({
                     type: TransactionType.Expense, categoryId: expense.categoryId,
-                    sourceAccountId: expense.paidByMeAccountId, destinationAccountId: '0',
-                    amount: walletExpenseAmount, time: expense.time, comment
+                    sourceAccountId: systemAccountId, destinationAccountId: '0',
+                    amount: systemExpenseAmount, time: expense.time, comment, linkedSplitId: expense.id, tagIds: expense.tagIds
                 }));
             }
-            const excess = myPaid - walletExpenseAmount;
-            if (excess > 0) {
-                linkedIds.push(await createTransaction({
-                    type: TransactionType.Transfer, categoryId: '',
-                    sourceAccountId: expense.paidByMeAccountId, destinationAccountId: systemAccountId,
-                    amount: excess, time: expense.time, comment
-                }));
-            }
-        }
 
-        const systemExpenseAmount = myShare - walletExpenseAmount;
-        if (systemExpenseAmount > 0) {
-            linkedIds.push(await createTransaction({
-                type: TransactionType.Expense, categoryId: expense.categoryId,
-                sourceAccountId: systemAccountId, destinationAccountId: '0',
-                amount: systemExpenseAmount, time: expense.time, comment
-            }));
-        }
-
-        return linkedIds.filter(id => !!id);
+            return linkedIds.filter(id => !!id);
         } catch (error) {
             // Partial failure: roll back any linked transactions already created.
             for (const txId of linkedIds) {
@@ -238,6 +258,177 @@ export const useFriendsStore = defineStore('friend', () => {
         return expense;
     }
 
+    // Edit = delete old linked transactions, book new ones, save. Any
+    // failure restores the old expense with freshly recreated transactions.
+    async function updateSharedExpense(updated: SharedExpense, currency: string): Promise<SharedExpense> {
+        const error = validateSharedExpense(updated);
+        if (error) {
+            throw new Error(error);
+        }
+        const old = sharedExpenses.value.find(e => e.id === updated.id);
+        if (!old) {
+            throw new Error('Split bill not found');
+        }
+
+        const restoreOld = async (): Promise<void> => {
+            const restoredIds = await createLinkedTransactions(old, currency).catch(() => []);
+            await getLocalStore().put(COLLECTIONS.sharedExpenses, sharedExpenseToRecord({ ...old, linkedTransactionIds: restoredIds }));
+            loadFriendsData();
+        };
+
+        for (const txId of old.linkedTransactionIds) {
+            await deleteTransactionQuietly(txId);
+        }
+
+        let newLinkedIds: string[] = [];
+        try {
+            newLinkedIds = await createLinkedTransactions(updated, currency);
+            await getLocalStore().put(COLLECTIONS.sharedExpenses, sharedExpenseToRecord({ ...updated, linkedTransactionIds: newLinkedIds }));
+        } catch (saveError) {
+            for (const txId of newLinkedIds) {
+                await deleteTransactionQuietly(txId);
+            }
+            await restoreOld();
+            throw saveError;
+        }
+
+        loadFriendsData();
+        return { ...updated, linkedTransactionIds: newLinkedIds };
+    }
+
+    function getSplitSystemAccountRecord(): JsonRecord | null {
+        return getLocalStore().getAll(COLLECTIONS.accounts).find(a => a['comment'] === SPLIT_SYSTEM_ACCOUNT_COMMENT) ?? null;
+    }
+
+    function computeSystemAccountBalanceMinor(): number | null {
+        const store = getLocalStore();
+        const systemAccount = getSplitSystemAccountRecord();
+        if (!systemAccount || typeof systemAccount['id'] !== 'string') {
+            return null;
+        }
+        const systemAccountId = systemAccount['id'];
+        let balanceMinor = Number(systemAccount['balance'] ?? 0) || 0;
+        for (const tx of store.getAll(COLLECTIONS.transactions)) {
+            if (tx['destinationAccountId'] === systemAccountId) {
+                balanceMinor += Number(tx['destinationAmount'] ?? 0) || 0;
+            }
+            if (tx['sourceAccountId'] === systemAccountId) {
+                balanceMinor -= Number(tx['sourceAmount'] ?? 0) || 0;
+            }
+        }
+        return balanceMinor;
+    }
+
+    function runIntegrityCheck(): SplitIntegrityReport {
+        const transactions = getLocalStore().getAll(COLLECTIONS.transactions).map(tx => ({
+            id: String(tx['id'] ?? ''),
+            linkedSplitId: typeof tx['linkedSplitId'] === 'string' ? tx['linkedSplitId'] : undefined
+        }));
+        const balanceMinor = computeSystemAccountBalanceMinor();
+        return checkSplitIntegrity({
+            expenses: sharedExpenses.value,
+            settlements: settlements.value,
+            transactions,
+            actualSystemBalanceMinor: balanceMinor ?? undefined
+        });
+    }
+
+    // Repair: recreate missing linked transactions for broken expenses /
+    // settlements, delete orphan split-owned transactions.
+    async function repairIntegrity(currency: string): Promise<SplitIntegrityReport> {
+        const store = getLocalStore();
+
+        // Migration: stamp linkedSplitId on older linked transactions that
+        // predate the marker, so they become locked like new ones.
+        const ownerByTxId = new Map<string, string>();
+        for (const expense of sharedExpenses.value) {
+            for (const txId of expense.linkedTransactionIds) {
+                ownerByTxId.set(txId, expense.id);
+            }
+        }
+        for (const settlement of settlements.value) {
+            if (settlement.linkedTransactionId) {
+                ownerByTxId.set(settlement.linkedTransactionId, settlement.id);
+            }
+        }
+        for (const tx of store.getAll(COLLECTIONS.transactions)) {
+            const txId = String(tx['id'] ?? '');
+            const ownerId = ownerByTxId.get(txId);
+            if (ownerId && typeof tx['linkedSplitId'] !== 'string') {
+                await store.put(COLLECTIONS.transactions, { ...tx, linkedSplitId: ownerId });
+            }
+        }
+
+        const existingTxIds = new Set(store.getAll(COLLECTIONS.transactions).map(tx => String(tx['id'] ?? '')));
+
+        for (const expense of sharedExpenses.value) {
+            const hasMissing = expense.linkedTransactionIds.some(id => id && !existingTxIds.has(id));
+            if (!hasMissing) {
+                continue;
+            }
+            for (const txId of expense.linkedTransactionIds) {
+                await deleteTransactionQuietly(txId);
+            }
+            const recreatedIds = await createLinkedTransactions(expense, currency).catch(() => [] as string[]);
+            await store.put(COLLECTIONS.sharedExpenses, sharedExpenseToRecord({ ...expense, linkedTransactionIds: recreatedIds }));
+        }
+
+        for (const settlement of settlements.value) {
+            if (!settlement.linkedTransactionId || existingTxIds.has(settlement.linkedTransactionId) || !settlement.accountId) {
+                continue;
+            }
+            const systemAccountId = await ensureSplitSystemAccount(currency);
+            const friendName = friends.value.find(f => f.id === settlement.friendId)?.name ?? 'Friend';
+            const recreatedId = await createTransaction({
+                type: TransactionType.Transfer,
+                categoryId: '',
+                sourceAccountId: settlement.direction === 'friend_paid_me' ? systemAccountId : settlement.accountId,
+                destinationAccountId: settlement.direction === 'friend_paid_me' ? settlement.accountId : systemAccountId,
+                amount: settlement.amount,
+                time: settlement.time,
+                comment: settlement.comment || `Settle with ${friendName}`,
+                linkedSplitId: settlement.id
+            }).catch(() => '');
+            await store.put(COLLECTIONS.settlements, settlementToRecord({ ...settlement, linkedTransactionId: recreatedId }));
+        }
+
+        loadFriendsData();
+        const refreshed = runIntegrityCheck();
+        for (const orphanId of refreshed.orphanLinkedTransactionIds) {
+            await deleteTransactionQuietly(orphanId);
+        }
+        loadFriendsData();
+        return runIntegrityCheck();
+    }
+
+    // Merge duplicate friend (source) into target: expenses/settlements are
+    // remapped, duplicate archived. No transactions need rewriting because
+    // expense-level booking does not depend on which friend it was.
+    async function mergeFriends(targetId: string, sourceId: string): Promise<void> {
+        if (targetId === sourceId) {
+            return;
+        }
+        const store = getLocalStore();
+        const mergedExpenses = mergeFriendIntoExpenses(sharedExpenses.value, sourceId, targetId);
+        for (let i = 0; i < mergedExpenses.length; i++) {
+            const merged = mergedExpenses[i];
+            const original = sharedExpenses.value[i];
+            if (merged && original && merged !== original) {
+                await store.put(COLLECTIONS.sharedExpenses, sharedExpenseToRecord(merged));
+            }
+        }
+        for (const settlement of settlements.value) {
+            if (settlement.friendId === sourceId) {
+                await store.put(COLLECTIONS.settlements, settlementToRecord({ ...settlement, friendId: targetId }));
+            }
+        }
+        const source = store.get(COLLECTIONS.friends, sourceId);
+        if (source) {
+            await store.put(COLLECTIONS.friends, { ...source, archived: true });
+        }
+        loadFriendsData();
+    }
+
     async function deleteSharedExpense(expenseId: string): Promise<void> {
         const expense = sharedExpenses.value.find(e => e.id === expenseId);
         if (expense) {
@@ -260,6 +451,7 @@ export const useFriendsStore = defineStore('friend', () => {
         if (!(input.amount > 0)) {
             throw new Error('Amount must be greater than 0');
         }
+        const settlementId = newRecordId();
         let linkedTransactionId = '';
         if (input.accountId) {
             const systemAccountId = await ensureSplitSystemAccount(currency);
@@ -271,10 +463,11 @@ export const useFriendsStore = defineStore('friend', () => {
                 destinationAccountId: input.direction === 'friend_paid_me' ? input.accountId : systemAccountId,
                 amount: input.amount,
                 time: input.time,
-                comment: input.comment || `Settle with ${friendName}`
+                comment: input.comment || `Settle with ${friendName}`,
+                linkedSplitId: settlementId
             });
         }
-        const settlement: Settlement = { ...input, id: newRecordId(), linkedTransactionId };
+        const settlement: Settlement = { ...input, id: settlementId, linkedTransactionId };
         try {
             await getLocalStore().put(COLLECTIONS.settlements, settlementToRecord(settlement));
         } catch (putError) {
@@ -314,6 +507,10 @@ export const useFriendsStore = defineStore('friend', () => {
         updateFriend,
         archiveOrDeleteFriend,
         addSharedExpense,
+        updateSharedExpense,
+        mergeFriends,
+        runIntegrityCheck,
+        repairIntegrity,
         deleteSharedExpense,
         addSettlement,
         deleteSettlement,

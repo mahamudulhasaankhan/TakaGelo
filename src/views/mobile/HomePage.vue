@@ -4,6 +4,18 @@
             <f7-nav-title :title="tt('global.app.title')"></f7-nav-title>
         </f7-navbar>
 
+        <f7-block v-if="friendsStore.loaded && (friendsStore.totalReceivable > 0 || friendsStore.totalPayable > 0)">
+            <f7-card class="split-summary-card" outline @click="props.f7router.navigate('/friend/list')">
+                <f7-card-content>
+                    <div class="split-summary-row">
+                        <span>{{ tt('Friends & Splits') }}</span>
+                        <span class="text-income">{{ tt('Total Receivable') }}: {{ formatSplitAmount(friendsStore.totalReceivable) }}</span>
+                        <span class="text-expense">{{ tt('Total Payable') }}: {{ formatSplitAmount(friendsStore.totalPayable) }}</span>
+                    </div>
+                </f7-card-content>
+            </f7-card>
+        </f7-block>
+
         <overview-dashboard :layout="layout" :loading="loading" @navigate="onNavigate" />
 
         <f7-toolbar tabbar icons bottom class="main-tabbar">
@@ -123,6 +135,9 @@ import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import { useTransactionTemplatesStore } from '@/stores/transactionTemplate.ts';
+import { useFriendsStore } from '@/stores/friend.ts';
+import { parseBigDecimal } from '@/lib/numeral.ts';
+import { toMinorUnits } from '@/lib/friends.ts';
 import { useOverviewStore } from '@/stores/overview.ts';
 
 import type { PartialRecord } from '@/core/base.ts';
@@ -165,7 +180,7 @@ const props = defineProps<{
     f7router: Router.Router;
 }>();
 
-const { tt } = useI18n();
+const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
 const { showToast } = useI18nUIComponents();
 
 const settingsStore = useSettingsStore();
@@ -173,6 +188,11 @@ const accountsStore = useAccountsStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
 const transactionTemplatesStore = useTransactionTemplatesStore();
 const overviewStore = useOverviewStore();
+const friendsStore = useFriendsStore();
+
+function formatSplitAmount(amount: number): string {
+    return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(amount)));
+}
 
 const aiImageRecognitionSheet = useTemplateRef<AIImageRecognitionSheetType>('aiImageRecognitionSheet');
 
@@ -235,6 +255,8 @@ function init(): void {
 
     if (isUserLogined() && isUserUnlocked()) {
         loading.value = true;
+
+        friendsStore.loadFriendsData();
 
         const promises: Promise<unknown>[] = [
             getShareCacheImageBlob(),
@@ -476,6 +498,17 @@ init();
 </script>
 
 <style>
+.split-summary-card {
+    cursor: pointer;
+}
+
+.split-summary-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-weight: 600;
+}
+
 .home-summary-card {
     background-color: var(--f7-color-yellow);
 }

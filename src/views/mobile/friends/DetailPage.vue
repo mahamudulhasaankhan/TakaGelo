@@ -33,6 +33,7 @@
                 </template>
                 <template #footer>
                     <span>{{ formatDate(entry.time) }} · {{ tt('Balance') }}: {{ formatAmount(entry.runningBalance) }}</span>
+                    <f7-link v-if="entry.kind === 'expense'" class="edit-link" @click="editExpense(entry.id)">{{ tt('Edit') }}</f7-link>
                     <f7-link class="delete-link" @click="removeEntry(entry)">{{ tt('Delete') }}</f7-link>
                 </template>
             </f7-list-item>
@@ -81,6 +82,8 @@ import { AccountType } from '@/core/account.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import {
     ME_PARTICIPANT_ID,
+    SPLIT_SYSTEM_ACCOUNT_COMMENT,
+    getMyPayments,
     toMinorUnits,
     type SettlementDirection
 } from '@/lib/friends.ts';
@@ -104,7 +107,7 @@ const balanceTitle = computed<string>(() => balance.value > 0 ? tt('Will receive
 
 const plainAccounts = computed(() => {
     const accounts = accountsStore.allPlainAccounts?.length ? accountsStore.allPlainAccounts : accountsStore.allAccounts;
-    return accounts.filter(a => a.type === AccountType.SingleAccount.type);
+    return accounts.filter(a => a.type === AccountType.SingleAccount.type && a.comment !== SPLIT_SYSTEM_ACCOUNT_COMMENT);
 });
 
 interface TimelineEntry {
@@ -127,12 +130,18 @@ const timeline = computed<TimelineEntry[]>(() => {
             continue;
         }
         const myEntry = expense.participants.find(p => p.participantId === ME_PARTICIPANT_ID);
+        const myPaymentNames = getMyPayments(expense)
+            .map(p => accountsStore.allAccountsMap[p.accountId]?.name)
+            .filter((name): name is string => !!name);
+        const paidFromText = myPaymentNames.length > 0
+            ? ` · ${tt('Paid From Account')}: ${myPaymentNames.join(', ')}`
+            : '';
         entries.push({
             key: `expense-${expense.id}`,
             kind: 'expense',
             id: expense.id,
             title: expense.title || tt('Split Bill'),
-            subtitle: `${tt('Their share')}: ${formatAmount(participant.shareAmount)} · ${tt('They paid')}: ${formatAmount(participant.paidAmount)} · ${tt('Your share')}: ${formatAmount(myEntry?.shareAmount ?? 0)}`,
+            subtitle: `${tt('Their share')}: ${formatAmount(participant.shareAmount)} · ${tt('They paid')}: ${formatAmount(participant.paidAmount)} · ${tt('Your share')}: ${formatAmount(myEntry?.shareAmount ?? 0)}${paidFromText}`,
             delta: participant.shareAmount - participant.paidAmount,
             time: expense.time
         });
@@ -147,7 +156,9 @@ const timeline = computed<TimelineEntry[]>(() => {
             kind: 'settlement',
             id: settlement.id,
             title: settlement.direction === 'friend_paid_me' ? tt('Settlement received') : tt('Settlement paid'),
-            subtitle: settlement.comment || tt('Settle Up'),
+            subtitle: settlement.accountId
+                ? `${settlement.comment || tt('Settle Up')} · ${accountsStore.allAccountsMap[settlement.accountId]?.name ?? ''}`
+                : (settlement.comment || tt('Settle Up')),
             delta: settlement.direction === 'friend_paid_me' ? -settlement.amount : settlement.amount,
             time: settlement.time
         });
@@ -187,6 +198,10 @@ function openSettleSheet(): void {
     showSettleSheet.value = true;
 }
 
+function editExpense(expenseId: string): void {
+    props.f7router.navigate(`/friend/split/add?id=${expenseId}`);
+}
+
 async function saveSettlement(): Promise<void> {
     if (savingSettle.value) {
         return;
@@ -196,6 +211,20 @@ async function saveSettlement(): Promise<void> {
         showToast(tt('Amount must be greater than 0'));
         return;
     }
+
+    const exceedsBalance = amount > Math.abs(balance.value);
+    const wrongDirection = (balance.value > 0 && settleDirection.value === 'i_paid_friend')
+        || (balance.value < 0 && settleDirection.value === 'friend_paid_me');
+    if (exceedsBalance || wrongDirection) {
+        showConfirm(tt('Settlement amount is more than the current balance. Continue as advance payment?'), () => {
+            void persistSettlement(amount);
+        });
+        return;
+    }
+    await persistSettlement(amount);
+}
+
+async function persistSettlement(amount: number): Promise<void> {
     savingSettle.value = true;
     try {
         await friendsStore.addSettlement({
@@ -251,6 +280,9 @@ function onPageBeforeIn(): void {
 .delete-link {
     margin-left: 8px;
     color: var(--f7-color-red);
+}
+.edit-link {
+    margin-left: 8px;
 }
 .sheet-action {
     flex: 0 0 72px;

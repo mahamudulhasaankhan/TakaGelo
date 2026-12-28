@@ -40,6 +40,7 @@ import {
     nextDisplayOrder as nextDisplayOrderFor,
     transactionOutput as transactionOutputRecord
 } from './adapterOutputs.ts';
+import { SPLIT_SYSTEM_ACCOUNT_COMMENT } from '../friends.ts';
 
 export { COLLECTIONS, LOCAL_TOKEN } from './adapterHelpers.ts';
 
@@ -416,6 +417,24 @@ class LocalApi {
         return next;
     }
 
+    // Split-bill linked transactions are owned by the friends ledger. They
+    // must not be edited/deleted/moved from the normal transaction UI, or
+    // wallet balances desync from split balances. The friends store passes
+    // `fromFriendSplit: true` when it legitimately rewrites them.
+    private isSplitLinked(tx: JsonRecord | null): boolean {
+        return !!tx && typeof tx['linkedSplitId'] === 'string' && tx['linkedSplitId'] !== '';
+    }
+
+    private isSplitSystemAccount(account: JsonRecord | null): boolean {
+        return !!account && account['comment'] === SPLIT_SYSTEM_ACCOUNT_COMMENT;
+    }
+
+    private assertTransactionEditable(tx: JsonRecord | null, body: JsonRecord): void {
+        if (this.isSplitLinked(tx) && body['fromFriendSplit'] !== true) {
+            throw new Error('This transaction belongs to a split bill. Edit it from Friends & Splits instead.');
+        }
+    }
+
     private async createTransactionRecord(body: JsonRecord): Promise<JsonRecord> {
         const type = num(body['type']);
         const categoryId = str(body['categoryId']);
@@ -667,6 +686,10 @@ class LocalApi {
                     return null;
                 }
 
+                if (this.isSplitSystemAccount(existing)) {
+                    throw new Error('The Friend Split system account cannot be modified.');
+                }
+
                 const updated = await this.store.put(COLLECTIONS.accounts, {
                     ...existing,
                     ...body,
@@ -677,6 +700,17 @@ class LocalApi {
 
             if (path === 'v1/accounts/delete.json' || path === 'v1/accounts/sub_account/delete.json') {
                 const accountId = str(body['id']);
+
+                if (this.isSplitSystemAccount(this.store.get(COLLECTIONS.accounts, accountId))) {
+                    throw new Error('The Friend Split system account cannot be deleted.');
+                }
+
+                const linkedTx = this.store.getAll(COLLECTIONS.transactions)
+                    .find(tx => this.isSplitLinked(tx) && (tx['sourceAccountId'] === accountId || tx['destinationAccountId'] === accountId));
+                if (linkedTx) {
+                    throw new Error('This account is used by a split bill. Delete the split from Friends & Splits first.');
+                }
+
                 await this.store.remove(COLLECTIONS.accounts, accountId);
 
                 // Remove transactions tied to the deleted account so they
@@ -692,6 +726,10 @@ class LocalApi {
 
             if (path === 'v1/accounts/hide.json') {
                 const existing = this.store.get(COLLECTIONS.accounts, str(body['id']));
+
+                if (this.isSplitSystemAccount(existing) && body['hidden'] !== true) {
+                    throw new Error('The Friend Split system account cannot be shown.');
+                }
 
                 if (existing) {
                     await this.store.put(COLLECTIONS.accounts, { ...existing, hidden: body['hidden'] === true });
@@ -787,6 +825,13 @@ class LocalApi {
 
             if (path === 'v1/transaction/categories/delete.json') {
                 const categoryId = str(body['id']);
+
+                const linkedTx = this.store.getAll(COLLECTIONS.transactions)
+                    .find(tx => this.isSplitLinked(tx) && tx['categoryId'] === categoryId);
+                if (linkedTx) {
+                    throw new Error('This category is used by a split bill. Delete the split from Friends & Splits first.');
+                }
+
                 await this.store.remove(COLLECTIONS.categories, categoryId);
 
                 // Detach the category from transactions instead of leaving
@@ -1014,6 +1059,8 @@ class LocalApi {
                     return null;
                 }
 
+                this.assertTransactionEditable(existing, body);
+
                 const type = num(body['type'], num(existing['type']));
                 const updated = await this.store.put(COLLECTIONS.transactions, {
                     ...existing,
@@ -1025,12 +1072,17 @@ class LocalApi {
             }
 
             if (path === 'v1/transactions/delete.json') {
+                this.assertTransactionEditable(this.store.get(COLLECTIONS.transactions, str(body['id'])), body);
                 await this.store.remove(COLLECTIONS.transactions, str(body['id']));
                 return true;
             }
 
             if (path === 'v1/transactions/batch_delete.json') {
                 const ids = Array.isArray(body['ids']) ? body['ids'] as string[] : [];
+
+                for (const id of ids) {
+                    this.assertTransactionEditable(this.store.get(COLLECTIONS.transactions, id), body);
+                }
 
                 for (const id of ids) {
                     await this.store.remove(COLLECTIONS.transactions, id);
@@ -1045,7 +1097,7 @@ class LocalApi {
                 for (const id of ids) {
                     const existing = this.store.get(COLLECTIONS.transactions, id);
 
-                    if (!existing) {
+                    if (!existing || this.isSplitLinked(existing)) {
                         continue;
                     }
 
@@ -1071,6 +1123,9 @@ class LocalApi {
 
             if (path === 'v1/transactions/move/all.json') {
                 for (const tx of this.store.getAll(COLLECTIONS.transactions)) {
+                    if (this.isSplitLinked(tx)) {
+                        continue;
+                    }
                     if (tx['sourceAccountId'] === str(body['fromAccountId'])) {
                         await this.store.put(COLLECTIONS.transactions, { ...tx, sourceAccountId: str(body['toAccountId']) });
                     }

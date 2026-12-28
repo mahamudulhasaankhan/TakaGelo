@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
     ME_PARTICIPANT_ID,
+    checkSplitIntegrity,
+    computeExpectedSystemBalance,
     computeFriendBalances,
+    getMyPayments,
+    mergeFriendIntoExpenses,
     equalShares,
     toMinorUnits,
     validateSharedExpense,
@@ -17,8 +21,10 @@ function expense(overrides: Partial<SharedExpense>): SharedExpense {
         totalAmount: 1000,
         categoryId: 'food',
         paidByMeAccountId: 'acc1',
+        myPayments: [],
         time: 1700000000,
         comment: '',
+        tagIds: [],
         participants: [
             { participantId: ME_PARTICIPANT_ID, shareAmount: 500, paidAmount: 1000 },
             { participantId: 'rahim', shareAmount: 500, paidAmount: 0 }
@@ -82,6 +88,89 @@ describe('computeFriendBalances', () => {
         const balances = computeFriendBalances([bill], []);
         expect(balances['rahim']).toBe(-200);
         expect(balances['karim']).toBe(300);
+    });
+});
+
+describe('checkSplitIntegrity', () => {
+    it('reports balanced when linked transactions exist and system balance matches', () => {
+        const linked = expense({ linkedTransactionIds: ['tx1', 'tx2'] });
+        const report = checkSplitIntegrity({
+            expenses: [linked],
+            settlements: [],
+            transactions: [{ id: 'tx1', linkedSplitId: 'e1' }, { id: 'tx2', linkedSplitId: 'e1' }],
+            actualSystemBalanceMinor: 50000
+        });
+        expect(report.balanced).toBe(true);
+        expect(report.missingLinkedTransactionIds).toEqual([]);
+        expect(report.orphanLinkedTransactionIds).toEqual([]);
+    });
+
+    it('detects missing and orphan linked transactions', () => {
+        const linked = expense({ linkedTransactionIds: ['tx1', 'txMissing'] });
+        const report = checkSplitIntegrity({
+            expenses: [linked],
+            settlements: [],
+            transactions: [{ id: 'tx1', linkedSplitId: 'e1' }, { id: 'txOrphan', linkedSplitId: 'gone' }]
+        });
+        expect(report.missingLinkedTransactionIds).toEqual(['txMissing']);
+        expect(report.orphanLinkedTransactionIds).toEqual(['txOrphan']);
+        expect(report.balanced).toBe(false);
+    });
+
+    it('expected system balance nets paid vs share and account settlements', () => {
+        expect(computeExpectedSystemBalance([expense({})], [])).toBe(500);
+
+        const settleIn: Settlement = {
+            id: 's1', friendId: 'rahim', amount: 200, direction: 'friend_paid_me',
+            accountId: 'acc1', time: 1700000100, comment: '', linkedTransactionId: 'txS'
+        };
+        expect(computeExpectedSystemBalance([expense({})], [settleIn])).toBe(300);
+
+        const cashOnly: Settlement = { ...settleIn, accountId: '' };
+        expect(computeExpectedSystemBalance([expense({})], [cashOnly])).toBe(500);
+    });
+});
+
+describe('myPayments + merge', () => {
+    it('getMyPayments falls back to legacy paidByMeAccountId and prefers explicit payments', () => {
+        expect(getMyPayments(expense({}))).toEqual([{ accountId: 'acc1', amount: 1000 }]);
+        const multi = expense({ myPayments: [{ accountId: 'acc1', amount: 400 }, { accountId: 'acc2', amount: 600 }] });
+        expect(getMyPayments(multi)).toHaveLength(2);
+        expect(validateSharedExpense(multi)).toBeUndefined();
+    });
+
+    it('validate rejects payment accounts that do not sum to my paid amount', () => {
+        const bad = expense({ myPayments: [{ accountId: 'acc1', amount: 300 }] });
+        expect(validateSharedExpense(bad)).toBeTruthy();
+    });
+
+    it('merge combines a duplicate friend into the target participant', () => {
+        const rahim2 = expense({
+            id: 'e2',
+            totalAmount: 400,
+            participants: [
+                { participantId: ME_PARTICIPANT_ID, shareAmount: 200, paidAmount: 0 },
+                { participantId: 'rahim2', shareAmount: 200, paidAmount: 400 }
+            ]
+        });
+        const merged = mergeFriendIntoExpenses([expense({}), rahim2], 'rahim2', 'rahim');
+        expect(merged[0]).toEqual(expense({}));
+        expect(merged[1]?.participants).toEqual([
+            { participantId: ME_PARTICIPANT_ID, shareAmount: 200, paidAmount: 0 },
+            { participantId: 'rahim', shareAmount: 200, paidAmount: 400 }
+        ]);
+        expect(computeFriendBalances(merged, [])['rahim']).toBe(300);
+    });
+
+    it('integrity flags unmarked linked transactions', () => {
+        const linked = expense({ linkedTransactionIds: ['txOld'] });
+        const report = checkSplitIntegrity({
+            expenses: [linked],
+            settlements: [],
+            transactions: [{ id: 'txOld' }]
+        });
+        expect(report.unmarkedLinkedTransactionIds).toEqual(['txOld']);
+        expect(report.balanced).toBe(false);
     });
 });
 

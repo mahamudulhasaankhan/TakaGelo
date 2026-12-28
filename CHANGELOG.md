@@ -1,5 +1,12 @@
 # TakaGelo Changelog
 
+## v1.2.58
+- Upgraded Split Bill page (`SplitAddPage.vue`) to match the native transaction editor UI with number pad sheet, icon-based category/account pickers, date/time picker, tags selector, multi-account payments (`myPayments`), and edit mode
+- Protected split-linked transactions with `linkedSplitId`, hid/locked the `Friend Split` system account, prevented editing split transactions in `transactions/EditPage.vue` with a warning banner, and blocked deleting referenced accounts/categories
+- Added Friend Split integrity check & one-tap repair (missing/orphan/legacy unmarked transactions and system account balance drift) and duplicate friend merge in `ListPage.vue`
+- Added receivable/payable summary card on Home and showed payment account names, Edit action, and advance-payment confirmation on `DetailPage.vue`
+- Updated all 28 locale files and expanded unit tests in `friends.test.ts` and `local.test.ts`
+
 ## v1.2.57
 - Added Friends & Split Bills ledger (`friends`, `sharedExpenses`, `settlements` local collections with Google Drive sync support)
 - Added Split Bill shortcut to the Home `+` button long-press menu and Friends & Splits entry in Settings
