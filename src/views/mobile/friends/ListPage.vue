@@ -30,13 +30,21 @@
         </f7-block>
 
         <f7-block-title>{{ tt('Friends') }}</f7-block-title>
-        <f7-list strong inset dividers class="slim-list" v-if="visibleFriends.length > 0">
+        <f7-segmented strong round class="margin-horizontal margin-bottom-half" v-if="visibleFriends.length > 0">
+            <f7-button :active="filterMode === 'all'" @click="filterMode = 'all'">{{ tt('All') }}</f7-button>
+            <f7-button :active="filterMode === 'receivable'" @click="filterMode = 'receivable'">{{ tt('Receivable') }}</f7-button>
+            <f7-button :active="filterMode === 'payable'" @click="filterMode = 'payable'">{{ tt('Payable') }}</f7-button>
+        </f7-segmented>
+        <f7-list strong inset dividers class="slim-list margin-bottom-half" v-if="visibleFriends.length > 0">
+            <f7-list-input type="search" :placeholder="tt('Search friends')" v-model:value="searchText" clear-button></f7-list-input>
+        </f7-list>
+        <f7-list strong inset dividers class="slim-list" v-if="displayFriends.length > 0">
             <f7-list-item
                 swipeout
                 link="#"
                 no-chevron
                 :key="friend.id"
-                v-for="friend in visibleFriends"
+                v-for="friend in displayFriends"
                 @click="onFriendTap(friend.id)"
             >
                 <template #media>
@@ -55,6 +63,9 @@
                 </f7-swipeout-actions>
             </f7-list-item>
         </f7-list>
+        <f7-block v-else-if="searchText.trim()">
+            <p>{{ tt('No friends found') }}</p>
+        </f7-block>
         <f7-block v-else-if="!friendsStore.loaded">
             <f7-preloader></f7-preloader>
         </f7-block>
@@ -133,6 +144,28 @@ const mergeSelectedIds = ref<string[]>([]);
 const merging = ref<boolean>(false);
 
 const visibleFriends = computed<FriendRecord[]>(() => friendsStore.friends.filter(f => !f.archived));
+
+const searchText = ref<string>('');
+const filterMode = ref<'all' | 'receivable' | 'payable'>('all');
+
+const filteredFriends = computed<FriendRecord[]>(() => {
+    const query = searchText.value.trim().toLowerCase();
+    if (!query) {
+        return visibleFriends.value;
+    }
+    return visibleFriends.value.filter(friend =>
+        friend.name.toLowerCase().includes(query) || friend.phone.toLowerCase().includes(query));
+});
+
+const displayFriends = computed<FriendRecord[]>(() => {
+    if (filterMode.value === 'all') {
+        return filteredFriends.value;
+    }
+    return filteredFriends.value.filter(friend => {
+        const balance = balanceOf(friend.id);
+        return filterMode.value === 'receivable' ? balance > 0 : balance < 0;
+    });
+});
 
 function formatAmount(amount: number): string {
     return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(amount)));

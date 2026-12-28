@@ -1,5 +1,5 @@
 <template>
-    <f7-list strong inset dividers class="overview-transaction-list no-margin-top margin-bottom">
+    <f7-list strong inset dividers class="overview-transaction-list no-margin-top margin-bottom" v-if="loading || editing || !hideWhenEmpty || hasBalance">
         <f7-list-item group-title v-if="showTitle">
             <small>{{ title || tt('Friends & Splits') }}</small>
         </f7-list-item>
@@ -18,6 +18,7 @@
                         <small class="text-color-gray">{{ tt('Total Payable') }}</small>
                         <div class="split-widget-amount text-expense">{{ formatAmount(friendsStore.totalPayable) }}</div>
                     </div>
+                    <f7-button v-if="!editing" small fill icon-f7="plus" class="split-widget-add-button" @click.stop="openNewSplit">{{ tt('New Split Bill') }}</f7-button>
                 </div>
             </template>
         </f7-list-item>
@@ -25,7 +26,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, watch } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useFriendsStore } from '@/stores/friend.ts';
@@ -38,7 +39,10 @@ const props = defineProps<{
     title?: string;
     showTitle: boolean;
     editing?: boolean;
+    hideWhenEmpty?: boolean;
 }>();
+
+const hasBalance = computed<boolean>(() => friendsStore.totalReceivable > 0 || friendsStore.totalPayable > 0);
 
 const emit = defineEmits<{
     (e: 'navigate', type: MobileOverviewWidgetNavigationType, path?: string): void;
@@ -49,6 +53,13 @@ const friendsStore = useFriendsStore();
 
 function formatAmount(amount: number): string {
     return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(amount)));
+}
+
+function openNewSplit(): void {
+    if (props.loading || props.editing) {
+        return;
+    }
+    emit('navigate', MobileOverviewWidgetNavigationType.Url, '/friend/split/add');
 }
 
 function openFriendsPage(): void {
@@ -77,6 +88,11 @@ watch(() => props.loading, (newValue, oldValue) => {
 <style scoped>
 .split-widget-col {
     min-width: 0;
+}
+
+.split-widget-add-button {
+    flex-shrink: 0;
+    margin-inline-start: 8px;
 }
 
 .split-widget-amount {

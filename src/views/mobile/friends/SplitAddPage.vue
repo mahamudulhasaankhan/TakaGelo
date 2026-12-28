@@ -4,7 +4,7 @@
             <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="isEditing ? tt('Edit Split Bill') : tt('New Split Bill')"></f7-nav-title>
             <f7-nav-right>
-                <f7-link icon-f7="checkmark_alt" :class="{ disabled: !canSave }" :aria-label="tt('Save')" @click="save"></f7-link>
+                <f7-link icon-f7="checkmark_alt" :class="{ disabled: !canSave }" :aria-label="tt('Save')" @click="trySave"></f7-link>
             </f7-nav-right>
         </f7-navbar>
 
@@ -266,7 +266,11 @@
         </f7-block>
 
         <f7-block>
-            <f7-button fill raised :class="{ disabled: !canSave }" @click="save">{{ tt('Save Split Bill') }}</f7-button>
+            <f7-button fill raised :class="{ disabled: !canSave }" @click="trySave">{{ tt('Save Split Bill') }}</f7-button>
+            <div class="save-block-box" v-if="!canSave && saveBlockReasons.length > 0">
+                <span class="save-block-label">{{ tt('Save disabled') }}:</span>
+                <span class="save-block-text">{{ saveBlockReasons.join(' · ') }}</span>
+            </div>
             <p class="text-color-gray" style="font-size: 12px">
                 {{ tt('Only your own share is booked as expense from your account. If a friend paid, your share is booked against your split balance.') }}
             </p>
@@ -340,6 +344,39 @@ const manualPaidTexts = ref<Record<string, string>>({});
 const showQuickAdd = ref<boolean>(false);
 const saving = ref<boolean>(false);
 
+const LAST_SPLIT_ACCOUNT_KEY = 'takagelo_last_split_account_id';
+
+function readLastSplitAccountId(): string | null {
+    try {
+        return localStorage.getItem(LAST_SPLIT_ACCOUNT_KEY);
+    } catch {
+        return null;
+    }
+}
+
+function writeLastSplitAccountId(accountId: string): void {
+    try {
+        localStorage.setItem(LAST_SPLIT_ACCOUNT_KEY, accountId);
+    } catch {
+        // ignore storage errors
+    }
+}
+
+function triggerHaptic(pattern: number | number[] = 15): void {
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate(pattern);
+    }
+}
+
+function trySave(): void {
+    triggerHaptic();
+    if (canSave.value) {
+        void save();
+    } else {
+        triggerHaptic([10, 40, 10]);
+    }
+}
+
 const showAmountSheet = ref<boolean>(false);
 const showCategorySheet = ref<boolean>(false);
 const showDateTimeSheet = ref<boolean>(false);
@@ -405,6 +442,9 @@ function onPaymentAccountSelected(value: string | number): void {
     const row = myPaymentRows.value[activePaymentIndex.value];
     if (row) {
         row.accountId = String(value ?? '');
+        if (row.accountId) {
+            writeLastSplitAccountId(row.accountId);
+        }
     }
 }
 
@@ -551,6 +591,39 @@ const canSave = computed<boolean>(() => {
         return payments.length > 0 && payments.every(p => !!p.accountId) && myPaymentsRemaining.value === 0;
     }
     return true;
+});
+
+// Clean explanation of why Save is still disabled, so the user instantly sees
+// which field is still missing instead of guessing.
+const saveBlockReasons = computed<string[]>(() => {
+    const reasons: string[] = [];
+    if (canSave.value) {
+        return reasons;
+    }
+    if (selectedFriendIds.value.length < 1) {
+        reasons.push(tt('Select a friend'));
+    }
+    if (!(parsedTotal.value > 0)) {
+        reasons.push(tt('Enter total amount'));
+    }
+    if (!categoryId.value) {
+        reasons.push(tt('Select a category'));
+    }
+    if (shareRemaining.value !== 0) {
+        reasons.push(`${tt('Share remaining')}: ${formatAmount(shareRemaining.value)}`);
+    }
+    if (paidRemaining.value !== 0) {
+        reasons.push(`${tt('Paid remaining')}: ${formatAmount(paidRemaining.value)}`);
+    }
+    if (myPaidAmount.value > 0) {
+        const payments = buildMyPayments();
+        if (payments.length === 0 || !payments.every(p => !!p.accountId)) {
+            reasons.push(tt('Select account for payment'));
+        } else if (myPaymentsRemaining.value !== 0) {
+            reasons.push(`${tt('Paid remaining')}: ${formatAmount(myPaymentsRemaining.value)}`);
+        }
+    }
+    return reasons;
 });
 
 const splitPreview = computed(() => buildSplitPreview(buildParticipants(), buildMyPayments()));
@@ -749,6 +822,11 @@ async function save(): Promise<void> {
             await friendsStore.addSharedExpense(input, userStore.currentUserDefaultCurrency);
         }
         await accountsStore.loadAllAccounts({ force: true });
+        const firstPaymentAccount = input.paidByMeAccountId;
+        if (firstPaymentAccount) {
+            writeLastSplitAccountId(firstPaymentAccount);
+        }
+        showToast(isEditing.value ? tt('Split bill updated') : tt('Split bill saved'));
         const firstFriendId = selectedFriendIds.value[0];
         if (firstFriendId) {
             props.f7router.navigate(`/friend/detail?id=${firstFriendId}`);
@@ -832,8 +910,9 @@ async function loadData(): Promise<void> {
         transactionCategoriesStore.loadAllCategories({ force: false }),
         transactionTagsStore.loadAllTags({ force: false })
     ]);
+    const lastAccountId = readLastSplitAccountId();
     if (!paidByMeAccountId.value && plainAccounts.value.length > 0) {
-        paidByMeAccountId.value = plainAccounts.value[0]?.id ?? '';
+        paidByMeAccountId.value = lastAccountId ?? plainAccounts.value[0]?.id ?? '';
     }
     const firstPaymentRow = myPaymentRows.value[0];
     if (firstPaymentRow && !firstPaymentRow.accountId && paidByMeAccountId.value) {
@@ -895,4 +974,24 @@ function onPageAfterIn(): void {
     font-variant-numeric: tabular-nums;
     color: inherit;
 }
+
+        .save-block-box {
+            margin: 8px 0 0;
+            padding: 8px 10px;
+            background: rgba(255, 152, 0, 0.1);
+            border-left: 3px solid var(--f7-color-orange, #ff9800);
+            border-radius: 6px;
+            font-size: 12px;
+            display: flex;
+            gap: 6px;
+            align-items: flex-start;
+        }
+        .save-block-label {
+            color: var(--f7-color-orange, #ff9800);
+            font-weight: 600;
+        }
+        .save-block-text {
+            color: inherit;
+            flex: 1;
+        }
 </style>

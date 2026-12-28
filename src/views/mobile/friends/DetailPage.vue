@@ -25,6 +25,7 @@
                     <f7-button fill raised color="gray" icon-f7="square_arrow_up" @click="shareReminder">{{ tt('Share Reminder') }}</f7-button>
                 </f7-col>
             </f7-row>
+            <f7-button raised color="gray" class="margin-top-half" icon-f7="doc_text" @click="shareStatement">{{ tt('Share Statement') }}</f7-button>
             <p class="text-align-center margin-top-half">
                 <f7-link @click="editPaymentInfo">{{ tt('My Payment Info') }}</f7-link>
             </p>
@@ -32,7 +33,7 @@
 
         <f7-block-title>{{ tt('History') }}</f7-block-title>
         <f7-list strong inset dividers class="slim-list" v-if="timeline.length > 0">
-            <f7-list-item v-for="entry in timeline" :key="entry.key">
+            <f7-list-item v-for="entry in timeline" :key="entry.key" swipeout>
                 <template #title>
                     <span>{{ entry.title }}</span>
                     <span class="entry-delta" :class="entry.delta >= 0 ? 'text-income' : 'text-expense'">
@@ -44,9 +45,11 @@
                 </template>
                 <template #footer>
                     <span>{{ formatDate(entry.time) }} · {{ tt('Balance') }}: {{ formatAmount(entry.runningBalance) }}</span>
-                    <f7-link v-if="entry.kind === 'expense'" class="edit-link" @click="editExpense(entry.id)">{{ tt('Edit') }}</f7-link>
-                    <f7-link class="delete-link" @click="removeEntry(entry)">{{ tt('Delete') }}</f7-link>
                 </template>
+                <f7-swipeout-actions right>
+                    <f7-swipeout-button v-if="entry.kind === 'expense'" color="orange" close @click="editExpense(entry.id)">{{ tt('Edit') }}</f7-swipeout-button>
+                    <f7-swipeout-button color="red" close @click="removeEntry(entry)">{{ tt('Delete') }}</f7-swipeout-button>
+                </f7-swipeout-actions>
             </f7-list-item>
         </f7-list>
         <f7-block v-else>
@@ -254,6 +257,10 @@ async function shareReminder(): Promise<void> {
         paymentInfo: friendsStore.loadMyPaymentInfo()
     });
 
+    await shareText(message);
+}
+
+async function shareText(message: string): Promise<void> {
     if (typeof navigator !== 'undefined' && 'share' in navigator) {
         try {
             await navigator.share({ text: message });
@@ -265,6 +272,28 @@ async function shareReminder(): Promise<void> {
     if (await copyText(message)) {
         showToast(tt('Copied to clipboard'));
     }
+}
+
+async function shareStatement(): Promise<void> {
+    const lines: string[] = [];
+    lines.push(`${friendName.value} — ${tt('Friends & Splits')}`);
+    lines.push(balance.value > 0
+        ? `${tt('Will receive')}: ${formatAmount(balance.value)}`
+        : balance.value < 0
+            ? `${tt('Will pay')}: ${formatAmount(-balance.value)}`
+            : `${tt('Settled')}`);
+    lines.push('');
+    const chronological = [...timeline.value].reverse();
+    for (const entry of chronological) {
+        const signed = entry.delta >= 0 ? `+${formatAmount(entry.delta)}` : `-${formatAmount(Math.abs(entry.delta))}`;
+        lines.push(`${formatDate(entry.time)} | ${entry.title} | ${signed} | ${tt('Balance')}: ${formatAmount(entry.runningBalance)}`);
+    }
+    const paymentInfo = friendsStore.loadMyPaymentInfo();
+    if (paymentInfo) {
+        lines.push('');
+        lines.push(paymentInfo);
+    }
+    await shareText(lines.join('\n'));
 }
 
 function editPaymentInfo(): void {
@@ -312,6 +341,7 @@ async function persistSettlement(amount: number): Promise<void> {
         }, userStore.currentUserDefaultCurrency);
         await accountsStore.loadAllAccounts({ force: true });
         showSettleSheet.value = false;
+        showToast(`${tt('Settled with')} ${friendName.value}`);
     } catch (e) {
         showToast(e instanceof Error ? e.message : String(e));
     } finally {
@@ -327,6 +357,7 @@ async function removeEntry(entry: TimelineEntry): Promise<void> {
             await friendsStore.deleteSettlement(entry.id);
         }
         await accountsStore.loadAllAccounts({ force: true });
+        showToast(tt('Split bill deleted'));
     });
 }
 

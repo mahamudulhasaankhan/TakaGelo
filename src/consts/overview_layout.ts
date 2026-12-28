@@ -1006,10 +1006,16 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
         name: 'Friends & Splits',
         supportsSettings: [
             WIDGET_TITLE_SETTING,
-            WIDGET_SHOW_TITLE_SETTING
+            WIDGET_SHOW_TITLE_SETTING,
+            {
+                settingType: 'switch',
+                settingName: 'hideWhenEmpty',
+                displayName: 'Hide when balance is zero'
+            }
         ],
         defaultSettings: {
-            showTitle: true
+            showTitle: true,
+            hideWhenEmpty: false
         },
         // Data is read from the local store by the widget itself.
         dataRequirements: []

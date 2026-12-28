@@ -1,5 +1,12 @@
 # TakaGelo Changelog
 
+## v1.2.62
+- Added `saveBlockReasons` validation summary box with haptic feedback and last-used account memory (`takagelo_last_split_account_id`) in `SplitAddPage.vue` (plus fixed template `.value` unwrap bug on `saveBlockReasons` / `canSave`)
+- Added `Share Statement` export and completion toasts (`Settled with`, `Split bill deleted`) in `DetailPage.vue`
+- Added `Search friends` bar and `All` / `Receivable` / `Payable` balance filter chips in `ListPage.vue`
+- Added `hideWhenEmpty` switch setting and quick `+ New Split Bill` button to `FriendSplitsWidget.vue`
+- Added missing translation keys (`Single`, `Multiple`, `Save disabled`, `Share Statement`, `Receivable`, `Payable`, and toast messages) across all 28 locale files
+
 ## v1.2.61
 - Fixed `SplitAddPage.vue` so the single-account payment row stays synced with `myPaidAmount` (including after presets or transaction drafts) and hides the redundant inline amount box when paying from one account
 - Added a `Single` / `Multiple` payer mode toggle in `SplitAddPage.vue` with clean per-participant `Paid` inputs and automatic remainder fill for 2-person splits (e.g., entering 20 auto-fills 80 for the friend on a 100 bill)

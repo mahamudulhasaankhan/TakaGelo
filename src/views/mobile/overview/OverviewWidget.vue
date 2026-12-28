@@ -35,6 +35,7 @@
                            v-else-if="widget.type === OverviewWidgetType.MonthlyBudget" />
 
     <friend-splits-widget :loading="loading" :editing="editing" :title="widgetTitle" @navigate="onNavigate"
+                          :hide-when-empty="widget.settings['hideWhenEmpty'] as boolean"
                           :show-title="widget.settings['showTitle'] as boolean"
                           v-else-if="widget.type === OverviewWidgetType.FriendSplits" />
 
