@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.79
+- Extracted data-category/amount-range helpers (`buildInsightsExplorerMatchContext`, `calculateAmountRanges`, `getDataCategoryInfo`, `addTransactionToFilteredList`, `addTransactionToCategoriedDataMap`, `buildAllAmountRanges`) from `src/stores/explorer.ts` into `src/stores/explorerHelpers.ts`; store now passes an `ExplorerHelpersDeps` object (incl. current exploration) to the helpers
+
 ## v1.2.78
 - Added Expense/Income/Transfer shortcuts and Split Bill to the add-transaction popover in `AddTransactionButtonWidget.vue`; replaced Split Bill with type shortcuts in the HomePage tabbar long-press popover
 - Made the application-lock relock timeout configurable (1/5/15/30 minutes) via `appLockRelockAfterMinutes` setting (`core/setting.ts`, `lib/settings.ts`, `stores/setting.ts`), with a segmented selector on `ApplicationLockPage.vue`
