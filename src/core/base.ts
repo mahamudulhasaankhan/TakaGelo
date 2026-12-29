@@ -97,6 +97,35 @@ export interface TypeAndName {
     readonly name: string;
 }
 
+/**
+ * Shared registry for the "static instances + values() + valueOf(type)"
+ * pattern used by classes such as TransactionEditScopeType and
+ * PresetAmountColor. Each such class owns one registry, registers itself
+ * from its constructor, and delegates its static lookup helpers to it.
+ */
+export class TypeAndNameRegistry<T extends TypeAndName> {
+    private readonly allInstances: T[] = [];
+    private readonly allInstancesByType: Record<number, T> = {};
+
+    public register(instance: T): T {
+        this.allInstances.push(instance);
+        this.allInstancesByType[instance.type] = instance;
+        return instance;
+    }
+
+    public values(): T[] {
+        return this.allInstances;
+    }
+
+    public valuesWhere(predicate: (instance: T) => boolean): T[] {
+        return this.allInstances.filter(predicate);
+    }
+
+    public valueOf(type: number): T | undefined {
+        return this.allInstancesByType[type];
+    }
+}
+
 export interface TypeAndNameWithAlternativeName extends TypeAndName {
     readonly alternativeName?: string;
 }

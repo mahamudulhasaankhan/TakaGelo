@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.75
+- Lazy-loaded heavy mobile components (`MapView`, charts, `MapSheet`, AI/Speech sheets) via `defineAsyncComponent` with `LoadingSkeleton.vue` in `src/mobile-main.ts` to shrink the initial bundle and speed up startup
+- Split `src/lib/services.ts` into focused domain modules (`servicesHttp`, `servicesAuth`, `servicesAccount`, `servicesCategory`, `servicesTransaction`, `servicesExplorer`, `servicesImport`, `servicesData`, `servicesMisc`) with unit tests in `src/lib/__tests__/services.test.ts`
+- Extracted shared `TypeAndNameRegistry` helper in `src/core/base.ts` and reused it across `color.ts`, `image.ts`, `template.ts`, and `transaction.ts` with unit tests in `src/core/__tests__/typeAndName.test.ts`
+
 ## v1.2.74
 - Synced the `"Edit Settlement"` translation key across all 28 locale JSON files to maintain locale parity
 

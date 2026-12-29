@@ -1,4 +1,4 @@
-import type { TypeAndName } from './base.ts';
+import { TypeAndNameRegistry, type TypeAndName } from './base.ts';
 
 export enum TransactionType {
     ModifyBalance = 1,
@@ -18,9 +18,7 @@ export enum TransactionRelatedAccountType {
 }
 
 export class TransactionEditScopeType implements TypeAndName {
-    private static readonly allInstances: TransactionEditScopeType[] = [];
-    private static readonly allInstancesWithoutReconciledTime: TransactionEditScopeType[] = [];
-    private static readonly allInstancesByType: Record<number, TransactionEditScopeType> = {};
+    private static readonly registry = new TypeAndNameRegistry<TransactionEditScopeType>();
 
     public static readonly None = new TransactionEditScopeType(0, 'None', false);
     public static readonly All = new TransactionEditScopeType(1, 'All', false);
@@ -40,31 +38,25 @@ export class TransactionEditScopeType implements TypeAndName {
         this.name = name;
         this.needLastReconciledTime = needLastReconciledTime;
 
-        TransactionEditScopeType.allInstances.push(this);
+        TransactionEditScopeType.registry.register(this);
 
-        if (!needLastReconciledTime) {
-            TransactionEditScopeType.allInstancesWithoutReconciledTime.push(this);
-        }
-
-        TransactionEditScopeType.allInstancesByType[type] = this;
     }
 
     public static values(useLastReconciledTime: boolean): TransactionEditScopeType[] {
         if (useLastReconciledTime) {
-            return TransactionEditScopeType.allInstances;
+            return TransactionEditScopeType.registry.values();
         } else {
-            return TransactionEditScopeType.allInstancesWithoutReconciledTime;
+            return TransactionEditScopeType.registry.valuesWhere(instance => !instance.needLastReconciledTime);
         }
     }
 
     public static valueOf(type: number): TransactionEditScopeType | undefined {
-        return TransactionEditScopeType.allInstancesByType[type];
+        return TransactionEditScopeType.registry.valueOf(type);
     }
 }
 
 export class TransactionTagFilterType implements TypeAndName {
-    private static readonly allInstances: TransactionTagFilterType[] = [];
-    private static readonly allInstancesByType: Record<number, TransactionTagFilterType> = {};
+    private static readonly registry = new TypeAndNameRegistry<TransactionTagFilterType>();
 
     public static readonly HasAny = new TransactionTagFilterType(0, 'Include Any Selected Tags');
     public static readonly HasAll = new TransactionTagFilterType(1, 'Include All Selected Tags');
@@ -78,22 +70,20 @@ export class TransactionTagFilterType implements TypeAndName {
         this.type = type;
         this.name = name;
 
-        TransactionTagFilterType.allInstances.push(this);
-        TransactionTagFilterType.allInstancesByType[type] = this;
+        TransactionTagFilterType.registry.register(this);
     }
 
     public static values(): TransactionTagFilterType[] {
-        return TransactionTagFilterType.allInstances;
+        return TransactionTagFilterType.registry.values();
     }
 
     public static parse(type: number): TransactionTagFilterType | undefined {
-        return TransactionTagFilterType.allInstancesByType[type];
+        return TransactionTagFilterType.registry.valueOf(type);
     }
 }
 
 export class TransactionQuickSaveButtonStyle implements TypeAndName {
-    private static readonly allInstances: TransactionQuickSaveButtonStyle[] = [];
-    private static readonly allInstancesByType: Record<number, TransactionQuickSaveButtonStyle> = {};
+    private static readonly registry = new TypeAndNameRegistry<TransactionQuickSaveButtonStyle>();
 
     public static readonly Disabled = new TransactionQuickSaveButtonStyle(0, 'Disabled');
     public static readonly BottomFixed = new TransactionQuickSaveButtonStyle(1, 'Bottom Fixed');
@@ -110,22 +100,20 @@ export class TransactionQuickSaveButtonStyle implements TypeAndName {
         this.type = type;
         this.name = name;
 
-        TransactionQuickSaveButtonStyle.allInstances.push(this);
-        TransactionQuickSaveButtonStyle.allInstancesByType[type] = this;
+        TransactionQuickSaveButtonStyle.registry.register(this);
     }
 
     public static values(): TransactionQuickSaveButtonStyle[] {
-        return TransactionQuickSaveButtonStyle.allInstances;
+        return TransactionQuickSaveButtonStyle.registry.values();
     }
 
     public static valueOf(type: number): TransactionQuickSaveButtonStyle | undefined {
-        return TransactionQuickSaveButtonStyle.allInstancesByType[type];
+        return TransactionQuickSaveButtonStyle.registry.valueOf(type);
     }
 }
 
 export class TransactionQuickAddButtonActionType implements TypeAndName {
-    private static readonly allInstances: TransactionQuickAddButtonActionType[] = [];
-    private static readonly allInstancesByType: Record<number, TransactionQuickAddButtonActionType> = {};
+    private static readonly registry = new TypeAndNameRegistry<TransactionQuickAddButtonActionType>();
 
     public static readonly SaveAndGoBack = new TransactionQuickAddButtonActionType(0, 'Save');
     public static readonly OpenMenu = new TransactionQuickAddButtonActionType(1, 'Open Menu');
@@ -141,15 +129,14 @@ export class TransactionQuickAddButtonActionType implements TypeAndName {
         this.type = type;
         this.name = name;
 
-        TransactionQuickAddButtonActionType.allInstances.push(this);
-        TransactionQuickAddButtonActionType.allInstancesByType[type] = this;
+        TransactionQuickAddButtonActionType.registry.register(this);
     }
 
     public static values(): TransactionQuickAddButtonActionType[] {
-        return TransactionQuickAddButtonActionType.allInstances;
+        return TransactionQuickAddButtonActionType.registry.values();
     }
 
     public static valueOf(type: number): TransactionQuickAddButtonActionType | undefined {
-        return TransactionQuickAddButtonActionType.allInstancesByType[type];
+        return TransactionQuickAddButtonActionType.registry.valueOf(type);
     }
 }

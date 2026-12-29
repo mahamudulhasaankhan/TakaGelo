@@ -1,4 +1,4 @@
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { createPinia } from 'pinia';
 import { createI18n } from 'vue-i18n';
 
@@ -49,7 +49,6 @@ import '@vuepic/vue-datepicker/dist/main.css';
 import { getI18nOptions } from '@/locales/helpers.ts';
 
 import PinCodeInput from '@/components/common/PinCodeInput.vue';
-import MapView from '@/components/common/MapView.vue';
 import DateTimePicker from '@/components/common/DateTimePicker.vue';
 import MonthPicker from '@/components/common/MonthPicker.vue';
 import TransactionCalendar from '@/components/common/TransactionCalendar.vue';
@@ -57,8 +56,6 @@ import TransactionCalendar from '@/components/common/TransactionCalendar.vue';
 import ItemIcon from '@/components/mobile/ItemIcon.vue';
 import ImageBox from '@/components/mobile/ImageBox.vue';
 import LanguageSelectButton from '@/components/mobile/LanguageSelectButton.vue';
-import PieChart from '@/components/mobile/PieChart.vue';
-import TrendsBarChart from '@/components/mobile/TrendsBarChart.vue';
 import PinCodeInputSheet from '@/components/mobile/PinCodeInputSheet.vue';
 import PasswordInputSheet from '@/components/mobile/PasswordInputSheet.vue';
 import PasscodeInputSheet from '@/components/mobile/PasscodeInputSheet.vue';
@@ -77,13 +74,20 @@ import IconSelectionSheet from '@/components/mobile/IconSelectionSheet.vue';
 import ColorSelectionSheet from '@/components/mobile/ColorSelectionSheet.vue';
 import InformationSheet from '@/components/mobile/InformationSheet.vue';
 import NumberPadSheet from '@/components/mobile/NumberPadSheet.vue';
-import MapSheet from '@/components/mobile/MapSheet.vue';
 import TransactionTagSelectionSheet from '@/components/mobile/TransactionTagSelectionSheet.vue';
 import ScheduleFrequencySheet from '@/components/mobile/ScheduleFrequencySheet.vue';
-import AccountBalanceTrendsBarChart from '@/components/mobile/AccountBalanceTrendsBarChart.vue';
-import AITextRecognitionSheet from '@/components/mobile/AITextRecognitionSheet.vue';
-import AIImageRecognitionSheet from '@/components/mobile/AIImageRecognitionSheet.vue';
-import SpeechRecognitionSheet from '@/components/mobile/SpeechRecognitionSheet.vue';
+
+import LoadingSkeleton from '@/components/mobile/LoadingSkeleton.vue';
+
+// Heavy components (charts/maps/AI) are lazy-loaded so they stay out of the initial bundle.
+const MapView = defineAsyncComponent({ loader: () => import('@/components/common/MapView.vue'), loadingComponent: LoadingSkeleton });
+const PieChart = defineAsyncComponent({ loader: () => import('@/components/mobile/PieChart.vue'), loadingComponent: LoadingSkeleton });
+const TrendsBarChart = defineAsyncComponent({ loader: () => import('@/components/mobile/TrendsBarChart.vue'), loadingComponent: LoadingSkeleton });
+const AccountBalanceTrendsBarChart = defineAsyncComponent({ loader: () => import('@/components/mobile/AccountBalanceTrendsBarChart.vue'), loadingComponent: LoadingSkeleton });
+const MapSheet = defineAsyncComponent({ loader: () => import('@/components/mobile/MapSheet.vue'), loadingComponent: LoadingSkeleton });
+const AITextRecognitionSheet = defineAsyncComponent({ loader: () => import('@/components/mobile/AITextRecognitionSheet.vue'), loadingComponent: LoadingSkeleton });
+const AIImageRecognitionSheet = defineAsyncComponent({ loader: () => import('@/components/mobile/AIImageRecognitionSheet.vue'), loadingComponent: LoadingSkeleton });
+const SpeechRecognitionSheet = defineAsyncComponent({ loader: () => import('@/components/mobile/SpeechRecognitionSheet.vue'), loadingComponent: LoadingSkeleton });
 
 import TextareaAutoSize from '@/directives/mobile/textareaAutoSize.ts';
 

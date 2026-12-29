@@ -1,4 +1,4 @@
-import type { TypeAndName } from './base.ts';
+import { TypeAndNameRegistry, type TypeAndName } from './base.ts';
 
 export type ColorValue = string;
 
@@ -14,8 +14,7 @@ export interface AmountColor {
 }
 
 export class PresetAmountColor implements TypeAndName {
-    private static readonly allInstances: PresetAmountColor[] = [];
-    private static readonly allInstancesByType: Record<number, PresetAmountColor> = {};
+    private static readonly registry = new TypeAndNameRegistry<PresetAmountColor>();
 
     public static readonly SystemDefaultType: number = 0;
     public static readonly Green = new PresetAmountColor(1, 'Green', '#009688', '#009688', 'expense-amount-color-green', 'income-amount-color-green');
@@ -42,15 +41,14 @@ export class PresetAmountColor implements TypeAndName {
         this.expenseClassName = expenseClassName;
         this.incomeClassName = incomeClassName;
 
-        PresetAmountColor.allInstances.push(this);
-        PresetAmountColor.allInstancesByType[type] = this;
+        PresetAmountColor.registry.register(this);
     }
 
     public static values(): PresetAmountColor[] {
-        return PresetAmountColor.allInstances;
+        return PresetAmountColor.registry.values();
     }
 
     public static valueOf(type: number): PresetAmountColor | undefined {
-        return PresetAmountColor.allInstancesByType[type];
+        return PresetAmountColor.registry.valueOf(type);
     }
 }

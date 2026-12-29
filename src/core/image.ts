@@ -1,8 +1,7 @@
-import type { TypeAndName } from './base.ts';
+import { TypeAndNameRegistry, type TypeAndName } from './base.ts';
 
 export class ImageUploadQualityType implements TypeAndName {
-    private static readonly allInstances: ImageUploadQualityType[] = [];
-    private static readonly allInstancesByType: Record<number, ImageUploadQualityType> = {};
+    private static readonly registry = new TypeAndNameRegistry<ImageUploadQualityType>();
 
     public static readonly Original = new ImageUploadQualityType(0, 'Original', null, 1, null);
     public static readonly UHD4K = new ImageUploadQualityType(1, '4K', 3840, 0.93, 1500);
@@ -25,15 +24,14 @@ export class ImageUploadQualityType implements TypeAndName {
         this.quality = quality;
         this.estimatedKiB = estimatedKiB;
 
-        ImageUploadQualityType.allInstances.push(this);
-        ImageUploadQualityType.allInstancesByType[type] = this;
+        ImageUploadQualityType.registry.register(this);
     }
 
     public static values(): ImageUploadQualityType[] {
-        return ImageUploadQualityType.allInstances;
+        return ImageUploadQualityType.registry.values();
     }
 
     public static valueOf(type: number): ImageUploadQualityType | undefined {
-        return ImageUploadQualityType.allInstancesByType[type];
+        return ImageUploadQualityType.registry.valueOf(type);
     }
 }

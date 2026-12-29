@@ -1,4 +1,4 @@
-import type { TypeAndName } from './base.ts';
+import { TypeAndNameRegistry, type TypeAndName } from './base.ts';
 
 export enum ScheduledTransactionStatus {
     Active = 1,
@@ -7,8 +7,7 @@ export enum ScheduledTransactionStatus {
 }
 
 export class TemplateType implements TypeAndName {
-    private static readonly allInstances: TemplateType[] = [];
-    private static readonly allInstancesByType: Record<number, TemplateType> = {};
+    private static readonly registry = new TypeAndNameRegistry<TemplateType>();
 
     public static readonly Normal = new TemplateType(1, 'Normal');
     public static readonly Schedule = new TemplateType(2, 'Schedule');
@@ -20,22 +19,20 @@ export class TemplateType implements TypeAndName {
         this.type = type;
         this.name = name;
 
-        TemplateType.allInstances.push(this);
-        TemplateType.allInstancesByType[type] = this;
+        TemplateType.registry.register(this);
     }
 
     public static values(): TemplateType[] {
-        return TemplateType.allInstances;
+        return TemplateType.registry.values();
     }
 
     public static valueOf(type: number): TemplateType | undefined {
-        return TemplateType.allInstancesByType[type];
+        return TemplateType.registry.valueOf(type);
     }
 }
 
 export class ScheduledTemplateFrequencyType implements TypeAndName {
-    private static readonly allInstances: ScheduledTemplateFrequencyType[] = [];
-    private static readonly allInstancesByType: Record<number, ScheduledTemplateFrequencyType> = {};
+    private static readonly registry = new TypeAndNameRegistry<ScheduledTemplateFrequencyType>();
 
     public static readonly Disabled = new ScheduledTemplateFrequencyType(0, 'Disabled');
     public static readonly Daily = new ScheduledTemplateFrequencyType(3, 'Daily');
@@ -51,15 +48,14 @@ export class ScheduledTemplateFrequencyType implements TypeAndName {
         this.type = type;
         this.name = name;
 
-        ScheduledTemplateFrequencyType.allInstances.push(this);
-        ScheduledTemplateFrequencyType.allInstancesByType[type] = this;
+        ScheduledTemplateFrequencyType.registry.register(this);
     }
 
     public static values(): ScheduledTemplateFrequencyType[] {
-        return ScheduledTemplateFrequencyType.allInstances;
+        return ScheduledTemplateFrequencyType.registry.values();
     }
 
     public static valueOf(type: number): ScheduledTemplateFrequencyType | undefined {
-        return ScheduledTemplateFrequencyType.allInstancesByType[type];
+        return ScheduledTemplateFrequencyType.registry.valueOf(type);
     }
 }
