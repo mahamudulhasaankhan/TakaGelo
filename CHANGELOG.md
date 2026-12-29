@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.3.1
+- Removed the separate **Loans (Dhar / Haolat)** and **Savings Goals** modules (8 files, routes, Settings links, `adapterHelpers.ts` collections, `accounts/ListPage.vue` Loan hooks, and 31 unused locale keys across all 28 locales) — keeping the app lightweight and simple using built-in **Accounts + Transfer**
+- Renamed the `Receivables` account category (`AccountCategory.Receivables`) directly to **`Split Account`** in `src/core/account.ts` so it consistently displays as **Split Account** everywhere (while keeping the signed net balance `+৳X` / `−৳Y` intact)
+
 ## v1.3.0
 - Added **Savings Goals** module (`/savings/list`):
   - Added `savingsGoals` and `savingsContributions` collections in `src/lib/local/adapterHelpers.ts`, pure math helpers + unit tests (`src/lib/savingsGoals.ts`, `src/lib/__tests__/savingsGoals.test.ts`), and Pinia store (`src/stores/savingsGoal.ts`)

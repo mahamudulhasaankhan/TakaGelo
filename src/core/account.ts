@@ -31,7 +31,7 @@ export class AccountCategory implements TypeAndName {
     public static readonly CreditCard = new AccountCategory(3, 4, 'Credit Card', false, true, '100');
     public static readonly VirtualAccount = new AccountCategory(4, 5, 'Virtual Account', true, false, '500');
     public static readonly DebtAccount = new AccountCategory(5, 6, 'Debt Account', false, true, '600');
-    public static readonly Receivables = new AccountCategory(6, 7, 'Receivables', true, false, '700');
+    public static readonly Receivables = new AccountCategory(6, 7, 'Split Account', true, false, '700');
     public static readonly CertificateOfDeposit = new AccountCategory(9, 8, 'Certificate of Deposit', true, false, '110');
     public static readonly InvestmentAccount = new AccountCategory(7, 9, 'Investment Account', true, false, '800');
 
