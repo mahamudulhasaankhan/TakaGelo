@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.95
+- Updated app tagline and meta description from **"Voice Expense Manager"** to **"Personal Expense Manager"** in `src/mobile.html` and across all 28 locale JSON files
+- Removed unused voice/speech locale keys (`speechRecognition` block, `Center: Voice Full Entry (Mic)`, and Center Button voice footer description) across all 28 locale JSON files
+- Removed the leftover `Speech Recognition` option from `src/consts/overview_layout.ts`, dead voice CSS from `NumberPadSheet.vue`, and renamed `onSpeechRecognitionConfirm` to `onQuickTextConfirm` in `HomePage.vue`
+
 ## v1.2.94
 - Upgraded **Split Expense** (`friends/ListPage.vue`):
   - Added **Net Balance** (`+৳X` / `−৳Y`) to Summary and moved **New Split Bill** + **Groups** side-by-side right underneath

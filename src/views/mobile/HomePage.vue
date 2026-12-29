@@ -96,7 +96,7 @@
                                      @recognition:change="onReceiptRecognitionChanged"/>
 
         <quick-text-entry-sheet v-model:show="showQuickTextEntrySheet"
-                                @text:confirm="onSpeechRecognitionConfirm"/>
+                                @text:confirm="onQuickTextConfirm"/>
     </f7-page>
 </template>
 
@@ -386,7 +386,7 @@ function onReceiptRecognitionChanged(result: AIImageRecognitionResult): void {
     });
 }
 
-function onSpeechRecognitionConfirm(text: string): void {
+function onQuickTextConfirm(text: string): void {
     friendsStore.loadFriendsData();
     const activeFriends = friendsStore.friends.filter(f => !f.archived);
     const splitParsed = parseBanglaVoiceSplit(text, activeFriends);

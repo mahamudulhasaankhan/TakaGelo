@@ -550,15 +550,6 @@ watch(() => props.flipNegative, (newValue) => {
     border-bottom: 1px solid var(--f7-page-bg-color);
 }
 
-.numpad-voice-status {
-    padding-top: 4px;
-    font-size: 14px;
-    color: var(--f7-color-red);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 .numpad-value {
     display: flex;
     flex: 1;
@@ -586,11 +577,6 @@ watch(() => props.flipNegative, (newValue) => {
     min-width: 44px;
     padding: 0;
     color: var(--f7-color-gray);
-}
-
-.numpad-value-action.numpad-voice-listening {
-    color: var(--f7-color-red);
-    background-color: rgba(var(--f7-color-red-rgb, 255, 59, 48), 0.12);
 }
 
 .numpad-value-extra-small {

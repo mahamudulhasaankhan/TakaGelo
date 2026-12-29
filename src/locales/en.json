@@ -2,7 +2,7 @@
   "global": {
     "app": {
       "title": "TakaGelo",
-      "tagline": "Voice Expense Manager"
+      "tagline": "Personal Expense Manager"
     }
   },
   "update": {
@@ -3186,21 +3186,9 @@
   "Invalid Number": "Invalid Number",
   "Invalid date range": "Invalid date range",
   "Click to close": "Click to close",
-  "speechRecognition": {
-    "bengaliBD": "বাংলা (BD)",
-    "speakNow": "বলুন...",
-    "listening": "শ্রবণ করা হচ্ছে...",
-    "start": "শ্রবণ শুরু করুন",
-    "startFailed": "শ্রবণ শুরু করতে সমস্যা হয়েছে",
-    "permissionDenied": "মাইক্রোফোন অনুমতি দেওয়া হয়নি",
-    "amountNotRecognized": "পরিমাণ বুঝতে পারিনি, আবার বলুন",
-    "disclosure": "ভয়েস ইনপুট আপনার ডিভাইসের স্পিচ রিকগনিশন সার্ভিস ব্যবহার করে। আপনার বলা কথা ট্রান্সক্রিপশনের জন্য নেটওয়ার্কের মাধ্যমে সেই সার্ভিস প্রোভাইডারের (যেমন Google) কাছে যেতে পারে। ট্রান্সক্রিপশন থেকে লেনদেনের তথ্য এই ডিভাইসেই তৈরি হয়। চালিয়ে যেতে চান?"
-  },
   "Speech Recognition": "স্পিচ রিকগনিশন",
   "Center: Add Transaction (+)": "Center: Add Transaction (+)",
-  "Center: Voice Full Entry (Mic)": "Center: Voice Full Entry (Mic)",
   "Center: Quick Text Entry": "Center: Quick Text Entry",
-  "Center Voice opens a full-sentence entry form; the amount pad mic fills the current form in place.": "Center Voice opens a full-sentence entry form; the amount pad mic fills the current form in place.",
   "Account (optional, blank = cash)": "Account (optional, blank = cash)",
   "Add Friend": "Add Friend",
   "Add New Friend": "Add New Friend",
