@@ -1,5 +1,12 @@
 # TakaGelo Changelog
 
+## v1.3.0
+- Added **Savings Goals** module (`/savings/list`):
+  - Added `savingsGoals` and `savingsContributions` collections in `src/lib/local/adapterHelpers.ts`, pure math helpers + unit tests (`src/lib/savingsGoals.ts`, `src/lib/__tests__/savingsGoals.test.ts`), and Pinia store (`src/stores/savingsGoal.ts`)
+  - Added `src/views/mobile/savings/ListPage.vue` with dark/light-safe **Total Saved** hero card, per-goal progress bars, `Goal reached!` badge at 100%, deadline/daily-needed offline calculator, color picker, **Add Goal** sheet, **1-tap Add Money / Withdraw** sheet, swipe actions, and collapsible **Archived** section with **Restore**
+  - Added **`Savings Goals`** link right next to **`Monthly Budget`** under **User** in `SettingsPage.vue`
+  - Synced 18 new Savings Goals UI keys across all 28 locale JSON files
+
 ## v1.2.99
 - Added **Loans (Dhar / Haolat)** module — completely separate from Split Expense with its own dedicated hidden system account **`Loan Account`** (`AccountCategory.DebtAccount`, `takagelo-loan-system`):
   - Added `loans` and `loanRepayments` collections in `src/lib/local/adapterHelpers.ts`, pure math helpers + unit tests (`src/lib/loans.ts`, `src/lib/__tests__/loans.test.ts`), and Pinia store (`src/stores/loan.ts`)

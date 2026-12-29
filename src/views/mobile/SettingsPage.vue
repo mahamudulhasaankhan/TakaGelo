@@ -10,6 +10,7 @@
             <f7-list-item :title="tt('Split Expense')" link="/friend/list"></f7-list-item>
             <f7-list-item :title="tt('Loans')" link="/loan/list"></f7-list-item>
             <f7-list-item :title="tt('Monthly Budget')" link="/settings/budget"></f7-list-item>
+            <f7-list-item :title="tt('Savings Goals')" link="/savings/list"></f7-list-item>
             <f7-list-item :title="tt('Transaction Templates')" link="/template/list"></f7-list-item>
             <f7-list-item :title="tt('Scheduled Transactions')" link="/schedule/list" v-if="isUserScheduledTransactionEnabled()"></f7-list-item>
             <f7-list-item :title="tt('Data Management')" link="/user/data/management"></f7-list-item>

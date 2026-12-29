@@ -24,7 +24,9 @@ export const COLLECTIONS = {
     settlements: 'settlements',
     splitGroups: 'splitGroups',
     loans: 'loans',
-    loanRepayments: 'loanRepayments'
+    loanRepayments: 'loanRepayments',
+    savingsGoals: 'savingsGoals',
+    savingsContributions: 'savingsContributions'
 } as const;
 
 // Transaction types mirror src/core/transaction.ts

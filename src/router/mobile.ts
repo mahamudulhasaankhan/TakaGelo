@@ -55,6 +55,7 @@ import TagGroupListPage from '@/views/mobile/tags/GroupListPage.vue';
 
 import FriendListPage from '@/views/mobile/friends/ListPage.vue';
 import LoanListPage from '@/views/mobile/loans/ListPage.vue';
+import SavingsGoalListPage from '@/views/mobile/savings/ListPage.vue';
 import FriendDetailPage from '@/views/mobile/friends/DetailPage.vue';
 import FriendSplitAddPage from '@/views/mobile/friends/SplitAddPage.vue';
 import FriendGroupListPage from '@/views/mobile/friends/GroupListPage.vue';
@@ -361,6 +362,11 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/loan/list',
         async: asyncResolve(LoanListPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/savings/list',
+        async: asyncResolve(SavingsGoalListPage),
         beforeEnter: [checkLogin]
     },
     {
