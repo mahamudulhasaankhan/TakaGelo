@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.93
+- Renamed the `Receivables` category header to **Split Account** in `accounts/ListPage.vue` when it contains only the system Split Expense account (synced `"Split Account"` across all 28 locale JSON files)
+- Displayed the signed net split balance (`+৳X` / `-৳Y` / `৳0.00`) on **both** the **Split Account** category header and the **Split Expense** account row
+
 ## v1.2.92
 - Removed the leftover `TakaGeloWidgetProvider.QUICK_ACTION_VOICE` reference in `android/app/src/main/java/com/takagelo/personal/MainActivity.java` that broke the `v1.2.91` Android release build
 

@@ -58,8 +58,8 @@
                      @sortable:sort="onSort">
                 <f7-list-item group-title class="justify-content-space-between" :sortable="false">
                     <small>
-                        <span>{{ tt(accountCategory.name) }}</span>
-                        <span style="margin-inline-start: 10px">{{ accountCategoryTotalBalance(accountCategory, showAvailableCreditForCreditCard) }}</span>
+                        <span>{{ getCategoryHeaderTitle(accountCategory) }}</span>
+                        <span style="margin-inline-start: 10px">{{ getCategoryHeaderBalance(accountCategory) }}</span>
                     </small>
                     <small class="account-list-credit-card-amount-link" :class="{ 'disabled': sortable }"
                          v-if="accountCategory.type === AccountCategory.CreditCard.type">
@@ -296,10 +296,42 @@ const splitAccountSummaryFooter = computed<string>(() => {
     return `${tt('Receivable')}: ${receivable} · ${tt('Payable')}: ${payable}`;
 });
 
+function formatSignedAmount(amountMajor: number, currency?: string): string {
+    const formatted = formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(amountMajor)), currency);
+    if (amountMajor > 0 && !formatted.startsWith('+')) {
+        return `+${formatted}`;
+    }
+    return formatted;
+}
+
+function isSplitOnlyCategory(accountCategory: AccountCategory): boolean {
+    if (accountCategory.type !== AccountCategory.Receivables.type) {
+        return false;
+    }
+    const accounts = allCategorizedAccountsMap.value[accountCategory.type]?.accounts || [];
+    return accounts.length > 0 && accounts.every(account => isSplitSystemAccount(account));
+}
+
+function getCategoryHeaderTitle(accountCategory: AccountCategory): string {
+    if (isSplitOnlyCategory(accountCategory)) {
+        return tt('Split Account');
+    }
+    return tt(accountCategory.name);
+}
+
+function getCategoryHeaderBalance(accountCategory: AccountCategory): string | null {
+    if (isSplitOnlyCategory(accountCategory)) {
+        const net = friendsStore.totalReceivable - friendsStore.totalPayable;
+        const firstCurrency = allCategorizedAccountsMap.value[accountCategory.type]?.accounts?.[0]?.currency;
+        return formatSignedAmount(net, firstCurrency);
+    }
+    return accountCategoryTotalBalance(accountCategory, showAvailableCreditForCreditCard.value);
+}
+
 function getAccountRowBalance(account: Account): string | null {
     if (isSplitSystemAccount(account)) {
         const net = friendsStore.totalReceivable - friendsStore.totalPayable;
-        return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(net)), account.currency);
+        return formatSignedAmount(net, account.currency);
     }
     return accountBalanceOrAvailableCredit(account, undefined, showAvailableCreditForCreditCard.value, showAccountBalance.value);
 }
