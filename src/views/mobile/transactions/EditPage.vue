@@ -1,7 +1,7 @@
 <template>
     <f7-page @page:afterin="onPageAfterIn" @page:beforeout="onPageBeforeOut"
              @touchstart.passive="onTabSwipeStart"
-             @touchmove.passive="onTabSwipeMove"
+             @touchmove="onTabSwipeMove"
              @touchend.passive="onTabSwipeEnd"
              @touchcancel.passive="onTabSwipeCancel">
         <f7-navbar>
@@ -719,6 +719,8 @@ function selectSplitTab(): void {
 type EditorTab = 'expense' | 'income' | 'transfer' | 'split';
 let tabSwipeStartX = 0;
 let tabSwipeStartY = 0;
+let tabSwipeLastX = 0;
+let tabSwipeStartTime = 0;
 let tabSwipeActive = false;
 let tabSwipeHorizontalLocked = false;
 let tabSlideTimer: number | null = null;
@@ -727,18 +729,20 @@ const tabSwipeOffsetX = ref<number>(0);
 const tabSwipeDragging = ref<boolean>(false);
 const tabSlideAnimClass = ref<string>('');
 
-const tabSwipeStyle = computed<Record<string, string>>(() => {
-    const offset = tabSwipeOffsetX.value;
-    if (tabSwipeDragging.value && offset !== 0) {
+const tabSwipeStyle = computed<Record<string, string> | undefined>(() => {
+    if (tabSwipeDragging.value && tabSwipeOffsetX.value !== 0) {
         return {
-            transform: `translate3d(${offset}px, 0, 0)`,
+            transform: `translate3d(${tabSwipeOffsetX.value}px, 0, 0)`,
             transition: 'none'
         };
     }
-    return {
-        transform: 'translate3d(0, 0, 0)',
-        transition: 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)'
-    };
+    if (tabSwipeOffsetX.value !== 0) {
+        return {
+            transform: 'translate3d(0, 0, 0)',
+            transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)'
+        };
+    }
+    return undefined;
 });
 
 function triggerTabSlideAnimation(direction: 'next' | 'prev'): void {
@@ -829,7 +833,33 @@ function onTabSwipeStart(event: TouchEvent): void {
     }
     tabSwipeStartX = touch.clientX;
     tabSwipeStartY = touch.clientY;
+    tabSwipeLastX = touch.clientX;
+    tabSwipeStartTime = Date.now();
     tabSwipeActive = true;
+}
+
+function commitTabSwipe(deltaX: number, deltaY: number, elapsedMs: number): void {
+    const tabs = getAvailableEditorTabs();
+    if (tabs.length < 2) {
+        return;
+    }
+    const absX = Math.abs(deltaX);
+    const absY = Math.abs(deltaY);
+    const velocity = elapsedMs > 0 ? absX / elapsedMs : 0;
+    const isStrongDistance = absX >= 38 && absX > absY * 0.9;
+    const isFastFlick = absX >= 24 && velocity >= 0.25 && absX > absY;
+    if (!isStrongDistance && !isFastFlick) {
+        return;
+    }
+    const currentIndex = tabs.indexOf(getCurrentEditorTab());
+    if (currentIndex < 0) {
+        return;
+    }
+    const nextIndex = deltaX < 0 ? currentIndex + 1 : currentIndex - 1;
+    const nextTab = tabs[nextIndex];
+    if (nextTab) {
+        applyEditorTab(nextTab, true);
+    }
 }
 
 function onTabSwipeMove(event: TouchEvent): void {
@@ -846,34 +876,47 @@ function onTabSwipeMove(event: TouchEvent): void {
     }
     const deltaX = touch.clientX - tabSwipeStartX;
     const deltaY = touch.clientY - tabSwipeStartY;
+    tabSwipeLastX = touch.clientX;
     if (!tabSwipeHorizontalLocked) {
-        if (Math.abs(deltaX) < 12 && Math.abs(deltaY) < 12) {
+        if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) {
             return;
         }
-        if (Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) {
+        if (Math.abs(deltaX) <= Math.abs(deltaY) * 0.9) {
             tabSwipeActive = false;
             return;
         }
         tabSwipeHorizontalLocked = true;
     }
+    if (event.cancelable) {
+        event.preventDefault();
+    }
+    event.stopPropagation();
     const currentIndex = tabs.indexOf(getCurrentEditorTab());
     const atStart = currentIndex <= 0 && deltaX > 0;
     const atEnd = currentIndex >= tabs.length - 1 && deltaX < 0;
-    const damping = (atStart || atEnd) ? 0.1 : 0.28;
+    const damping = (atStart || atEnd) ? 0.12 : 0.3;
     const clamped = Math.max(-52, Math.min(52, deltaX * damping));
     tabSwipeDragging.value = true;
     tabSwipeOffsetX.value = clamped;
 }
 
 function onTabSwipeCancel(): void {
+    const wasLocked = tabSwipeActive && tabSwipeHorizontalLocked;
+    const deltaX = tabSwipeLastX - tabSwipeStartX;
+    const elapsedMs = Date.now() - tabSwipeStartTime;
     tabSwipeActive = false;
     tabSwipeHorizontalLocked = false;
     tabSwipeDragging.value = false;
     tabSwipeOffsetX.value = 0;
+    if (wasLocked && Math.abs(deltaX) >= 38) {
+        commitTabSwipe(deltaX, 0, elapsedMs);
+    }
 }
 
 function onTabSwipeEnd(event: TouchEvent): void {
     const wasActive = tabSwipeActive;
+    const wasLocked = tabSwipeHorizontalLocked;
+    const elapsedMs = Date.now() - tabSwipeStartTime;
     tabSwipeActive = false;
     tabSwipeHorizontalLocked = false;
     tabSwipeDragging.value = false;
@@ -881,28 +924,13 @@ function onTabSwipeEnd(event: TouchEvent): void {
     if (!wasActive) {
         return;
     }
-    const tabs = getAvailableEditorTabs();
-    if (tabs.length < 2) {
-        return;
-    }
     const touch = event.changedTouches[0];
     if (!touch) {
         return;
     }
     const deltaX = touch.clientX - tabSwipeStartX;
-    const deltaY = touch.clientY - tabSwipeStartY;
-    if (Math.abs(deltaX) < 55 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.4) {
-        return;
-    }
-    const currentIndex = tabs.indexOf(getCurrentEditorTab());
-    if (currentIndex < 0) {
-        return;
-    }
-    const nextIndex = deltaX < 0 ? currentIndex + 1 : currentIndex - 1;
-    const nextTab = tabs[nextIndex];
-    if (nextTab) {
-        applyEditorTab(nextTab, true);
-    }
+    const deltaY = wasLocked ? 0 : (touch.clientY - tabSwipeStartY);
+    commitTabSwipe(deltaX, deltaY, elapsedMs);
 }
 
 const pictureBrowser = useTemplateRef<PhotoBrowser.PhotoBrowser>('pictureBrowser');
@@ -2056,6 +2084,7 @@ init();
 }
 
 .editor-tab-swipe-surface {
+    touch-action: pan-y;
     will-change: transform, opacity;
 }
 

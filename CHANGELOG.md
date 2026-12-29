@@ -1,5 +1,12 @@
 # TakaGelo Changelog
 
+## v1.2.88
+- Fixed horizontal touch swipe tab switching in `EditPage.vue` on Android WebView:
+  - Added `touch-action: pan-y` on `.editor-tab-swipe-surface`
+  - Switched `@touchmove.passive` to non-passive `@touchmove` with `event.preventDefault()` / `event.stopPropagation()` once horizontally locked to prevent WebView `touchcancel` and `mdSwipeBack` clashes
+  - Tuned thumb-friendly lock (`8px`, `0.9x` angle) and commit thresholds (`38px` distance or fast flick `24px` at `>= 0.25 px/ms`) plus `touchcancel` recovery
+  - Returned `undefined` from `tabSwipeStyle` when idle so inline `transform`/`transition` no longer fights CSS `@keyframes` slide-in animations
+
 ## v1.2.87
 - Routed split-linked transactions directly to `/friend/split/add?id=<splitId>` (or `/friend/detail?id=<friendId>` for settlements) on tap and swipe **Edit** in `transactions/ListPage.vue` — eliminating the flash through the Expense page
 - Added a safe `onPageAfterIn()` fallback redirect in `EditPage.vue` for split-linked transactions opened from any other route
