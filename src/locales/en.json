@@ -3316,5 +3316,15 @@
   "Back to Home": "Back to Home",
   "Split": "Split",
   "Split Expense": "Split Expense",
-  "Split Account": "Split Account"
+  "Split Account": "Split Account",
+  "Net Balance": "Net Balance",
+  "Recent Split Bills": "Recent Split Bills",
+  "Tools": "Tools",
+  "bills": "bills",
+  "bill": "bill",
+  "Last": "Last",
+  "You paid": "You paid",
+  "All settled up": "All settled up",
+  "Bills": "Bills",
+  "Settled total": "Settled total"
 }

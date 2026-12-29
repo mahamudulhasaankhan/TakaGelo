@@ -12,22 +12,18 @@
         <f7-list strong inset dividers class="slim-list">
             <f7-list-item :title="tt('Total Receivable')" :after="formatAmount(friendsStore.totalReceivable)" class="balance-receivable"></f7-list-item>
             <f7-list-item :title="tt('Total Payable')" :after="formatAmount(friendsStore.totalPayable)" class="balance-payable"></f7-list-item>
+            <f7-list-item :title="tt('Net Balance')" :after="netBalanceText" :class="netBalanceClass"></f7-list-item>
         </f7-list>
 
-        <f7-block>
-            <f7-button raised fill :class="{ disabled: checkingIntegrity }" @click="runCheck">{{ tt('Check records') }}</f7-button>
-            <f7-button raised class="margin-top-half" icon-f7="person_3" @click="props.f7router.navigate('/friend/groups')">{{ tt('Groups') }}</f7-button>
-            <template v-if="integrityReport">
-                <p class="integrity-line" :class="integrityReport.balanced ? 'text-income' : 'text-expense'">
-                    {{ integrityReport.balanced ? tt('Records are balanced') : tt('Records need repair') }}
-                </p>
-                <p class="integrity-line text-color-gray">
-                    {{ tt('Missing linked transactions') }}: {{ integrityReport.missingLinkedTransactionIds.length }}
-                    · {{ tt('Orphan linked transactions') }}: {{ integrityReport.orphanLinkedTransactionIds.length }}
-                    · {{ tt('Unmarked linked transactions') }}: {{ integrityReport.unmarkedLinkedTransactionIds.length }}
-                </p>
-                <f7-button v-if="!integrityReport.balanced" fill color="orange" :class="{ disabled: repairingIntegrity }" @click="repair">{{ tt('Repair records') }}</f7-button>
-            </template>
+        <f7-block class="margin-vertical-half">
+            <f7-row tag="div">
+                <f7-col>
+                    <f7-button fill raised icon-f7="plus_square" @click="props.f7router.navigate('/friend/split/add')">{{ tt('New Split Bill') }}</f7-button>
+                </f7-col>
+                <f7-col>
+                    <f7-button raised icon-f7="person_3" @click="props.f7router.navigate('/friend/groups')">{{ tt('Groups') }}</f7-button>
+                </f7-col>
+            </f7-row>
         </f7-block>
 
         <f7-block-title>{{ tt('Friends') }}</f7-block-title>
@@ -55,8 +51,8 @@
                     <span>{{ friend.name }}</span>
                     <span class="friend-balance" :class="balanceClass(friend.id)">{{ balanceText(friend.id) }}</span>
                 </template>
-                <template #subtitle v-if="friend.phone">
-                    <span>{{ friend.phone }}</span>
+                <template #subtitle>
+                    <span>{{ friendReasonText(friend) }}</span>
                 </template>
                 <f7-swipeout-actions right>
                     <f7-swipeout-button color="orange" close @click="startEdit(friend)">{{ tt('Edit') }}</f7-swipeout-button>
@@ -76,17 +72,49 @@
             <f7-button fill @click="showQuickAdd = true">{{ tt('Add Friend') }}</f7-button>
         </f7-block>
 
-        <f7-block v-if="visibleFriends.length > 1">
-            <f7-button raised :active="mergeMode" @click="toggleMergeMode">{{ tt('Merge friends') }}</f7-button>
-            <template v-if="mergeMode">
-                <p class="text-color-gray" style="font-size: 12px">{{ tt('Select two friends (first one is kept)') }}: {{ mergeSelectedIds.length }}/2</p>
-                <f7-button fill color="orange" :class="{ disabled: mergeSelectedIds.length !== 2 || merging }" @click="confirmMerge">{{ tt('Merge selected friends') }}</f7-button>
-            </template>
-        </f7-block>
+        <template v-if="recentSplitBills.length > 0">
+            <f7-block-title>{{ tt('Recent Split Bills') }}</f7-block-title>
+            <f7-list strong inset dividers class="slim-list">
+                <f7-list-item
+                    link="#"
+                    no-chevron
+                    :key="bill.id"
+                    v-for="bill in recentSplitBills"
+                    @click="props.f7router.navigate(`/friend/split/add?id=${bill.id}`)"
+                >
+                    <template #title>
+                        <span>{{ bill.title || tt('Split Bill') }}</span>
+                        <span class="friend-balance text-color-gray">{{ formatAmount(bill.totalAmount) }}</span>
+                    </template>
+                    <template #subtitle>
+                        <span>{{ formatRecentBillSubtitle(bill) }}</span>
+                    </template>
+                </f7-list-item>
+            </f7-list>
+        </template>
 
-        <f7-block>
-            <f7-button fill raised icon-f7="plus_square" @click="props.f7router.navigate('/friend/split/add')">{{ tt('New Split Bill') }}</f7-button>
-            <p class="text-color-gray" style="font-size: 12px">{{ tt('Positive balance (green) means you will receive; negative (red) means you will pay.') }}</p>
+        <f7-block-title>{{ tt('Tools') }}</f7-block-title>
+        <f7-block class="margin-top-half">
+            <f7-button raised :class="{ disabled: checkingIntegrity }" @click="runCheck">{{ tt('Check records') }}</f7-button>
+            <template v-if="integrityReport">
+                <p class="integrity-line" :class="integrityReport.balanced ? 'text-income' : 'text-expense'">
+                    {{ integrityReport.balanced ? tt('Records are balanced') : tt('Records need repair') }}
+                </p>
+                <p class="integrity-line text-color-gray">
+                    {{ tt('Missing linked transactions') }}: {{ integrityReport.missingLinkedTransactionIds.length }}
+                    · {{ tt('Orphan linked transactions') }}: {{ integrityReport.orphanLinkedTransactionIds.length }}
+                    · {{ tt('Unmarked linked transactions') }}: {{ integrityReport.unmarkedLinkedTransactionIds.length }}
+                </p>
+                <f7-button v-if="!integrityReport.balanced" fill color="orange" :class="{ disabled: repairingIntegrity }" @click="repair">{{ tt('Repair records') }}</f7-button>
+            </template>
+            <template v-if="visibleFriends.length > 1">
+                <f7-button raised class="margin-top-half" :active="mergeMode" @click="toggleMergeMode">{{ tt('Merge friends') }}</f7-button>
+                <template v-if="mergeMode">
+                    <p class="text-color-gray" style="font-size: 12px">{{ tt('Select two friends (first one is kept)') }}: {{ mergeSelectedIds.length }}/2</p>
+                    <f7-button fill color="orange" :class="{ disabled: mergeSelectedIds.length !== 2 || merging }" @click="confirmMerge">{{ tt('Merge selected friends') }}</f7-button>
+                </template>
+            </template>
+            <p class="text-color-gray margin-top-half" style="font-size: 12px">{{ tt('Positive balance (green) means you will receive; negative (red) means you will pay.') }}</p>
         </f7-block>
 
         <friend-quick-add-sheet v-model:show="showQuickAdd" @saved="onFriendSaved"></friend-quick-add-sheet>
@@ -121,7 +149,7 @@ import { useI18nUIComponents } from '@/lib/ui/mobile.ts';
 import { useFriendsStore } from '@/stores/friend.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import { useUserStore } from '@/stores/user.ts';
-import { toMinorUnits, type FriendRecord, type SplitIntegrityReport } from '@/lib/friends.ts';
+import { ME_PARTICIPANT_ID, toMinorUnits, type FriendRecord, type SharedExpense, type SplitIntegrityReport } from '@/lib/friends.ts';
 
 const props = defineProps<{
     f7router: Router.Router;
@@ -168,6 +196,52 @@ const displayFriends = computed<FriendRecord[]>(() => {
         return filterMode.value === 'receivable' ? balance > 0 : balance < 0;
     });
 });
+
+const netBalance = computed<number>(() => friendsStore.totalReceivable - friendsStore.totalPayable);
+const netBalanceText = computed<string>(() => {
+    const val = netBalance.value;
+    if (val > 0) {
+        return `+${formatAmount(val)}`;
+    }
+    if (val < 0) {
+        return `−${formatAmount(-val)}`;
+    }
+    return formatAmount(0);
+});
+const netBalanceClass = computed<string>(() => netBalance.value > 0 ? 'balance-receivable' : netBalance.value < 0 ? 'balance-payable' : '');
+
+const recentSplitBills = computed<SharedExpense[]>(() => {
+    return [...friendsStore.sharedExpenses]
+        .sort((a, b) => b.time - a.time)
+        .slice(0, 5);
+});
+
+function formatRecentBillSubtitle(bill: SharedExpense): string {
+    const names = bill.participants
+        .filter(p => p.participantId !== ME_PARTICIPANT_ID)
+        .map(p => friendsStore.getFriendName(p.participantId));
+    const dateStr = new Date(bill.time * 1000).toLocaleDateString();
+    return names.length > 0 ? `${names.join(', ')} · ${dateStr}` : dateStr;
+}
+
+function friendReasonText(friend: FriendRecord): string {
+    const bills = friendsStore.sharedExpenses
+        .filter(exp => exp.participants.some(p => p.participantId === friend.id))
+        .sort((a, b) => b.time - a.time);
+
+    if (bills.length > 0) {
+        const latest = bills[0]!;
+        const countLabel = bills.length === 1 ? `1 ${tt('bill')}` : `${bills.length} ${tt('bills')}`;
+        return `${countLabel} · ${tt('Last')}: ${latest.title || tt('Split Bill')} (${formatAmount(latest.totalAmount)})`;
+    }
+
+    const settlementsCount = friendsStore.settlements.filter(s => s.friendId === friend.id).length;
+    if (settlementsCount > 0) {
+        return tt('All settled up');
+    }
+
+    return friend.phone || tt('All settled up');
+}
 
 function formatAmount(amount: number): string {
     return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(amount)));

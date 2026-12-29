@@ -1,5 +1,17 @@
 # TakaGelo Changelog
 
+## v1.2.94
+- Upgraded **Split Expense** (`friends/ListPage.vue`):
+  - Added **Net Balance** (`+৳X` / `−৳Y`) to Summary and moved **New Split Bill** + **Groups** side-by-side right underneath
+  - Added reason subtitles to friend rows (`2 bills · Last: Lunch (৳300)` or `All settled up`)
+  - Added a **Recent Split Bills** section (latest 5 bills, tap to open/edit)
+  - Moved maintenance buttons (`Check records`, `Merge friends`) into a clean **Tools** section at the bottom
+- Upgraded **Friend Detail** (`friends/DetailPage.vue`):
+  - Added **Bills / Settled total** breakdown under Balance
+  - Rewrote expense history subtitles into plain human-readable text (`You paid ৳300 · Their share: ৳150 · bKash` / `They paid ৳300 · Your share: ৳150`)
+  - Made expense history rows **tappable** to open/edit directly (in addition to swipe actions)
+- Synced 10 new Split Expense UI keys across all 28 locale JSON files
+
 ## v1.2.93
 - Renamed the `Receivables` category header to **Split Account** in `accounts/ListPage.vue` when it contains only the system Split Expense account (synced `"Split Account"` across all 28 locale JSON files)
 - Displayed the signed net split balance (`+৳X` / `-৳Y` / `৳0.00`) on **both** the **Split Account** category header and the **Split Expense** account row

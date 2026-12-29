@@ -8,9 +8,12 @@
         <f7-block-title>{{ tt('Balance') }}</f7-block-title>
         <f7-list strong inset dividers class="slim-list">
             <f7-list-item :title="balanceTitle" :after="formatAmount(Math.abs(balance))" :class="balance > 0 ? 'balance-receivable' : balance < 0 ? 'balance-payable' : ''">
-                <template #footer v-if="friend">
+                <template #subtitle v-if="friendBillCount > 0 || friendSettledTotal > 0">
+                    <span>{{ tt('Bills') }}: {{ friendBillCount }} · {{ tt('Settled total') }}: {{ formatAmount(friendSettledTotal) }}</span>
+                </template>
+                <template #footer v-if="friend && (friend.phone || friend.note)">
                     <span v-if="friend.phone">{{ friend.phone }}</span>
-                    <span v-if="friend.note"> · {{ friend.note }}</span>
+                    <span v-if="friend.note">{{ friend.phone ? ' · ' : '' }}{{ friend.note }}</span>
                 </template>
             </f7-list-item>
         </f7-list>
@@ -33,7 +36,14 @@
 
         <f7-block-title>{{ tt('History') }}</f7-block-title>
         <f7-list strong inset dividers class="slim-list" v-if="timeline.length > 0">
-            <f7-list-item v-for="entry in timeline" :key="entry.key" swipeout>
+            <f7-list-item
+                v-for="entry in timeline"
+                :key="entry.key"
+                swipeout
+                :link="entry.kind === 'expense' ? '#' : undefined"
+                :no-chevron="entry.kind === 'expense'"
+                @click="entry.kind === 'expense' ? editExpense(entry.id) : undefined"
+            >
                 <template #title>
                     <span>{{ entry.title }}</span>
                     <span class="entry-delta" :class="entry.delta >= 0 ? 'text-income' : 'text-expense'">
@@ -119,7 +129,17 @@ const friendId = computed<string>(() => props.f7route?.query?.['id'] ?? '');
 const friend = computed(() => friendsStore.friends.find(f => f.id === friendId.value));
 const friendName = computed<string>(() => friend.value?.name ?? tt('Friend'));
 const balance = computed<number>(() => friendsStore.friendBalances[friendId.value] ?? 0);
-const balanceTitle = computed<string>(() => balance.value > 0 ? tt('Will receive') : balance.value < 0 ? tt('Will pay') : tt('Settled'));
+const balanceTitle = computed<string>(() => balance.value > 0 ? tt('Will receive') : balance.value < 0 ? tt('Will pay') : tt('All settled up'));
+
+const friendBillCount = computed<number>(() =>
+    friendsStore.sharedExpenses.filter(exp => exp.participants.some(p => p.participantId === friendId.value)).length
+);
+
+const friendSettledTotal = computed<number>(() =>
+    friendsStore.settlements
+        .filter(s => s.friendId === friendId.value)
+        .reduce((sum, s) => sum + s.amount, 0)
+);
 
 const plainAccounts = computed(() => {
     const accounts = accountsStore.allPlainAccounts?.length ? accountsStore.allPlainAccounts : accountsStore.allAccounts;
@@ -150,15 +170,20 @@ const timeline = computed<TimelineEntry[]>(() => {
             .map(p => accountsStore.allAccountsMap[p.accountId]?.name)
             .filter((name): name is string => !!name);
         const paidFromText = myPaymentNames.length > 0
-            ? ` · ${tt('Paid From Account')}: ${myPaymentNames.join(', ')}`
+            ? ` · ${myPaymentNames.join(', ')}`
             : '';
+        const delta = participant.shareAmount - participant.paidAmount;
+        const myPaid = myEntry?.paidAmount ?? 0;
+        const summarySubtitle = myPaid >= participant.paidAmount && myPaid > 0
+            ? `${tt('You paid')} ${formatAmount(myPaid)} · ${tt('Their share')}: ${formatAmount(participant.shareAmount)}${paidFromText}`
+            : `${tt('They paid')} ${formatAmount(participant.paidAmount)} · ${tt('Your share')}: ${formatAmount(myEntry?.shareAmount ?? 0)}${paidFromText}`;
         entries.push({
             key: `expense-${expense.id}`,
             kind: 'expense',
             id: expense.id,
             title: expense.title || tt('Split Bill'),
-            subtitle: `${tt('Their share')}: ${formatAmount(participant.shareAmount)} · ${tt('They paid')}: ${formatAmount(participant.paidAmount)} · ${tt('Your share')}: ${formatAmount(myEntry?.shareAmount ?? 0)}${paidFromText}`,
-            delta: participant.shareAmount - participant.paidAmount,
+            subtitle: summarySubtitle,
+            delta,
             time: expense.time
         });
     }
