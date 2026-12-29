@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Are you sure you want to log out?",
     "Unable to logout": "Unable to logout",
     "Application Lock": "Application Lock",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Application lock has been enabled",
     "Application lock is not enabled": "Application lock is not enabled",
     "Enable Application Lock": "Enable Application Lock",

@@ -231,6 +231,11 @@ export const useSettingsStore = defineStore('settings', () => {
         appSettings.value.applicationLockWebAuthn = value;
     }
 
+    function setAppLockRelockAfterMinutes(value: number): void {
+        updateApplicationSettingsValue('appLockRelockAfterMinutes', value);
+        appSettings.value.appLockRelockAfterMinutes = value;
+    }
+
     // Navigation Bar
     function setShowAddTransactionButtonInDesktopNavbar(value: boolean): void {
         updateApplicationSettingsValue('showAddTransactionButtonInDesktopNavbar', value);
@@ -684,6 +689,7 @@ export const useSettingsStore = defineStore('settings', () => {
         setEnableApplicationLock,
         setApplicationLockType,
         setEnableApplicationLockWebAuthn,
+        setAppLockRelockAfterMinutes,
         // -- Navigation Bar
         setShowAddTransactionButtonInDesktopNavbar,
         // -- Overview Page

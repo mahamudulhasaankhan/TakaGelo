@@ -52,6 +52,7 @@ export interface ApplicationSettings extends BaseApplicationSetting {
     applicationLock: boolean;
     applicationLockType: string; // 'none' | 'device' | 'pin' | 'device+pin'
     applicationLockWebAuthn: boolean;
+    appLockRelockAfterMinutes: number;
     // Navigation Bar
     showAddTransactionButtonInDesktopNavbar: boolean;
     // Overview Page
@@ -240,6 +241,7 @@ export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
     applicationLock: false,
     applicationLockType: 'none',
     applicationLockWebAuthn: false,
+    appLockRelockAfterMinutes: 5,
     // Navigation Bar
     showAddTransactionButtonInDesktopNavbar: true,
     // Overview Page

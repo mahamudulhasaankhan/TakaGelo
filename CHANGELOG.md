@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.78
+- Added Expense/Income/Transfer shortcuts and Split Bill to the add-transaction popover in `AddTransactionButtonWidget.vue`; replaced Split Bill with type shortcuts in the HomePage tabbar long-press popover
+- Made the application-lock relock timeout configurable (1/5/15/30 minutes) via `appLockRelockAfterMinutes` setting (`core/setting.ts`, `lib/settings.ts`, `stores/setting.ts`), with a segmented selector on `ApplicationLockPage.vue`
+
 ## v1.2.77
 - Split `src/models/transaction.ts` into focused modules (`transactionCore.ts`, `transactionAmounts.ts`, `transactionRequests.ts`, `transactionResponses.ts`, `transactionStatistics.ts`)
 - Extracted linked-transaction creation/rollback/deletion helpers from `src/stores/friend.ts` into `src/stores/friendTransactions.ts`

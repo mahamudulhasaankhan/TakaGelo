@@ -7,7 +7,7 @@ import type { UserBasicInfo } from '@/models/user.ts';
 import type { TransactionDraft } from '@/models/transaction.ts';
 
 import { isString, isObject } from './common.ts';
-import { isEnableApplicationLock } from './settings.ts';
+import { getAppLockRelockAfterMinutes, isEnableApplicationLock } from './settings.ts';
 import { clearAllUserCaches } from './cache.ts';
 import logger from './logger.ts';
 
@@ -84,7 +84,7 @@ export function relockAppIfBackgroundTooLong(nowMs: number = Date.now()): boolea
         return false;
     }
 
-    if (nowMs - backgroundedAt < APP_LOCK_RELOCK_AFTER_MS) {
+    if (nowMs - backgroundedAt < getAppLockRelockAfterMinutes() * 60 * 1000) {
         return false;
     }
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const toggles = vi.hoisted(() => ({ applicationLockEnabled: true }));
+const toggles = vi.hoisted(() => ({ applicationLockEnabled: true, relockMinutes: 5 }));
 
 vi.hoisted(() => {
     const makeStorage = () => {
@@ -20,7 +20,8 @@ vi.hoisted(() => {
 });
 
 vi.mock('@/lib/settings.ts', () => ({
-    isEnableApplicationLock: () => toggles.applicationLockEnabled
+    isEnableApplicationLock: () => toggles.applicationLockEnabled,
+    getAppLockRelockAfterMinutes: () => toggles.relockMinutes
 }));
 vi.mock('@/lib/cache.ts', () => ({ clearAllUserCaches: vi.fn() }));
 
@@ -42,6 +43,7 @@ beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
     toggles.applicationLockEnabled = true;
+    toggles.relockMinutes = 5;
     seedUnlockedSession();
 });
 
@@ -68,5 +70,15 @@ describe('application lock auto-relock after background timeout', () => {
         toggles.applicationLockEnabled = false;
         markAppBackgrounded(1_000_000);
         expect(relockAppIfBackgroundTooLong(1_000_000 + APP_LOCK_RELOCK_AFTER_MS * 2)).toBe(false);
+    });
+});
+
+describe('configurable relock timeout', () => {
+    it('uses the configured minutes instead of the default', () => {
+        toggles.relockMinutes = 15;
+        markAppBackgrounded(1_000_000);
+        expect(relockAppIfBackgroundTooLong(1_000_000 + 10 * 60 * 1000)).toBe(false);
+        markAppBackgrounded(1_000_000);
+        expect(relockAppIfBackgroundTooLong(1_000_000 + 16 * 60 * 1000)).toBe(true);
     });
 });

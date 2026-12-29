@@ -8,6 +8,15 @@
         <f7-list strong inset dividers class="margin-top-half">
             <f7-list-item :title="tt('Status')" :after="tt(isEnableApplicationLock ? 'Enabled' : 'Disabled')"></f7-list-item>
             <f7-list-item :title="tt('Lock Type')" :after="lockTypeDisplayName" v-if="isEnableApplicationLock"></f7-list-item>
+            <f7-list-item :title="tt('Relock After')" v-if="isEnableApplicationLock">
+                <template #after>
+                    <f7-segmented small>
+                        <f7-button small :active="settingsStore.appSettings.appLockRelockAfterMinutes === minutes"
+                                   v-for="minutes in [1, 5, 15, 30]" :key="minutes"
+                                   @click="settingsStore.setAppLockRelockAfterMinutes(minutes)">{{ minutes }}m</f7-button>
+                    </f7-segmented>
+                </template>
+            </f7-list-item>
             <f7-list-item v-if="isEnableApplicationLock && isPinLockType">
                 <template #after-title>
                     {{ tt('Unlock with PIN Code') }}

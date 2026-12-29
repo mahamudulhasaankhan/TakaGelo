@@ -15,6 +15,34 @@
 
     <f7-popover class="add-transaction-button-widget-popover-menu" :class="`add-transaction-button-widget-popover-menu-${widgetId}`">
         <f7-list dividers>
+            <f7-list-item key="AddExpense" link="#" no-chevron popover-close
+                          :title="tt('Expense')"
+                          @click="emit('navigate', MobileOverviewWidgetNavigationType.Url, '/transaction/add?type=3')">
+                <template #media>
+                    <f7-icon f7="arrow_down_circle"></f7-icon>
+                </template>
+            </f7-list-item>
+            <f7-list-item key="AddIncome" link="#" no-chevron popover-close
+                          :title="tt('Income')"
+                          @click="emit('navigate', MobileOverviewWidgetNavigationType.Url, '/transaction/add?type=2')">
+                <template #media>
+                    <f7-icon f7="arrow_up_circle"></f7-icon>
+                </template>
+            </f7-list-item>
+            <f7-list-item key="AddTransfer" link="#" no-chevron popover-close
+                          :title="tt('Transfer')"
+                          @click="emit('navigate', MobileOverviewWidgetNavigationType.Url, '/transaction/add?type=4')">
+                <template #media>
+                    <f7-icon f7="arrow_left_arrow_right"></f7-icon>
+                </template>
+            </f7-list-item>
+            <f7-list-item key="AddSplitBill" link="#" no-chevron popover-close
+                          :title="tt('Split Bill with Friends')"
+                          @click="emit('navigate', MobileOverviewWidgetNavigationType.Url, '/friend/split/add')">
+                <template #media>
+                    <f7-icon f7="person_2_square_stack"></f7-icon>
+                </template>
+            </f7-list-item>
             <f7-list-item key="AddTransaction" link="#" popover-close
                           :title="tt('Add Transaction')"
                           @click="emit('navigate', MobileOverviewWidgetNavigationType.Url, '/transaction/add')"
@@ -183,7 +211,8 @@ const buttonStyle = computed<Record<string, string>>((): Record<string, string> 
     };
 });
 
-const hasTransactionAddMenuItems = computed<boolean>(() => isTransactionFromAITextRecognitionEnabled() || isTransactionFromAIImageRecognitionEnabled() || isTransactionFromSpeechRecognitionEnabled() || (allNormalTransactionTemplates.value && allNormalTransactionTemplates.value.length > 0));
+// The popover always contains the Expense/Income/Transfer/Split Bill shortcuts.
+const hasTransactionAddMenuItems = computed<boolean>(() => true);
 </script>
 
 <style>

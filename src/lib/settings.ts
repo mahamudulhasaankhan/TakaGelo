@@ -128,6 +128,13 @@ export function isEnableApplicationLock(): boolean {
     return getApplicationSettings().applicationLock;
 }
 
+export const APP_LOCK_RELOCK_AFTER_MINUTE_OPTIONS: readonly number[] = [1, 5, 15, 30];
+
+export function getAppLockRelockAfterMinutes(): number {
+    const minutes = getApplicationSettings().appLockRelockAfterMinutes;
+    return APP_LOCK_RELOCK_AFTER_MINUTE_OPTIONS.includes(minutes) ? minutes : 5;
+}
+
 export function isEnableSwipeBack(): boolean {
     return getApplicationSettings().swipeBack;
 }
