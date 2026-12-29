@@ -1,5 +1,14 @@
 # TakaGelo Changelog
 
+## v1.3.7
+- Polished native **Savings** and **Loan & Debt** auto sub-account Transfers to feel effortless:
+  - Auto pre-selected **`Loans`** as Destination (`Lending Money` / `Repayment`) or Source (`Borrowing Money` / `Debt Collection`) in `EditPage.vue`
+  - Added a live preview helper badge before saving (showing target sub-account, current balance, and **`Will auto-hide at 0`** when emptying)
+  - Added polite over-withdraw / over-repay warning (**`Only available: ...`**) and a 1-tap **`Fill remaining`** chip
+  - Added 1-tap **`Withdraw`** (Savings sub-accounts) and **`Settle Up`** (Loan sub-accounts) swipe actions in `accounts/ListPage.vue` that open Transfer pre-filled with the exact remaining amount, and hid raw `takagelo-savings-sub` / `takagelo-loan-sub` comments from sub-account footers
+  - Added `syncManagedSubAccountVisibility()` in `transactions/ListPage.vue` so deleting a full withdrawal/repayment automatically restores (un-hides) the sub-account
+  - Synced 8 new helper keys across all 28 locale JSON files
+
 ## v1.3.6
 - Added **automatic Loan & Debt sub-account lifecycle** with a dedicated **`Person Name`** field and 1-tap suggestion chips in `EditPage.vue` (`src/lib/loanTransfer.ts` + `src/lib/__tests__/loanTransfer.test.ts`):
   - Selecting any **`Loan & Debt`** Transfer category (`Lending Money`, `Borrowing Money`, `Repayment`, `Debt Collection`) shows a clean **`Person Name`** input + clickable suggestion chips from previous loan names & friends (keeping **Description** completely free for notes)

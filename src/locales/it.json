@@ -3343,5 +3343,13 @@
   "Withdrawn from": "Withdrawn from",
   "Default categories already added": "Default categories already added",
   "Person Name": "Person Name",
-  "Loan with": "Loan with"
+  "Loan with": "Loan with",
+  "Withdraw": "Withdraw",
+  "Fill remaining": "Fill remaining",
+  "Will auto-hide at 0": "Will auto-hide at 0",
+  "Will save to": "Will save to",
+  "Will withdraw from": "Will withdraw from",
+  "Will record under": "Will record under",
+  "Only available": "Only available",
+  "New sub-account": "New sub-account"
 }

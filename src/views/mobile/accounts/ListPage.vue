@@ -108,9 +108,11 @@
                         <li v-if="account.type === AccountType.MultiSubAccounts.type">
                             <ul class="no-padding">
                                 <f7-list-item class="no-sortable nested-list-item-child"
+                                              :swipeout="!sortable && (isSavingsSubAccount(subAccount) || isLoanSubAccount(subAccount))"
                                               :class="{ 'actual-first-child': subAccount.id === firstShowingIds.subAccounts[account.id], 'actual-last-child': subAccount.id === lastShowingIds.subAccounts[account.id] }"
                                               :id="getAccountDomId(subAccount)"
-                                              :title="subAccount.name" :footer="subAccount.comment"
+                                              :title="subAccount.name"
+                                              :footer="isManagedSubAccount(subAccount) ? '' : subAccount.comment"
                                               :after="!showAvailableCreditForCreditCard || account.category !== AccountCategory.CreditCard.type ? accountBalance(account, subAccount.id, showAccountBalance) : ''"
                                               :link="!sortable ? '/transaction/list?accountIds=' + subAccount.id : null"
                                               :key="subAccount.id"
@@ -124,6 +126,12 @@
                                             </f7-badge>
                                         </ItemIcon>
                                     </template>
+                                    <f7-swipeout-actions right v-if="!sortable && isSavingsSubAccount(subAccount)">
+                                        <f7-swipeout-button color="green" close @click="quickWithdrawSavings(subAccount)">{{ tt('Withdraw') }}</f7-swipeout-button>
+                                    </f7-swipeout-actions>
+                                    <f7-swipeout-actions right v-if="!sortable && isLoanSubAccount(subAccount)">
+                                        <f7-swipeout-button color="orange" close @click="quickSettleLoan(subAccount)">{{ tt('Settle Up') }}</f7-swipeout-button>
+                                    </f7-swipeout-actions>
                                 </f7-list-item>
                             </ul>
                         </li>
@@ -249,6 +257,8 @@ import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 import { useFriendsStore } from '@/stores/friend.ts';
 import { SPLIT_SYSTEM_ACCOUNT_COMMENT, toMinorUnits } from '@/lib/friends.ts';
+import { SAVINGS_SUB_ACCOUNT_COMMENT } from '@/lib/savingsTransfer.ts';
+import { LOAN_SUB_ACCOUNT_COMMENT } from '@/lib/loanTransfer.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 
 import { TextDirection } from '@/core/text.ts';
@@ -288,6 +298,26 @@ const friendsStore = useFriendsStore();
 
 function isSplitSystemAccount(account: Account): boolean {
     return account.comment === SPLIT_SYSTEM_ACCOUNT_COMMENT;
+}
+
+function isSavingsSubAccount(account: Account): boolean {
+    return account.comment === SAVINGS_SUB_ACCOUNT_COMMENT;
+}
+
+function isLoanSubAccount(account: Account): boolean {
+    return account.comment === LOAN_SUB_ACCOUNT_COMMENT;
+}
+
+function isManagedSubAccount(account: Account): boolean {
+    return isSavingsSubAccount(account) || isLoanSubAccount(account);
+}
+
+function quickWithdrawSavings(subAccount: Account): void {
+    props.f7router.navigate(`/transaction/add?type=4&savingsWithdrawId=${subAccount.id}`);
+}
+
+function quickSettleLoan(subAccount: Account): void {
+    props.f7router.navigate(`/transaction/add?type=4&loanSettleId=${subAccount.id}`);
 }
 
 const splitAccountSummaryFooter = computed<string>(() => {

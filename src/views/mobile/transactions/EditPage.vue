@@ -281,6 +281,24 @@
             </f7-list-item>
 
             <f7-list-item
+                class="savings-loan-preview-row"
+                v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.Add && transaction.type === TransactionType.Transfer && transferPreviewInfo"
+            >
+                <div class="width-100">
+                    <div class="preview-line" :class="transferPreviewInfo.isWarning ? 'text-color-orange' : 'text-color-gray'">
+                        {{ transferPreviewInfo.text }}
+                    </div>
+                    <div class="margin-top-half" v-if="transferPreviewInfo.fillRemainingMinor > 0">
+                        <f7-chip
+                            :text="`${tt('Fill remaining')}: ${formatMinorForPreview(transferPreviewInfo.fillRemainingMinor)}`"
+                            color="green"
+                            @click="applyRemainingAmount(transferPreviewInfo.fillRemainingMinor)"
+                        ></f7-chip>
+                    </div>
+                </div>
+            </f7-list-item>
+
+            <f7-list-item
                 class="transaction-edit-datetime list-item-with-header-and-title"
                 link="#" no-chevron
                 :class="{ 'disabled': mode === TransactionEditPageMode.Edit && transaction.type === TransactionType.ModifyBalance, 'readonly': mode === TransactionEditPageMode.View && transaction.utcOffset === currentTimezoneOffsetMinutes }"
@@ -626,12 +644,15 @@ import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName 
 import { type SetTransactionOptions } from '@/lib/transaction.ts';
 import {
     ensureSavingsSubAccount,
+    getSubAccountNetMinor,
     hideSavingsSubAccountIfEmpty,
     isSavingsDepositCategoryNames,
     isSavingsWithdrawCategoryNames
 } from '@/lib/savingsTransfer.ts';
 import {
     ensureLoanSubAccount,
+    findLoanSubAccountByPerson,
+    findLoansParentAccountId,
     getExistingLoanPersonNames,
     getLoanTransferKind,
     hideLoanSubAccountIfSettled,
@@ -763,6 +784,130 @@ const filteredLoanNameSuggestions = computed<string[]>(() => {
         ? allNames.filter(n => n.toLowerCase().includes(q))
         : allNames;
     return matches.slice(0, 8);
+});
+
+watch(activeLoanTransferKind, (kind) => {
+    if (!kind) {
+        return;
+    }
+    const loansParentId = findLoansParentAccountId();
+    if (!loansParentId) {
+        return;
+    }
+    if (kind === 'lending' || kind === 'repayment') {
+        if (!transaction.value.destinationAccountId || transaction.value.destinationAccountId === transaction.value.sourceAccountId) {
+            transaction.value.destinationAccountId = loansParentId;
+        }
+    } else if (kind === 'borrowing' || kind === 'collection') {
+        if (!transaction.value.sourceAccountId || transaction.value.sourceAccountId === transaction.value.destinationAccountId) {
+            transaction.value.sourceAccountId = loansParentId;
+        }
+    }
+});
+
+function formatMinorForPreview(minorAmount: number): string {
+    return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(Math.abs(minorAmount)), sourceAccountCurrency.value || defaultCurrency.value);
+}
+
+function applyRemainingAmount(minorAmount: number): void {
+    transaction.value.sourceAmount = minorAmount;
+    transaction.value.destinationAmount = minorAmount;
+}
+
+const transferPreviewInfo = computed<{ text: string; isWarning: boolean; fillRemainingMinor: number } | null>(() => {
+    if (pageTypeAndMode?.type !== TransactionEditPageType.Transaction || mode.value !== TransactionEditPageMode.Add || transaction.value.type !== TransactionType.Transfer || !transaction.value.transferCategoryId) {
+        return null;
+    }
+    const subCat = transactionCategoriesStore.allTransactionCategoriesMap[transaction.value.transferCategoryId];
+    const parentCat = subCat && subCat.parentId && subCat.parentId !== '0'
+        ? transactionCategoriesStore.allTransactionCategoriesMap[subCat.parentId]
+        : undefined;
+    if (!subCat || !parentCat) {
+        return null;
+    }
+
+    const enteredMinor = transaction.value.sourceAmount || 0;
+
+    if (isSavingsDepositCategoryNames(parentCat.name, subCat.name)) {
+        const destAcc = accountsStore.allAccountsMap[transaction.value.destinationAccountId];
+        const destName = destAcc?.name || '';
+        return {
+            text: `${tt('Will save to')} ${destName ? `${destName} › ` : ''}${subCat.name} (${tt('New sub-account')})`,
+            isWarning: false,
+            fillRemainingMinor: 0
+        };
+    }
+
+    if (isSavingsWithdrawCategoryNames(parentCat.name, subCat.name)) {
+        const srcId = transaction.value.sourceAccountId;
+        if (!srcId) {
+            return null;
+        }
+        const availMinor = getSubAccountNetMinor(srcId);
+        const srcAcc = accountsStore.allAccountsMap[srcId];
+        if (availMinor > 0 && enteredMinor > availMinor) {
+            return {
+                text: `${tt('Only available')}: ${formatMinorForPreview(availMinor)}`,
+                isWarning: true,
+                fillRemainingMinor: availMinor
+            };
+        }
+        if (availMinor > 0 && enteredMinor === availMinor) {
+            return {
+                text: `${tt('Will withdraw from')} ${srcAcc?.name ?? ''} · ${tt('Will auto-hide at 0')}`,
+                isWarning: false,
+                fillRemainingMinor: 0
+            };
+        }
+        if (availMinor > 0) {
+            return {
+                text: `${tt('Will withdraw from')} ${srcAcc?.name ?? ''} (${formatMinorForPreview(availMinor)})`,
+                isWarning: false,
+                fillRemainingMinor: availMinor
+            };
+        }
+        return null;
+    }
+
+    const loanKind = getLoanTransferKind(parentCat.name, subCat.name);
+    if (loanKind) {
+        const person = loanPersonName.value.trim();
+        if (!person) {
+            return null;
+        }
+        const existingSub = findLoanSubAccountByPerson(person);
+        if (isLoanSettleKind(loanKind) && existingSub) {
+            const availMinor = Math.abs(getSubAccountNetMinor(existingSub.id));
+            if (availMinor > 0 && enteredMinor > availMinor) {
+                return {
+                    text: `${tt('Only available')}: ${formatMinorForPreview(availMinor)}`,
+                    isWarning: true,
+                    fillRemainingMinor: availMinor
+                };
+            }
+            if (availMinor > 0 && enteredMinor === availMinor) {
+                return {
+                    text: `${tt('Will record under')} Loans › ${existingSub.name} · ${tt('Will auto-hide at 0')}`,
+                    isWarning: false,
+                    fillRemainingMinor: 0
+                };
+            }
+            if (availMinor > 0) {
+                return {
+                    text: `${tt('Will record under')} Loans › ${existingSub.name} (${formatMinorForPreview(availMinor)})`,
+                    isWarning: false,
+                    fillRemainingMinor: availMinor
+                };
+            }
+        }
+        return {
+            text: `${tt('Will record under')} Loans › ${person}`,
+            isWarning: false,
+            fillRemainingMinor: 0
+        };
+    }
+
+    return null;
 });
 const splitSectionRef = ref<InstanceType<typeof SplitExpenseSection> | null>(null);
 const canSaveSplit = computed<boolean>(() => !!splitSectionRef.value?.canSave);
@@ -1984,8 +2129,77 @@ function onUploadPicture(event: Event): void {
     uploadPicture(pictureFile);
 }
 
+let didApplyTransferPrefill = false;
+
+function findTransferCategoryByNames(parentName: string, subName: string): string {
+    const map = transactionCategoriesStore.allTransactionCategoriesMap;
+    for (const id of Object.keys(map)) {
+        const sub = map[id];
+        if (!sub || !sub.parentId || sub.parentId === '0') {
+            continue;
+        }
+        const parent = map[sub.parentId];
+        if (!parent) {
+            continue;
+        }
+        if (parent.name.trim().toLowerCase() === parentName.toLowerCase()
+            && sub.name.trim().toLowerCase() === subName.toLowerCase()) {
+            return sub.id;
+        }
+    }
+    return '';
+}
+
+function applyTransferQuickPrefill(): void {
+    if (didApplyTransferPrefill || pageTypeAndMode?.type !== TransactionEditPageType.Transaction || mode.value !== TransactionEditPageMode.Add) {
+        return;
+    }
+    const savingsWithdrawId = query['savingsWithdrawId'];
+    const loanSettleId = query['loanSettleId'];
+    if (!savingsWithdrawId && !loanSettleId) {
+        return;
+    }
+    didApplyTransferPrefill = true;
+    transaction.value.type = TransactionType.Transfer;
+
+    if (savingsWithdrawId) {
+        const catId = findTransferCategoryByNames('Savings', 'Withdraw Savings');
+        if (catId) {
+            transaction.value.transferCategoryId = catId;
+        }
+        transaction.value.sourceAccountId = savingsWithdrawId;
+        const avail = getSubAccountNetMinor(savingsWithdrawId);
+        if (avail > 0) {
+            transaction.value.sourceAmount = avail;
+            transaction.value.destinationAmount = avail;
+        }
+    } else if (loanSettleId) {
+        const subAcc = accountsStore.allAccountsMap[loanSettleId];
+        const netMinor = getSubAccountNetMinor(loanSettleId);
+        const isCollection = netMinor >= 0;
+        const catId = findTransferCategoryByNames('Loan & Debt', isCollection ? 'Debt Collection' : 'Repayment');
+        if (catId) {
+            transaction.value.transferCategoryId = catId;
+        }
+        if (subAcc?.name) {
+            loanPersonName.value = subAcc.name;
+        }
+        if (isCollection) {
+            transaction.value.sourceAccountId = loanSettleId;
+        } else {
+            transaction.value.destinationAccountId = loanSettleId;
+        }
+        const absMinor = Math.abs(netMinor);
+        if (absMinor > 0) {
+            transaction.value.sourceAmount = absMinor;
+            transaction.value.destinationAmount = absMinor;
+        }
+    }
+}
+
 function onPageAfterIn(): void {
     routeBackOnError(props.f7router, loadingError);
+    applyTransferQuickPrefill();
 
     if (isSplitLinkedTx.value && pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode.value !== TransactionEditPageMode.Add) {
         window.setTimeout(() => {

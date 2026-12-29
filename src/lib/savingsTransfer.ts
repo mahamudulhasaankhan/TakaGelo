@@ -156,6 +156,26 @@ export async function ensureSavingsSubAccount(
     return { accountId: newSubId, parentName, created: true };
 }
 
+export function getSubAccountNetMinor(accountId: string): number {
+    const store = getLocalStore();
+    let netMinor = 0;
+    for (const tx of store.getAll(COLLECTIONS.transactions)) {
+        const type = Number(tx['type']);
+        const srcAmt = Number(tx['sourceAmount'] ?? 0);
+        const dstAmt = Number(tx['destinationAmount'] ?? srcAmt);
+        if (tx['sourceAccountId'] === accountId) {
+            if (type === 2 || type === 1) {
+                netMinor += srcAmt;
+            } else if (type === 3 || type === 4) {
+                netMinor -= srcAmt;
+            }
+        } else if (tx['destinationAccountId'] === accountId && type === 4) {
+            netMinor += dstAmt;
+        }
+    }
+    return netMinor;
+}
+
 /**
  * After a Savings Withdrawal transfer completes, hides the savings sub-account
  * automatically if its balance has reached 0 so the Accounts list stays clean
@@ -168,26 +188,7 @@ export async function hideSavingsSubAccountIfEmpty(accountId: string): Promise<b
         return false;
     }
 
-    // Compute exact balance from transactions referencing this sub-account
-    let netMinor = 0;
-    const allTxs = store.getAll(COLLECTIONS.transactions);
-    for (const tx of allTxs) {
-        const type = Number(tx['type']);
-        const srcAmt = Number(tx['sourceAmount'] ?? 0);
-        const dstAmt = Number(tx['destinationAmount'] ?? srcAmt);
-        if (tx['sourceAccountId'] === accountId) {
-            if (type === 2) { // Income
-                netMinor += srcAmt;
-            } else if (type === 3 || type === 4) { // Expense or Transfer out
-                netMinor -= srcAmt;
-            } else if (type === 1) { // ModifyBalance
-                netMinor += srcAmt;
-            }
-        } else if (tx['destinationAccountId'] === accountId && type === 4) {
-            netMinor += dstAmt;
-        }
-    }
-
+    const netMinor = getSubAccountNetMinor(accountId);
     if (netMinor <= 0) {
         await store.put(COLLECTIONS.accounts, {
             ...record,
@@ -197,4 +198,38 @@ export async function hideSavingsSubAccountIfEmpty(accountId: string): Promise<b
     }
 
     return false;
+}
+
+/**
+ * Re-syncs hidden state for any auto-managed savings or loan sub-accounts
+ * (e.g. after deleting a full withdrawal/repayment transaction).
+ */
+export async function syncManagedSubAccountVisibility(accountIds: readonly (string | undefined)[]): Promise<boolean> {
+    const store = getLocalStore();
+    let changed = false;
+    const seen = new Set<string>();
+
+    for (const id of accountIds) {
+        if (!id || seen.has(id)) {
+            continue;
+        }
+        seen.add(id);
+        const record = store.get(COLLECTIONS.accounts, id);
+        if (!record) {
+            continue;
+        }
+        const comment = record['comment'];
+        const isSavingsSub = comment === SAVINGS_SUB_ACCOUNT_COMMENT;
+        const isLoanSub = comment === 'takagelo-loan-sub';
+        if (!isSavingsSub && !isLoanSub) {
+            continue;
+        }
+        const netMinor = getSubAccountNetMinor(id);
+        const shouldHide = isSavingsSub ? netMinor <= 0 : netMinor === 0;
+        if (record['hidden'] !== shouldHide) {
+            await store.put(COLLECTIONS.accounts, { ...record, hidden: shouldHide });
+            changed = true;
+        }
+    }
+    return changed;
 }

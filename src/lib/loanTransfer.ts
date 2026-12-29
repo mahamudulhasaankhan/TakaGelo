@@ -88,6 +88,42 @@ export function getExistingLoanPersonNames(): string[] {
     return names;
 }
 
+export function findLoansParentAccountId(): string | null {
+    try {
+        const store = getLocalStore();
+        const existing = store.getAll(COLLECTIONS.accounts).find(acc =>
+            (acc['parentId'] === '0' || !acc['parentId'])
+            && Number(acc['category']) === AccountCategory.DebtAccount.type
+            && typeof acc['name'] === 'string'
+            && acc['name'].trim().toLowerCase() === LOAN_PARENT_ACCOUNT_NAME.toLowerCase()
+        );
+        return existing && typeof existing['id'] === 'string' ? existing['id'] : null;
+    } catch {
+        return null;
+    }
+}
+
+export function findLoanSubAccountByPerson(personName: string): { id: string; name: string } | null {
+    const clean = personName.trim().toLowerCase();
+    if (!clean) {
+        return null;
+    }
+    try {
+        const store = getLocalStore();
+        const match = store.getAll(COLLECTIONS.accounts).find(acc =>
+            acc['comment'] === LOAN_SUB_ACCOUNT_COMMENT
+            && typeof acc['name'] === 'string'
+            && acc['name'].trim().toLowerCase() === clean
+        );
+        if (match && typeof match['id'] === 'string' && typeof match['name'] === 'string') {
+            return { id: match['id'], name: match['name'] };
+        }
+    } catch {
+        // ignore store read errors
+    }
+    return null;
+}
+
 /**
  * Finds or creates the parent `Loans` DebtAccount container when no explicit
  * parent account is provided.

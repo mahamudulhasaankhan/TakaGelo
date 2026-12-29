@@ -670,6 +670,7 @@ import { unlockTokenByPinCode, getUserAppLockState, getDeviceLockConfig, unlockT
 import { decryptSecretWithDeviceLock, isDeviceLockAvailable, authenticateWithDeviceLock } from '@/lib/deviceLock.ts';
 import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import { getMyPaid, recordToSharedExpense, toMinorUnits, type SharedExpense } from '@/lib/friends.ts';
+import { syncManagedSubAccountVisibility } from '@/lib/savingsTransfer.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { TransactionListPageType, useTransactionListPageBase } from '@/views/base/transactions/TransactionListPageBase.ts';
@@ -1610,7 +1611,15 @@ function remove(transaction: Transaction | null, confirm: boolean): void {
             beforeResolve: (done) => {
                 onSwipeoutDeleted(getTransactionDomId(transaction), done);
             }
-        }).then(() => {
+        }).then(async () => {
+            try {
+                const changed = await syncManagedSubAccountVisibility([transaction.sourceAccountId, transaction.destinationAccountId]);
+                if (changed) {
+                    await accountsStore.loadAllAccounts({ force: true });
+                }
+            } catch {
+                // ignore visibility sync errors
+            }
             hideLoading();
         }).catch(error => {
             hideLoading();
