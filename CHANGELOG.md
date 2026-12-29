@@ -1,5 +1,12 @@
 # TakaGelo Changelog
 
+## v1.3.6
+- Added **automatic Loan & Debt sub-account lifecycle** with a dedicated **`Person Name`** field and 1-tap suggestion chips in `EditPage.vue` (`src/lib/loanTransfer.ts` + `src/lib/__tests__/loanTransfer.test.ts`):
+  - Selecting any **`Loan & Debt`** Transfer category (`Lending Money`, `Borrowing Money`, `Repayment`, `Debt Collection`) shows a clean **`Person Name`** input + clickable suggestion chips from previous loan names & friends (keeping **Description** completely free for notes)
+  - Automatically creates/reuses **`Loans › <Person>`** sub-accounts (safely upgrading single accounts to Multi-sub-accounts with existing balance preserved in `Main`)
+  - Automatically hides the person sub-account when its net balance reaches `৳0` on repayment/collection (and automatically restores it if loaned to again)
+  - Synced 3 new keys (`Person Name`, `Loan with`, `Settled with`) across all 28 locale JSON files
+
 ## v1.3.5
 - Fixed duplicate category creation in `categories/PresetPage.vue`: **Add Default Categories** now skips any preset category group whose name already exists (case-insensitive) and shows **`Default categories already added`** if none are missing
 

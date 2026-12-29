@@ -257,6 +257,29 @@
                 </two-column-list-item-selection-sheet>
             </f7-list-item>
 
+            <f7-list-input
+                type="text"
+                clear-button
+                :label="tt('Person Name')"
+                :placeholder="tt('Person Name')"
+                v-model:value="loanPersonName"
+                v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.Add && transaction.type === TransactionType.Transfer && activeLoanTransferKind"
+            ></f7-list-input>
+            <f7-list-item
+                class="loan-name-suggestions"
+                v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.Add && transaction.type === TransactionType.Transfer && activeLoanTransferKind && filteredLoanNameSuggestions.length > 0"
+            >
+                <div class="display-flex flex-wrap" style="gap: 6px;">
+                    <f7-chip
+                        v-for="name in filteredLoanNameSuggestions"
+                        :key="name"
+                        :text="name"
+                        :color="loanPersonName.trim().toLowerCase() === name.toLowerCase() ? 'orange' : undefined"
+                        @click="loanPersonName = name"
+                    ></f7-chip>
+                </div>
+            </f7-list-item>
+
             <f7-list-item
                 class="transaction-edit-datetime list-item-with-header-and-title"
                 link="#" no-chevron
@@ -608,6 +631,14 @@ import {
     isSavingsWithdrawCategoryNames
 } from '@/lib/savingsTransfer.ts';
 import {
+    ensureLoanSubAccount,
+    getExistingLoanPersonNames,
+    getLoanTransferKind,
+    hideLoanSubAccountIfSettled,
+    isLoanSettleKind,
+    type LoanTransferKind
+} from '@/lib/loanTransfer.ts';
+import {
     isTransactionFromAITextRecognitionEnabled,
     isTransactionPicturesEnabled,
     getMapProvider
@@ -711,6 +742,28 @@ const isSplitTab = ref<boolean>(
     && pageTypeAndMode?.mode === TransactionEditPageMode.Add
     && query['tab'] === 'split'
 );
+const loanPersonName = ref<string>('');
+const activeLoanTransferKind = computed<LoanTransferKind | null>(() => {
+    if (pageTypeAndMode?.type !== TransactionEditPageType.Transaction || mode.value !== TransactionEditPageMode.Add || transaction.value.type !== TransactionType.Transfer || !transaction.value.transferCategoryId) {
+        return null;
+    }
+    const subCat = transactionCategoriesStore.allTransactionCategoriesMap[transaction.value.transferCategoryId];
+    const parentCat = subCat && subCat.parentId && subCat.parentId !== '0'
+        ? transactionCategoriesStore.allTransactionCategoriesMap[subCat.parentId]
+        : undefined;
+    return getLoanTransferKind(parentCat?.name, subCat?.name);
+});
+const filteredLoanNameSuggestions = computed<string[]>(() => {
+    if (!activeLoanTransferKind.value) {
+        return [];
+    }
+    const allNames = getExistingLoanPersonNames();
+    const q = loanPersonName.value.trim().toLowerCase();
+    const matches = q
+        ? allNames.filter(n => n.toLowerCase().includes(q))
+        : allNames;
+    return matches.slice(0, 8);
+});
 const splitSectionRef = ref<InstanceType<typeof SplitExpenseSection> | null>(null);
 const canSaveSplit = computed<boolean>(() => !!splitSectionRef.value?.canSave);
 
@@ -1521,6 +1574,9 @@ function save(afterAction: AfterSaveAction): void {
 
             let savingsDepositNotice = '';
             let savingsWithdrawSourceId = '';
+            let loanToastNotice = '';
+            let loanSettleAccountId = '';
+            let loanPersonLabel = '';
 
             try {
                 if (mode.value === TransactionEditPageMode.Add && transaction.value.type === TransactionType.Transfer && transaction.value.transferCategoryId) {
@@ -1528,6 +1584,7 @@ function save(afterAction: AfterSaveAction): void {
                     const parentCat = subCat && subCat.parentId && subCat.parentId !== '0'
                         ? transactionCategoriesStore.allTransactionCategoriesMap[subCat.parentId]
                         : undefined;
+                    const loanKind = getLoanTransferKind(parentCat?.name, subCat?.name);
                     if (isSavingsDepositCategoryNames(parentCat?.name, subCat?.name)) {
                         const ensured = await ensureSavingsSubAccount(transaction.value.destinationAccountId, subCat!.name);
                         transaction.value.destinationAccountId = ensured.accountId;
@@ -1535,10 +1592,28 @@ function save(afterAction: AfterSaveAction): void {
                         savingsDepositNotice = `${tt('Saved to')} ${ensured.parentName ? `${ensured.parentName} › ` : ''}${subCat!.name}`;
                     } else if (isSavingsWithdrawCategoryNames(parentCat?.name, subCat?.name)) {
                         savingsWithdrawSourceId = transaction.value.sourceAccountId;
+                    } else if (loanKind) {
+                        const person = loanPersonName.value.trim();
+                        if (person) {
+                            const isDestLoan = loanKind === 'lending' || loanKind === 'repayment';
+                            const preferredParentId = isDestLoan ? transaction.value.destinationAccountId : transaction.value.sourceAccountId;
+                            const ensured = await ensureLoanSubAccount(person, defaultCurrency.value, preferredParentId);
+                            if (isDestLoan) {
+                                transaction.value.destinationAccountId = ensured.accountId;
+                            } else {
+                                transaction.value.sourceAccountId = ensured.accountId;
+                            }
+                            await accountsStore.loadAllAccounts({ force: true });
+                            loanPersonLabel = ensured.personName;
+                            loanToastNotice = `${tt('Loan with')} ${ensured.personName}`;
+                            if (isLoanSettleKind(loanKind)) {
+                                loanSettleAccountId = ensured.accountId;
+                            }
+                        }
                     }
                 }
             } catch (savingsError) {
-                logger.warn('failed to prepare savings sub-account', savingsError);
+                logger.warn('failed to prepare savings/loan sub-account', savingsError);
             }
 
             transactionsStore.saveTransaction({
@@ -1557,6 +1632,17 @@ function save(afterAction: AfterSaveAction): void {
                         logger.warn('failed to hide empty savings sub-account', hideError);
                     }
                 }
+                if (loanSettleAccountId) {
+                    try {
+                        const hidden = await hideLoanSubAccountIfSettled(loanSettleAccountId);
+                        if (hidden) {
+                            await accountsStore.loadAllAccounts({ force: true });
+                            loanToastNotice = `${tt('Settled with')} ${loanPersonLabel}`;
+                        }
+                    } catch (hideError) {
+                        logger.warn('failed to hide settled loan sub-account', hideError);
+                    }
+                }
 
                 submitting.value = false;
                 submitted.value = true;
@@ -1566,12 +1652,14 @@ function save(afterAction: AfterSaveAction): void {
                     transactionsStore.clearTransactionDraft();
                 }
 
+                const finalToast = savingsDepositNotice || loanToastNotice || (savingsWithdrawSourceId ? tt('Withdrawn from') : 'You have added a new transaction');
                 if (mode.value === TransactionEditPageMode.Add && afterAction === AfterSaveAction.StayWithCurrentTransaction) {
-                    showToast(savingsDepositNotice || (savingsWithdrawSourceId ? tt('Withdrawn from') : 'You have added a new transaction'));
+                    showToast(finalToast);
+                    loanPersonName.value = '';
                     updateTransactionModelByAfterSaveAction(afterAction, getQueryTransactionOptions());
                     clientSessionId.value = generateRandomUUID();
                 } else if (mode.value === TransactionEditPageMode.Add) {
-                    showToast(savingsDepositNotice || (savingsWithdrawSourceId ? tt('Withdrawn from') : 'You have added a new transaction'));
+                    showToast(finalToast);
                     savedSummary.value = captureSavedSummary();
                     savedSummaryActionTaken.value = false;
                     showSavedSummarySheet.value = true;
