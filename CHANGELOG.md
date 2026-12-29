@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.3.3
+- Added **Add Default Categories** to the **`⋮` More** menu in `categories/ListPage.vue` so existing users can add newly introduced default category groups (like **`Savings`**) anytime in 1 tap
+
 ## v1.3.2
 - Added a default **`Savings`** Transfer category group (between `Loan & Debt` and `Miscellaneous`) in `src/consts/category.ts` with 6 sub-categories: **General Savings**, **Study Fund**, **Emergency Fund**, **Goal / Purchase**, **Travel**, and **Investment** — automatically available in first-install setup and **Add Default Categories**
 - Synced 7 new Savings Transfer category keys across all 28 locale JSON files
