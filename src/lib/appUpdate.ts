@@ -23,6 +23,7 @@ function getAppUpdatePlugin(): AppUpdateCapacitorPlugin | null {
 const GITHUB_REPO = 'mahamudulhasaankhan/TakaGelo';
 const GITHUB_API_BASE = `https://api.github.com/repos/${GITHUB_REPO}`;
 const GITHUB_RAW_PACKAGE_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/package.json`;
+const JSDELIVR_PACKAGE_URL = `https://cdn.jsdelivr.net/gh/${GITHUB_REPO}@main/package.json`;
 const GITHUB_RELEASE_DOWNLOAD_URL = (version: string): string =>
     `https://github.com/${GITHUB_REPO}/releases/download/android-v${version}/${APK_ASSET_NAME}`;
 const APK_ASSET_NAME = 'TakaGelo.apk';
@@ -133,9 +134,34 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
                 }
             }
         } catch (rawError) {
-            logger.info('raw package.json update check failed, falling back to GitHub API', {
+            logger.info('raw package.json update check failed, trying jsDelivr mirror', {
                 message: rawError instanceof Error ? rawError.message : String(rawError),
             });
+        }
+
+        // 1b. Secondary CDN mirror (no 60/hr GitHub API rate limit)
+        if (!latestVersion) {
+            try {
+                const mirrorController = new AbortController();
+                const mirrorTimeout = setTimeout(() => mirrorController.abort(), 12000);
+                const mirrorResponse = await fetch(`${JSDELIVR_PACKAGE_URL}?t=${Date.now()}`, {
+                    signal: mirrorController.signal,
+                    cache: 'no-store',
+                });
+                clearTimeout(mirrorTimeout);
+
+                if (mirrorResponse.ok) {
+                    const pkg = await mirrorResponse.json() as { version?: string };
+                    if (pkg?.version) {
+                        latestVersion = normalizeVersion(pkg.version);
+                        downloadUrl = GITHUB_RELEASE_DOWNLOAD_URL(latestVersion);
+                    }
+                }
+            } catch (mirrorError) {
+                logger.info('jsDelivr package.json update check failed, falling back to GitHub API', {
+                    message: mirrorError instanceof Error ? mirrorError.message : String(mirrorError),
+                });
+            }
         }
 
         const rawPackageNewer = Boolean(latestVersion && compareVersions(latestVersion, currentVersion) > 0);
@@ -210,8 +236,10 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
             };
         }
 
-        // If the GitHub API didn't verify the release (e.g. rate limit), verify
-        // that the APK URL actually exists before advertising it (prevents 404).
+        // If the GitHub API didn't verify the release (e.g. rate limit), run a
+        // best-effort HEAD check. Only suppress the prompt on an explicit HTTP 404
+        // (APK not uploaded yet). Do NOT suppress on CORS/redirect errors in
+        // Android WebView, since GitHub redirects release downloads to S3.
         if (shouldVerifyRelease && !releaseVerified && downloadUrl) {
             try {
                 const headController = new AbortController();
@@ -225,8 +253,8 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
 
                 if (headResponse.ok) {
                     releaseVerified = true;
-                } else {
-                    logger.info('release APK not available yet, skipping update prompt', {
+                } else if (headResponse.status === 404) {
+                    logger.info('release APK not available yet (404), skipping update prompt', {
                         latestVersion,
                         status: headResponse.status,
                     });
@@ -238,17 +266,19 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
                         releaseNotes: null,
                         error: null,
                     };
+                } else {
+                    logger.info('release HEAD check returned non-404 status, proceeding with update', {
+                        latestVersion,
+                        status: headResponse.status,
+                    });
+                    releaseVerified = true;
                 }
-            } catch {
-                // Network error on HEAD check — do not risk advertising a 404 URL.
-                return {
-                    available: false,
-                    latestVersion: currentVersion,
-                    currentVersion,
-                    downloadUrl: null,
-                    releaseNotes: null,
-                    error: null,
-                };
+            } catch (headError) {
+                logger.info('release HEAD check blocked (likely WebView CORS on redirect), proceeding with update', {
+                    latestVersion,
+                    message: headError instanceof Error ? headError.message : String(headError),
+                });
+                releaseVerified = true;
             }
         }
 
@@ -545,8 +575,7 @@ export function snoozeAppUpdate(version: string): void {
 
 /**
  * Check for an update, reusing the cached result when the last successful
- * check is younger than APP_UPDATE_CHECK_INTERVAL_MS (max once a day on
- * startup, so the unauthenticated GitHub API rate limit is never a concern).
+ * check is younger than APP_UPDATE_CHECK_INTERVAL_MS (30 minutes).
  */
 export async function checkForUpdateCached(force: boolean = false): Promise<UpdateInfo> {
     const cached = getCachedAppUpdateCheck();

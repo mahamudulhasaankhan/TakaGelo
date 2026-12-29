@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.96
+- Added **jsDelivr CDN mirror** (`cdn.jsdelivr.net/gh/.../package.json`) fallback in `src/lib/appUpdate.ts` so update checks avoid the 60 req/hr GitHub REST API rate limit when `raw.githubusercontent.com` is unreachable
+- Fixed the **Android WebView `HEAD` CORS false-negative** in `src/lib/appUpdate.ts`: only explicit HTTP `404` suppresses an update prompt; CORS/redirect errors on GitHub's S3 download redirect no longer silently hide available updates
+- Updated stale cache interval doc comment to match the actual `30 minutes` interval
+
 ## v1.2.95
 - Updated app tagline and meta description from **"Voice Expense Manager"** to **"Personal Expense Manager"** in `src/mobile.html` and across all 28 locale JSON files
 - Removed unused voice/speech locale keys (`speechRecognition` block, `Center: Voice Full Entry (Mic)`, and Center Button voice footer description) across all 28 locale JSON files
