@@ -8,6 +8,15 @@
             </f7-nav-right>
         </f7-navbar>
 
+        <f7-block class="subnav-segmented-bar" v-if="!isEditing">
+            <f7-segmented strong round>
+                <f7-button round :text="tt('Expense')" @click="switchToTransactionType(3)"></f7-button>
+                <f7-button round :text="tt('Income')" @click="switchToTransactionType(2)"></f7-button>
+                <f7-button round :text="tt('Transfer')" @click="switchToTransactionType(4)"></f7-button>
+                <f7-button round :text="tt('Split')" :active="true"></f7-button>
+            </f7-segmented>
+        </f7-block>
+
         <f7-list strong inset dividers class="margin-vertical-half">
             <f7-list-item
                 class="transaction-edit-amount text-expense"
@@ -904,6 +913,10 @@ async function loadData(): Promise<void> {
         firstPaymentRow.accountId = paidByMeAccountId.value;
     }
     applyDefaultCategory();
+}
+
+function switchToTransactionType(type: number): void {
+    props.f7router.navigate(`/transaction/add?type=${type}&noTransactionDraft=true`, { reloadCurrent: true });
 }
 
 function onPageBeforeIn(): void {

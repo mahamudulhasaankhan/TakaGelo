@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.82
+- Added **`Split`** as the 4th tab in the top segmented bar (`Expense | Income | Transfer | Split`) in both `EditPage.vue` and `SplitAddPage.vue` (Add mode), so `+`, Voice, and Quick Text all show all 4 options and allow seamless tab switching
+- Updated `openSplitFromExpense()` in `EditPage.vue` to work even when `amount === 0` (prefilling draft data when present)
+- Added `"Split"` key across all 28 locale JSON files
+
 ## v1.2.81
 - Matched `SplitAddPage.vue`'s top card to `EditPage.vue`: added `text-expense` color on the Total Amount row, enabled the voice mic button on the number pad (`onVoiceResult` fills amount, title, account, and category), and rendered categories with the `Primary > Secondary` chevron separator
 

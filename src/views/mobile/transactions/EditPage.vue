@@ -30,6 +30,9 @@
                            :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Transfer"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
                            @click="transaction.type = TransactionType.Transfer"></f7-button>
+                <f7-button round :text="tt('Split')"
+                           v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.Add && transaction.type !== TransactionType.ModifyBalance"
+                           @click="openSplitFromExpense"></f7-button>
                 <f7-button round :text="tt('Modify Balance')" :active="transaction.type === TransactionType.ModifyBalance"
                            v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && transaction.type === TransactionType.ModifyBalance"></f7-button>
             </f7-segmented>
@@ -685,18 +688,22 @@ const transactionTemplatesStore = useTransactionTemplatesStore();
 const friendsStore = useFriendsStore();
 
 function openSplitFromExpense(): void {
-    if (!(transaction.value.sourceAmount > 0)) {
-        return;
+    const hasDraftData = transaction.value.sourceAmount > 0
+        || !!transaction.value.comment?.trim()
+        || transaction.value.tagIds.length > 0;
+    if (hasDraftData) {
+        friendsStore.setPendingSplitDraft({
+            totalAmountMinor: transaction.value.sourceAmount > 0 ? transaction.value.sourceAmount : 0,
+            categoryId: transaction.value.expenseCategoryId,
+            accountId: transaction.value.sourceAccountId,
+            time: transaction.value.time,
+            tagIds: [...transaction.value.tagIds],
+            comment: transaction.value.comment
+        });
+        props.f7router.navigate('/friend/split/add?fromTransaction=1');
+    } else {
+        props.f7router.navigate('/friend/split/add');
     }
-    friendsStore.setPendingSplitDraft({
-        totalAmountMinor: transaction.value.sourceAmount,
-        categoryId: transaction.value.expenseCategoryId,
-        accountId: transaction.value.sourceAccountId,
-        time: transaction.value.time,
-        tagIds: [...transaction.value.tagIds],
-        comment: transaction.value.comment
-    });
-    props.f7router.navigate('/friend/split/add?fromTransaction=1');
 }
 
 const pictureBrowser = useTemplateRef<PhotoBrowser.PhotoBrowser>('pictureBrowser');
