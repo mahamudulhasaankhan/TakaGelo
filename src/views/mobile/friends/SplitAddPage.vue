@@ -10,7 +10,7 @@
 
         <f7-list strong inset dividers class="margin-vertical-half">
             <f7-list-item
-                class="transaction-edit-amount"
+                class="transaction-edit-amount text-expense"
                 link="#" no-chevron
                 :header="tt('Total Amount')"
                 :title="formatAmount(parsedTotal)"
@@ -18,8 +18,10 @@
             >
                 <number-pad-sheet :min-value="0"
                                   :currency="userStore.currentUserDefaultCurrency"
+                                  :voice-enabled="voiceEnabledForAmount"
                                   v-model:show="showAmountSheet"
                                   v-model="totalAmountMinor"
+                                  @voice:result="onVoiceResult"
                 ></number-pad-sheet>
             </f7-list-item>
 
@@ -30,7 +32,16 @@
                 @click="showCategorySheet = true"
             >
                 <template #title>
-                    <span>{{ categoryDisplayName }}</span>
+                    <div class="list-item-custom-title" v-if="categoryId && primaryCategoryName">
+                        <span>{{ primaryCategoryName }}</span>
+                        <template v-if="secondaryCategoryName">
+                            <f7-icon class="category-separate-icon icon-with-direction" f7="chevron_right"></f7-icon>
+                            <span>{{ secondaryCategoryName }}</span>
+                        </template>
+                    </div>
+                    <div class="list-item-custom-title" v-else>
+                        <span>{{ tt('None') }}</span>
+                    </div>
                 </template>
                 <tree-view-selection-sheet primary-key-field="id" primary-title-field="name"
                                            primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="category" primary-color-field="color"
@@ -288,6 +299,9 @@ import {
     type MyPayment,
     type SplitParticipant
 } from '@/lib/friends.ts';
+import { isTransactionFromSpeechRecognitionEnabled } from '@/lib/server_settings.ts';
+import type { ParsedVoiceTransaction } from '@/lib/local/voiceParser.ts';
+import { matchAccountByHint, resolveVoiceCategoryId } from '@/lib/local/voiceApply.ts';
 
 const props = defineProps<{
     f7router: Router.Router;
@@ -424,14 +438,39 @@ const plainAccounts = computed(() => {
 
 const expenseCategories = computed(() => transactionCategoriesStore.allTransactionCategories[CategoryType.Expense] ?? []);
 
-const categoryDisplayName = computed<string>(() => {
-    if (!categoryId.value) {
-        return tt('None');
+const primaryCategoryName = computed<string>(() => categoryId.value ? getTransactionPrimaryCategoryName(categoryId.value, expenseCategories.value) : '');
+const secondaryCategoryName = computed<string>(() => categoryId.value ? getTransactionSecondaryCategoryName(categoryId.value, expenseCategories.value) : '');
+
+const voiceEnabledForAmount = computed<boolean>(() => isTransactionFromSpeechRecognitionEnabled());
+
+function onVoiceResult(parsed: ParsedVoiceTransaction): void {
+    if (parsed.amountMinor === null || parsed.amountMinor <= 0) {
+        showToast(tt('speechRecognition.amountNotRecognized'));
+        return;
     }
-    const primary = getTransactionPrimaryCategoryName(categoryId.value, expenseCategories.value);
-    const secondary = getTransactionSecondaryCategoryName(categoryId.value, expenseCategories.value);
-    return secondary ? `${primary} / ${secondary}` : primary;
-});
+
+    if (parsed.comment && !title.value.trim()) {
+        title.value = parsed.comment;
+    }
+
+    const matchedAccount = matchAccountByHint(plainAccounts.value, parsed.accountHint);
+    if (matchedAccount) {
+        paidByMeAccountId.value = matchedAccount.id;
+        const firstRow = myPaymentRows.value[0];
+        if (firstRow) {
+            firstRow.accountId = matchedAccount.id;
+        }
+    }
+
+    const resolvedCategoryId = resolveVoiceCategoryId(
+        parsed,
+        transactionCategoriesStore.allTransactionCategoriesMap,
+        transactionCategoriesStore.allTransactionCategories
+    );
+    if (resolvedCategoryId) {
+        categoryId.value = resolvedCategoryId;
+    }
+}
 
 const categorizedAccounts = computed(() => getCategorizedAccountsWithDisplayBalance(
     accountsStore.allVisiblePlainAccounts.filter(a => a.comment !== SPLIT_SYSTEM_ACCOUNT_COMMENT),

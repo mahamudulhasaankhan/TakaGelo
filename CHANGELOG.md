@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.81
+- Matched `SplitAddPage.vue`'s top card to `EditPage.vue`: added `text-expense` color on the Total Amount row, enabled the voice mic button on the number pad (`onVoiceResult` fills amount, title, account, and category), and rendered categories with the `Primary > Secondary` chevron separator
+
 ## v1.2.80
 - Added the `"Relock After"` translation key (English fallback) across all 27 non-English locale files to restore locale parity
 
