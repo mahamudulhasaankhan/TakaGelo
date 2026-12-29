@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.77
+- Split `src/models/transaction.ts` into focused modules (`transactionCore.ts`, `transactionAmounts.ts`, `transactionRequests.ts`, `transactionResponses.ts`, `transactionStatistics.ts`)
+- Extracted linked-transaction creation/rollback/deletion helpers from `src/stores/friend.ts` into `src/stores/friendTransactions.ts`
+
 ## v1.2.76
 - Added 5-minute background auto-relock (`markAppBackgrounded` / `relockAppIfBackgroundTooLong` in `userstate.ts`, wired into `MobileApp.vue`'s `appStateChange` listener) with unit tests in `deviceLock.test.ts` and `userstateRelock.test.ts`
 - Split large modules into focused files: `datetimeNative.ts`, `explorerConditions.ts`, `explorerInfo.ts`, `explorerQuery.ts`, and `explorerTypes.ts`
