@@ -419,7 +419,43 @@ export const DEFAULT_TRANSFER_CATEGORIES: PresetCategory[] = [
             }
         ]
     },
-
+    {
+        name: 'Savings',
+        categoryIconId: '981',
+        color: '34c759',
+        subCategories: [
+            {
+                name: 'General Savings',
+                categoryIconId: '981',
+                color: '34c759'
+            },
+            {
+                name: 'Study Fund',
+                categoryIconId: '600',
+                color: '34c759'
+            },
+            {
+                name: 'Emergency Fund',
+                categoryIconId: '950',
+                color: '34c759'
+            },
+            {
+                name: 'Goal / Purchase',
+                categoryIconId: '4000',
+                color: '34c759'
+            },
+            {
+                name: 'Travel',
+                categoryIconId: '590',
+                color: '34c759'
+            },
+            {
+                name: 'Investment',
+                categoryIconId: '2100',
+                color: '34c759'
+            }
+        ]
+    },
     {
         name: 'Miscellaneous',
         categoryIconId: '1000',

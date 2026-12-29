@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.3.2
+- Added a default **`Savings`** Transfer category group (between `Loan & Debt` and `Miscellaneous`) in `src/consts/category.ts` with 6 sub-categories: **General Savings**, **Study Fund**, **Emergency Fund**, **Goal / Purchase**, **Travel**, and **Investment** — automatically available in first-install setup and **Add Default Categories**
+- Synced 7 new Savings Transfer category keys across all 28 locale JSON files
+
 ## v1.3.1
 - Removed the separate **Loans (Dhar / Haolat)** and **Savings Goals** modules (8 files, routes, Settings links, `adapterHelpers.ts` collections, `accounts/ListPage.vue` Loan hooks, and 31 unused locale keys across all 28 locales) — keeping the app lightweight and simple using built-in **Accounts + Transfer**
 - Renamed the `Receivables` account category (`AccountCategory.Receivables`) directly to **`Split Account`** in `src/core/account.ts` so it consistently displays as **Split Account** everywhere (while keeping the signed net balance `+৳X` / `−৳Y` intact)
