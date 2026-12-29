@@ -18,11 +18,11 @@
             <!-- "homepage-add-button" must have the "dragenabled" class, otherwise the popover disappears immediately after the second long press -->
             <f7-link id="homepage-add-button" class="link dragenabled"
                      href="#"
-                     :aria-label="centerButtonAriaLabel"
-                     @click="onCenterButtonClick"
+                     :aria-label="tt('Add Transaction')"
+                     @click="props.f7router.navigate('/transaction/add')"
                      @taphold="openTransactionTemplatePopover"
                      @contextmenu.prevent="openTransactionTemplatePopover">
-                <f7-icon :f7="centerButtonIcon" class="ebk-tarbar-big-icon" aria-hidden="true"></f7-icon>
+                <f7-icon f7="plus_square" class="ebk-tarbar-big-icon" aria-hidden="true"></f7-icon>
             </f7-link>
             <f7-link class="link" href="/statistic/transaction" :aria-label="tt('Statistics')">
                 <f7-icon f7="chart_pie" aria-hidden="true"></f7-icon>
@@ -53,28 +53,32 @@
                         <f7-icon f7="wand_stars"></f7-icon>
                     </template>
                 </f7-list-item>
-                <f7-list-item key="AddTransaction" link="#" no-chevron popover-close
-                              :title="tt('Add Transaction')"
-                              @click="props.f7router.navigate('/transaction/add')"
-                              v-if="centerButtonAction !== 'add'">
+                <f7-list-item key="QuickAddExpense" link="#" no-chevron popover-close
+                              :title="tt('Expense')"
+                              @click="props.f7router.navigate('/transaction/add?type=3')">
                     <template #media>
-                        <f7-icon f7="plus_square"></f7-icon>
+                        <f7-icon f7="minus_circle"></f7-icon>
                     </template>
                 </f7-list-item>
-                <f7-list-item key="SpeechRecognition" link="#" no-chevron popover-close
-                              :title="tt('Speech Recognition')"
-                              @click="showSpeechRecognitionSheet = true"
-                              v-if="centerButtonAction !== 'mic' && isTransactionFromSpeechRecognitionEnabled()">
+                <f7-list-item key="QuickAddIncome" link="#" no-chevron popover-close
+                              :title="tt('Income')"
+                              @click="props.f7router.navigate('/transaction/add?type=2')">
                     <template #media>
-                        <f7-icon f7="mic_fill"></f7-icon>
+                        <f7-icon f7="plus_circle"></f7-icon>
                     </template>
                 </f7-list-item>
-                <f7-list-item key="QuickTextEntry" link="#" no-chevron popover-close
-                              :title="tt('Quick Text Entry')"
-                              @click="showQuickTextEntrySheet = true"
-                              v-if="centerButtonAction !== 'keyboard'">
+                <f7-list-item key="QuickAddTransfer" link="#" no-chevron popover-close
+                              :title="tt('Transfer')"
+                              @click="props.f7router.navigate('/transaction/add?type=4')">
                     <template #media>
-                        <f7-icon f7="keyboard"></f7-icon>
+                        <f7-icon f7="arrow_right_arrow_left"></f7-icon>
+                    </template>
+                </f7-list-item>
+                <f7-list-item key="QuickAddSplit" link="#" no-chevron popover-close
+                              :title="tt('Split')"
+                              @click="props.f7router.navigate('/transaction/add?tab=split')">
+                    <template #media>
+                        <f7-icon f7="person_2"></f7-icon>
                     </template>
                 </f7-list-item>
                 <f7-list-item popover-close :key="template.id" :title="template.name"
@@ -91,10 +95,6 @@
                                      v-model:show="showAIReceiptImageRecognitionSheet"
                                      @recognition:change="onReceiptRecognitionChanged"/>
 
-        <speech-recognition-sheet ref="speechRecognitionSheet"
-                                  v-model:show="showSpeechRecognitionSheet"
-                                  @text:confirm="onSpeechRecognitionConfirm"/>
-
         <quick-text-entry-sheet v-model:show="showQuickTextEntrySheet"
                                 @text:confirm="onSpeechRecognitionConfirm"/>
     </f7-page>
@@ -102,7 +102,6 @@
 
 <script setup lang="ts">
 import AIImageRecognitionSheet, { type AIImageRecognitionResult } from '@/components/mobile/AIImageRecognitionSheet.vue';
-import SpeechRecognitionSheet from '@/components/mobile/SpeechRecognitionSheet.vue';
 import QuickTextEntrySheet from '@/components/mobile/QuickTextEntrySheet.vue';
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
@@ -144,12 +143,10 @@ import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { parseBanglaVoiceTransaction } from '@/lib/local/voiceParser.ts';
 import { parseBanglaVoiceSplit } from '@/lib/local/voiceSplitParser.ts';
 import { matchAccountByHint, resolveVoiceCategoryId } from '@/lib/local/voiceApply.ts';
-import { centerButtonAction } from '@/lib/quick_action.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
-    isTransactionFromAIImageRecognitionEnabled,
-    isTransactionFromSpeechRecognitionEnabled
+    isTransactionFromAIImageRecognitionEnabled
 } from '@/lib/server_settings.ts';
 import logger from '@/lib/logger.ts';
 
@@ -175,7 +172,6 @@ const aiImageRecognitionSheet = useTemplateRef<AIImageRecognitionSheetType>('aiI
 const loading = ref<boolean>(true);
 const showTransactionTemplatePopover = ref<boolean>(false);
 const showAIReceiptImageRecognitionSheet = ref<boolean>(false);
-const showSpeechRecognitionSheet = ref<boolean>(false);
 const showQuickTextEntrySheet = ref<boolean>(false);
 
 const allNormalTransactionTemplates = computed<TransactionTemplate[]>(() => transactionTemplatesStore.allVisibleNormalTemplates);
@@ -190,34 +186,6 @@ const layout = computed<MobileOverviewLayout>(() => {
 });
 
 const hasTransactionAddMenuItems = computed<boolean>(() => true);
-
-const centerButtonIcon = computed<string>(() => {
-    if (centerButtonAction.value === 'mic') {
-        return 'mic_fill';
-    } else if (centerButtonAction.value === 'keyboard') {
-        return 'keyboard';
-    }
-    return 'plus_square';
-});
-
-const centerButtonAriaLabel = computed<string>(() => {
-    if (centerButtonAction.value === 'mic') {
-        return tt('Speech Recognition');
-    } else if (centerButtonAction.value === 'keyboard') {
-        return tt('Quick Text Entry');
-    }
-    return tt('Add Transaction');
-});
-
-function onCenterButtonClick(): void {
-    if (centerButtonAction.value === 'mic') {
-        showSpeechRecognitionSheet.value = true;
-    } else if (centerButtonAction.value === 'keyboard') {
-        showQuickTextEntrySheet.value = true;
-    } else {
-        props.f7router.navigate('/transaction/add');
-    }
-}
 
 function openTransactionTemplatePopover(): void {
     if (hasTransactionAddMenuItems.value) {
@@ -482,8 +450,6 @@ function onNavigate(type: MobileOverviewWidgetNavigationType, path?: string): vo
         addByRecognizingClipboardText();
     } else if (type === MobileOverviewWidgetNavigationType.AIImageRecognition) {
         showAIReceiptImageRecognitionSheet.value = true;
-    } else if (type === MobileOverviewWidgetNavigationType.SpeechRecognition) {
-        showSpeechRecognitionSheet.value = true;
     }
 }
 
@@ -493,8 +459,6 @@ function handleQuickAction(action: string | undefined): void {
     }
     if (action === 'expense') {
         props.f7router.navigate('/transaction/add?type=3');
-    } else if (action === 'voice') {
-        showSpeechRecognitionSheet.value = true;
     } else if (action === 'split') {
         props.f7router.navigate('/friend/split/add');
     }

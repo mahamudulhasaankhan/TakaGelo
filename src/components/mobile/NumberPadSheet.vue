@@ -8,16 +8,9 @@
             <div class="margin-top padding-horizontal" v-if="hint">
                 <span>{{ hint }}</span>
             </div>
-            <div class="numpad-voice-status padding-horizontal" v-if="voiceListening">
-                <span>{{ voiceInterim || tt('speechRecognition.listening') }}</span>
-            </div>
             <div class="numpad-values" @click="onDisplayValueClick">
                 <span :id="`numpad-value-${sheetInstanceId}`" class="numpad-value" :class="currentDisplayNumClass">{{ currentDisplay }}</span>
                 <div class="numpad-value-actions">
-                    <f7-button round class="numpad-value-action" :class="{ 'numpad-voice-listening': voiceListening }"
-                               :icon-f7="voiceListening ? 'stop_fill' : 'mic_fill'"
-                               :aria-label="tt('speechRecognition.start')"
-                               v-if="voiceEnabled && voiceSupported" @click.stop="toggleVoice"></f7-button>
                     <f7-button round class="numpad-value-action" icon-f7="chevron_down"
                                :aria-label="tt('Hide')" @click.stop="close"></f7-button>
                 </div>
@@ -92,8 +85,6 @@ import { type BigDecimal, NumeralSystem } from '@/core/numeral.ts';
 import { ALL_CURRENCIES } from '@/consts/currency.ts';
 import { isNumber } from '@/lib/common.ts';
 import { parseBigDecimal, isBigDecimal } from '@/lib/numeral.ts';
-import { speechService, BENGALI_BD, hasSeenVoiceDisclosure, markVoiceDisclosureSeen } from '@/lib/speech.ts';
-import { parseBanglaVoiceTransaction, type ParsedVoiceTransaction } from '@/lib/local/voiceParser.ts';
 import logger from '@/lib/logger.ts';
 
 const props = defineProps<{
@@ -104,13 +95,11 @@ const props = defineProps<{
     flipNegative?: boolean;
     hint?: string;
     show: boolean;
-    voiceEnabled?: boolean;
 }>();
 
 const emit = defineEmits<{
     (e: 'update:modelValue', value: number): void;
     (e: 'update:show', value: boolean): void;
-    (e: 'voice:result', value: ParsedVoiceTransaction): void;
 }>();
 
 const {
@@ -123,7 +112,7 @@ const {
     formatAmountToWesternArabicNumeralsWithoutDigitGrouping,
     appendDigitGroupingSymbolAndDecimalSeparator
 } = useI18n();
-const { showToast, showConfirm } = useI18nUIComponents();
+const { showToast } = useI18nUIComponents();
 
 const isSupportClipboard = !!navigator.clipboard;
 const sheetInstanceId = `numpad-${Math.random().toString(36).slice(2, 10)}`;
@@ -357,110 +346,6 @@ function paste(): void {
     });
 }
 
-const voiceSupported = ref<boolean>(speechService.isSupported());
-const voiceListening = ref<boolean>(false);
-const voiceInterim = ref<string>('');
-
-function applyVoiceText(text: string): void {
-    const trimmed = text.trim();
-
-    if (!trimmed) {
-        return;
-    }
-
-    const parsed = parseBanglaVoiceTransaction(trimmed);
-    let { amountMinor } = parsed;
-
-    if (parsed.amount !== null) {
-        // ParsedVoiceTransaction.amountMinor assumes 2 fraction digits; recompute for the pad's currency.
-        const fractionValue = props.currency && ALL_CURRENCIES[props.currency] ? ALL_CURRENCIES[props.currency]!.fraction : 2;
-        const fraction = isNumber(fractionValue) ? (fractionValue as number) : 2;
-        amountMinor = Math.round(parsed.amount * (10 ** fraction));
-
-        const withinMin = !isNumber(props.minValue) || amountMinor >= (props.minValue as number);
-        const withinMax = !isNumber(props.maxValue) || amountMinor <= (props.maxValue as number);
-
-        if (withinMin && withinMax) {
-            currentValue.value = getStringValue(parseBigDecimal(amountMinor), true);
-            emitLiveValue();
-        }
-    }
-
-    emit('voice:result', { ...parsed, amountMinor });
-}
-
-function stopVoiceListening(): void {
-    voiceListening.value = false;
-    voiceInterim.value = '';
-    void speechService.stop();
-}
-
-const voiceUnsubscribers: Array<() => void> = [];
-
-function cleanupVoice(): void {
-    voiceListening.value = false;
-    voiceInterim.value = '';
-    voiceUnsubscribers.forEach((unsubscribe) => unsubscribe());
-    voiceUnsubscribers.length = 0;
-    void speechService.stop();
-}
-
-async function toggleVoice(): Promise<void> {
-    if (voiceListening.value) {
-        stopVoiceListening();
-        return;
-    }
-
-    if (!hasSeenVoiceDisclosure()) {
-        showConfirm('speechRecognition.disclosure', () => {
-            markVoiceDisclosureSeen();
-            void startVoiceListening();
-        });
-        return;
-    }
-
-    await startVoiceListening();
-}
-
-async function startVoiceListening(): Promise<void> {
-    voiceUnsubscribers.forEach((unsubscribe) => unsubscribe());
-    voiceUnsubscribers.length = 0;
-    voiceInterim.value = '';
-
-    try {
-        const granted = await speechService.requestPermissions();
-
-        if (!granted) {
-            showToast(tt('speechRecognition.permissionDenied'));
-            return;
-        }
-
-        voiceUnsubscribers.push(speechService.onResult((r) => {
-            voiceInterim.value = r.text;
-
-            if (r.isFinal) {
-                voiceListening.value = false;
-                applyVoiceText(r.text);
-            }
-        }));
-        voiceUnsubscribers.push(speechService.onState((s) => {
-            voiceListening.value = s === 'listening';
-        }));
-        voiceUnsubscribers.push(speechService.onError((error) => {
-            voiceListening.value = false;
-            logger.error('voice recognition failed', error);
-            showToast(tt('speechRecognition.startFailed'));
-        }));
-
-        voiceListening.value = true;
-        await speechService.start(BENGALI_BD);
-    } catch (error) {
-        voiceListening.value = false;
-        logger.error('voice recognition start failed', error);
-        showToast(tt('speechRecognition.startFailed'));
-    }
-}
-
 function close(): void {
     emit('update:show', false);
 }
@@ -603,7 +488,6 @@ function onSheetOpen(): void {
 }
 
 function onSheetClose(): void {
-    cleanupVoice();
     detachListeners();
     clearPageBottomPadding();
 }
@@ -615,7 +499,6 @@ function onSheetClosed(): void {
 }
 
 onBeforeUnmount(() => {
-    cleanupVoice();
     detachListeners();
     clearPageBottomPadding();
 });

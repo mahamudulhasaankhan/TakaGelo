@@ -26,7 +26,6 @@ public class TakaGeloWidgetProvider extends AppWidgetProvider {
 
     public static final String EXTRA_QUICK_ACTION = "extra_quick_action";
     public static final String QUICK_ACTION_EXPENSE = "expense";
-    public static final String QUICK_ACTION_VOICE = "voice";
     public static final String QUICK_ACTION_SPLIT = "split";
 
     private static final String SUMMARY_FILE = "widget-summary.json";
@@ -134,8 +133,7 @@ public class TakaGeloWidgetProvider extends AppWidgetProvider {
 
         views.setOnClickPendingIntent(R.id.widget_root, createActionIntent(context, 0, null));
         views.setOnClickPendingIntent(R.id.widget_action_expense, createActionIntent(context, 1, QUICK_ACTION_EXPENSE));
-        views.setOnClickPendingIntent(R.id.widget_action_voice, createActionIntent(context, 2, QUICK_ACTION_VOICE));
-        views.setOnClickPendingIntent(R.id.widget_action_split, createActionIntent(context, 3, QUICK_ACTION_SPLIT));
+        views.setOnClickPendingIntent(R.id.widget_action_split, createActionIntent(context, 2, QUICK_ACTION_SPLIT));
 
         appWidgetManager.updateAppWidget(appWidgetId, views);
     }

@@ -40,21 +40,6 @@
 
             <f7-list-item :title="tt('Application Lock')" :after="isEnableApplicationLock ? tt('Enabled') : tt('Disabled')" link="/app_lock"></f7-list-item>
 
-            <f7-list-item
-                link="#"
-                :title="tt('Center Button')"
-                :after="findNameByValue(allCenterButtonActions, currentCenterButtonAction)"
-                @click="showCenterButtonPopup = true"
-            >
-                <list-item-selection-popup value-type="item"
-                                           key-field="value" value-field="value"
-                                           title-field="name"
-                                           :title="tt('Center Button')"
-                                           :items="allCenterButtonActions"
-                                           v-model:show="showCenterButtonPopup"
-                                           v-model="currentCenterButtonAction">
-                </list-item-selection-popup>
-            </f7-list-item>
             <f7-list-item :title="tt('Statistics Settings')" link="/statistic/settings"></f7-list-item>
             <f7-list-item :title="tt('Settings Sync')" link="/settings/sync"></f7-list-item>
             <f7-list-item :title="tt('Google Drive Sync')" link="/settings/drive_sync"></f7-list-item>
@@ -102,7 +87,6 @@ import { useAppUpdateStore } from '@/stores/appUpdate.ts';
 import { findNameByValue } from '@/lib/common.ts';
 import { getClientDisplayVersion } from '@/lib/version.ts';
 import { isUserScheduledTransactionEnabled } from '@/lib/server_settings.ts';
-import { centerButtonAction, setCenterButtonAction, type CenterButtonAction } from '@/lib/quick_action.ts';
 
 defineProps<{
     f7router: Router.Router;
@@ -118,18 +102,6 @@ const appUpdateStore = useAppUpdateStore();
 const version = `${getClientDisplayVersion()}`;
 
 const showThemePopup = ref<boolean>(false);
-const showCenterButtonPopup = ref<boolean>(false);
-
-const allCenterButtonActions = computed<{ name: string; value: CenterButtonAction }[]>(() => [
-    { name: tt('Center: Add Transaction (+)'), value: 'add' },
-    { name: tt('Center: Voice Full Entry (Mic)'), value: 'mic' },
-    { name: tt('Center: Quick Text Entry'), value: 'keyboard' }
-]);
-
-const currentCenterButtonAction = computed<CenterButtonAction>({
-    get: () => centerButtonAction.value,
-    set: (value: CenterButtonAction) => setCenterButtonAction(value)
-});
 
 const currentNickName = computed<string>(() => userStore.currentUserNickname || tt('User'));
 

@@ -80,20 +80,6 @@
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/widget_action_voice"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_button_bg"
-            android:gravity="center"
-            android:maxLines="1"
-            android:text="Voice"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
             android:id="@+id/widget_action_split"
             android:layout_width="0dp"
             android:layout_height="36dp"

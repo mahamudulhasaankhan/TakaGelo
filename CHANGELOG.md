@@ -1,5 +1,13 @@
 # TakaGelo Changelog
 
+## v1.2.91
+- Replaced the bottom `+` button long-press Voice/Quick Text options with 4 clean quick shortcuts (`Expense`, `Income`, `Transfer`, `Split`) in `HomePage.vue`, and added `?tab=split` support in `EditPage.vue`
+- Removed the **Center Button** setting from `SettingsPage.vue` and deleted unused `src/lib/quick_action.ts`
+- Removed Voice / Mic / Speech Recognition across the entire app:
+  - Deleted `SpeechRecognitionSheet.vue` and `src/lib/speech.ts`, unregistered from `mobile-main.ts`, disabled `isTransactionFromSpeechRecognitionEnabled()`
+  - Removed the mic button, voice props/emits, and speech handlers from `NumberPadSheet.vue`, `EditPage.vue`, `SplitAddPage.vue`, `AddTransactionButtonWidget.vue`, and `NumberPadSheet.test.ts`
+  - Removed `@capacitor-community/speech-recognition` from `package.json`, removed `RECORD_AUDIO` permission & `RecognitionService` query from `AndroidManifest.xml`, and removed the `Voice` button from the Android home widget (`widget_takagelo.xml`, `TakaGeloWidgetProvider.java`) so `+ Expense` and `+ Split` sit cleanly side-by-side
+
 ## v1.2.90
 - Added two compact text size presets (`XXSmall` `type: -2` and `XSmall` `type: -1`) in `src/core/font.ts`, `src/styles/mobile/font-size-xx-small.scss`, and `src/styles/mobile/font-size-x-small.scss` with tighter row heights, icons, tabbar height, and live preview support
 - Added `getAutoDefaultFontSize()` in `src/core/setting.ts` to auto-select the best initial text size based on the phone's effective viewport width (`<320px` `XXSmall`, `<360px` `XSmall`, `<390px` `Small`, `>=390px` `Default`) while keeping full manual slider control

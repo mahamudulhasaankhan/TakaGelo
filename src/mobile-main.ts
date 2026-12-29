@@ -87,7 +87,6 @@ const AccountBalanceTrendsBarChart = defineAsyncComponent({ loader: () => import
 const MapSheet = defineAsyncComponent({ loader: () => import('@/components/mobile/MapSheet.vue'), loadingComponent: LoadingSkeleton });
 const AITextRecognitionSheet = defineAsyncComponent({ loader: () => import('@/components/mobile/AITextRecognitionSheet.vue'), loadingComponent: LoadingSkeleton });
 const AIImageRecognitionSheet = defineAsyncComponent({ loader: () => import('@/components/mobile/AIImageRecognitionSheet.vue'), loadingComponent: LoadingSkeleton });
-const SpeechRecognitionSheet = defineAsyncComponent({ loader: () => import('@/components/mobile/SpeechRecognitionSheet.vue'), loadingComponent: LoadingSkeleton });
 
 import TextareaAutoSize from '@/directives/mobile/textareaAutoSize.ts';
 
@@ -189,7 +188,6 @@ app.component('ScheduleFrequencySheet', ScheduleFrequencySheet);
 app.component('AccountBalanceTrendsBarChart', AccountBalanceTrendsBarChart);
 app.component('AITextRecognitionSheet', AITextRecognitionSheet);
 app.component('AIImageRecognitionSheet', AIImageRecognitionSheet);
-app.component('SpeechRecognitionSheet', SpeechRecognitionSheet);
 
 app.directive('TextareaAutoSize', TextareaAutoSize);
 

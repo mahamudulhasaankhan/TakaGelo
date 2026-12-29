@@ -72,7 +72,7 @@ export function isTransactionFromAIImageRecognitionEnabled(): boolean {
 }
 
 export function isTransactionFromSpeechRecognitionEnabled(): boolean {
-    return getServerSetting('llmsr') !== 0;
+    return false;
 }
 
 export function isInsightsExplorerCodingAssistantEnabled(): boolean {

@@ -92,10 +92,8 @@
                 <number-pad-sheet :min-value="TRANSACTION_MIN_AMOUNT"
                                   :max-value="TRANSACTION_MAX_AMOUNT"
                                   :currency="sourceAccountCurrency"
-                                  :voice-enabled="voiceEnabledForAmount"
                                   v-model:show="showSourceAmountSheet"
                                   v-model="transaction.sourceAmount"
-                                  @voice:result="onVoiceResult"
                 ></number-pad-sheet>
             </f7-list-item>
 
@@ -111,10 +109,8 @@
                 <number-pad-sheet :min-value="TRANSACTION_MIN_AMOUNT"
                                   :max-value="TRANSACTION_MAX_AMOUNT"
                                   :currency="destinationAccountCurrency"
-                                  :voice-enabled="voiceEnabledForAmount"
                                   v-model:show="showDestinationAmountSheet"
                                   v-model="transaction.destinationAmount"
-                                  @voice:result="onVoiceDestinationResult"
                 ></number-pad-sheet>
             </f7-list-item>
 
@@ -605,11 +601,8 @@ import {
 import { generateRandomUUID } from '@/lib/misc.ts';
 import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName } from '@/lib/category.ts';
 import { type SetTransactionOptions } from '@/lib/transaction.ts';
-import type { ParsedVoiceTransaction } from '@/lib/local/voiceParser.ts';
-import { matchAccountByHint, resolveVoiceCategoryId } from '@/lib/local/voiceApply.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
-    isTransactionFromSpeechRecognitionEnabled,
     isTransactionPicturesEnabled,
     getMapProvider
 } from '@/lib/server_settings.ts';
@@ -707,7 +700,11 @@ const transactionsStore = useTransactionsStore();
 const transactionTemplatesStore = useTransactionTemplatesStore();
 const friendsStore = useFriendsStore();
 
-const isSplitTab = ref<boolean>(false);
+const isSplitTab = ref<boolean>(
+    pageTypeAndMode?.type === TransactionEditPageType.Transaction
+    && pageTypeAndMode?.mode === TransactionEditPageMode.Add
+    && query['tab'] === 'split'
+);
 const splitSectionRef = ref<InstanceType<typeof SplitExpenseSection> | null>(null);
 const canSaveSplit = computed<boolean>(() => !!splitSectionRef.value?.canSave);
 
@@ -1075,59 +1072,6 @@ const showTransactionPictures = ref<boolean>(pageTypeAndMode?.type === Transacti
     && (pageTypeAndMode?.mode === TransactionEditPageMode.Add || pageTypeAndMode?.mode === TransactionEditPageMode.Edit)
     && settingsStore.appSettings.alwaysShowTransactionPicturesInMobileTransactionEditPage);
 const showAITextRecognitionSheet = ref<boolean>(false);
-
-// Voice input on the amount pads: Add/Edit mode (transactions and templates, not View).
-// Amount filling itself is handled inside NumberPadSheet; this handler applies the rest
-// of the parsed sentence for the source amount, and validates the destination amount.
-const voiceEnabledForAmount = computed<boolean>(() => (mode.value === TransactionEditPageMode.Add || mode.value === TransactionEditPageMode.Edit)
-    && isTransactionFromSpeechRecognitionEnabled());
-
-function onVoiceDestinationResult(parsed: ParsedVoiceTransaction): void {
-    if (parsed.amountMinor === null || parsed.amountMinor <= 0) {
-        showToast(tt('speechRecognition.amountNotRecognized'));
-    }
-}
-
-function onVoiceResult(parsed: ParsedVoiceTransaction): void {
-    if (parsed.amountMinor === null || parsed.amountMinor <= 0) {
-        showToast(tt('speechRecognition.amountNotRecognized'));
-        return;
-    }
-
-    if (parsed.comment) {
-        const existingComment = transaction.value.comment ? transaction.value.comment.trim() : '';
-        transaction.value.comment = existingComment ? `${existingComment} ${parsed.comment}` : parsed.comment;
-    }
-
-    // In Edit mode only amount/comment are applied; type/category/account change only for new transactions.
-    if (mode.value !== TransactionEditPageMode.Add || transaction.value.type === TransactionType.ModifyBalance) {
-        return;
-    }
-
-    transaction.value.type = parsed.type;
-
-    const matchedAccount = matchAccountByHint(accountsStore.allAccounts, parsed.accountHint);
-
-    if (matchedAccount) {
-        transaction.value.sourceAccountId = matchedAccount.id;
-    }
-
-    const categoryId = resolveVoiceCategoryId(
-        parsed,
-        transactionCategoriesStore.allTransactionCategoriesMap,
-        allCategories.value
-    );
-
-    if (categoryId) {
-        if (parsed.type === TransactionType.Expense) {
-            transaction.value.expenseCategoryId = categoryId;
-        } else if (parsed.type === TransactionType.Income) {
-            transaction.value.incomeCategoryId = categoryId;
-        } else if (parsed.type === TransactionType.Transfer) {
-            transaction.value.transferCategoryId = categoryId;
-        }
-    }
-}
 
 const quickSaveButtonStyleType = computed<number>(() => settingsStore.appSettings.quickSaveButtonStyleInMobileTransactionListPage);
 const quickSaveButtonFloatingPosition = computed<string>(() => {

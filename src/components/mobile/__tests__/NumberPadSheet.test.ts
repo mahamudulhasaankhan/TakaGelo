@@ -35,42 +35,6 @@ vi.mock('@/lib/ui/mobile.ts', () => ({
     isiOS: () => false
 }));
 
-const speechMocks = vi.hoisted(() => ({
-    isSupported: vi.fn(() => true),
-    requestPermissions: vi.fn(async () => true),
-    start: vi.fn(async () => undefined),
-    stop: vi.fn(async () => undefined),
-    removeAll: vi.fn(async () => undefined),
-    resultCb: null as ((r: { text: string; isFinal: boolean }) => void) | null,
-    stateCb: null as ((s: string) => void) | null,
-    errorCb: null as ((e: string) => void) | null
-}));
-
-vi.mock('@/lib/speech.ts', () => ({
-    BENGALI_BD: 'bn-BD',
-    hasSeenVoiceDisclosure: () => true,
-    markVoiceDisclosureSeen: () => undefined,
-    speechService: {
-        isSupported: speechMocks.isSupported,
-        requestPermissions: speechMocks.requestPermissions,
-        start: speechMocks.start,
-        stop: speechMocks.stop,
-        removeAll: speechMocks.removeAll,
-        onResult: (cb: (r: { text: string; isFinal: boolean }) => void) => {
-            speechMocks.resultCb = cb;
-            return () => { speechMocks.resultCb = null; };
-        },
-        onState: (cb: (s: string) => void) => {
-            speechMocks.stateCb = cb;
-            return () => { speechMocks.stateCb = null; };
-        },
-        onError: (cb: (e: string) => void) => {
-            speechMocks.errorCb = cb;
-            return () => { speechMocks.errorCb = null; };
-        }
-    }
-}));
-
 import NumberPadSheet from '../NumberPadSheet.vue';
 
 const passthroughStub = {
@@ -119,19 +83,6 @@ describe('NumberPadSheet', () => {
         expect(first.text()).toContain('500');
     });
 
-    it('hides the mic button unless voice is enabled', async () => {
-        const withoutVoice = mountPad();
-        expect(withoutVoice.find('[aria-label="speechRecognition.start"]').exists()).toBe(false);
-
-        const withVoice = mountPad({ voiceEnabled: true });
-        const micButton = withVoice.find('[aria-label="speechRecognition.start"]');
-        expect(micButton.exists()).toBe(true);
-
-        await micButton.trigger('click');
-        expect(speechMocks.requestPermissions).toHaveBeenCalled();
-        expect(speechMocks.start).toHaveBeenCalledWith('bn-BD');
-    });
-
     it('emits update:show false when the hide button is tapped', async () => {
         const wrapper = mountPad();
         const hideButton = wrapper.find('[aria-label="Hide"]');
@@ -140,23 +91,5 @@ describe('NumberPadSheet', () => {
         await hideButton.trigger('click');
 
         expect(wrapper.emitted('update:show')).toEqual([[false]]);
-    });
-
-    it('applies a final voice result to the amount and emits voice:result', async () => {
-        const wrapper = mountPad({ voiceEnabled: true });
-
-        await wrapper.find('[aria-label="speechRecognition.start"]').trigger('click');
-        expect(speechMocks.resultCb).not.toBeNull();
-
-        speechMocks.resultCb?.({ text: '80 taka lunch', isFinal: true });
-
-        const emitted = wrapper.emitted('voice:result');
-        expect(emitted).toBeTruthy();
-        const parsed = (emitted as unknown[][])[0]?.[0] as { amount: number | null; amountMinor: number | null };
-        expect(parsed.amount).toBe(80);
-        expect(parsed.amountMinor).toBe(8000);
-        // Live amount follows the pad's own value (80.00 BDT major units formatted)
-        const modelUpdates = wrapper.emitted('update:modelValue') ?? [];
-        expect(modelUpdates[modelUpdates.length - 1]).toEqual([8000]);
     });
 });
