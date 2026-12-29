@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.85
+- Hid internal split `Transfer` rows in `transactions/ListPage.vue` (keeping them intact in the database so wallet and split balances stay 100% accurate, and keeping settlement transfers visible)
+- Displayed the **full shared bill amount** (e.g., `৳100.00`) on split expense rows in `transactions/ListPage.vue` alongside a `Your share` hint, while Statistics/Budgets continue to count only the user's real share
+
 ## v1.2.84
 - Added horizontal touch swipe tab switching (`Expense ↔ Income ↔ Transfer ↔ Split` in Add mode, `Expense ↔ Income ↔ Transfer` in Edit mode) with subtle haptic feedback (`navigator.vibrate(10)`) in `EditPage.vue`
 - Added guards to ignore vertical scrolling, left-edge swipe-back gestures (`<= 30px`), text inputs, and open modals/sheets/popovers

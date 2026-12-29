@@ -222,6 +222,7 @@
                                       :id="getTransactionDomId(transaction)"
                                       :link="`/transaction/detail?id=${transaction.id}&type=${transaction.type}`"
                                       :key="transaction.id"
+                                      v-show="!shouldHideInternalSplitTransfer(transaction)"
                                       v-for="(transaction, idx) in transactionMonthList.items"
                         >
                             <template #media>
@@ -265,7 +266,7 @@
                                             <div class="item-after">
                                                 <div class="transaction-amount" v-if="transaction.sourceAccount"
                                                      :class="{ 'text-expense': transaction.type === TransactionType.Expense, 'text-income': transaction.type === TransactionType.Income }">
-                                                    <span>{{ getDisplayAmount(transaction) }}</span>
+                                                    <span>{{ getRowDisplayAmount(transaction) }}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -275,6 +276,7 @@
                                                          :aria-label="tt('Transaction Pictures')" role="img"
                                                          v-if="showPictureIndicatorInTransactionListPage && transaction.pictures?.length"/>
                                                 <span>{{ transaction.comment }}</span>
+                                                <span v-if="getSplitShareHint(transaction)" class="margin-inline-start-half text-color-gray">· {{ getSplitShareHint(transaction) }}</span>
                                             </div>
                                         </div>
                                         <div class="item-footer">
@@ -666,6 +668,9 @@ import {
 
 import { unlockTokenByPinCode, getUserAppLockState, getDeviceLockConfig, unlockTokenBySecret } from '@/lib/userstate.ts';
 import { decryptSecretWithDeviceLock, isDeviceLockAvailable, authenticateWithDeviceLock } from '@/lib/deviceLock.ts';
+import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
+import { recordToSharedExpense, toMinorUnits, type SharedExpense } from '@/lib/friends.ts';
+import { parseBigDecimal } from '@/lib/numeral.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { TransactionListPageType, useTransactionListPageBase } from '@/views/base/transactions/TransactionListPageBase.ts';
 
@@ -731,7 +736,8 @@ const {
     tt,
     getCurrentLanguageTextDirection,
     getWeekdayShortName,
-    formatNumberToLocalizedNumeralsWithoutDigitGrouping
+    formatNumberToLocalizedNumeralsWithoutDigitGrouping,
+    formatAmountToLocalizedNumeralsWithCurrency
 } = useI18n();
 
 const { showAlert, showToast, routeBackOnError } = useI18nUIComponents();
@@ -1097,6 +1103,55 @@ function reload(done?: () => void): void {
             showToast(error.message || error);
         }
     });
+}
+
+function getLinkedSplitExpense(transaction: Transaction): SharedExpense | null {
+    try {
+        const store = getLocalStore();
+        const txRecord = store.get(COLLECTIONS.transactions, transaction.id);
+        const splitId = txRecord?.['linkedSplitId'];
+        if (typeof splitId !== 'string' || !splitId) {
+            return null;
+        }
+        const expenseRecord = store.get(COLLECTIONS.sharedExpenses, splitId);
+        if (!expenseRecord) {
+            return null;
+        }
+        return recordToSharedExpense(expenseRecord);
+    } catch {
+        return null;
+    }
+}
+
+function shouldHideInternalSplitTransfer(transaction: Transaction): boolean {
+    if (transaction.type !== TransactionType.Transfer) {
+        return false;
+    }
+    return !!getLinkedSplitExpense(transaction);
+}
+
+function getRowDisplayAmount(transaction: Transaction): string {
+    if (transaction.type === TransactionType.Expense) {
+        const splitExpense = getLinkedSplitExpense(transaction);
+        if (splitExpense && splitExpense.totalAmount > 0 && transaction.sourceAccount) {
+            return formatAmountToLocalizedNumeralsWithCurrency(
+                parseBigDecimal(toMinorUnits(splitExpense.totalAmount)),
+                transaction.sourceAccount.currency
+            );
+        }
+    }
+    return getDisplayAmount(transaction);
+}
+
+function getSplitShareHint(transaction: Transaction): string {
+    if (transaction.type !== TransactionType.Expense) {
+        return '';
+    }
+    const splitExpense = getLinkedSplitExpense(transaction);
+    if (!splitExpense || !(splitExpense.totalAmount > 0)) {
+        return '';
+    }
+    return `${tt('Your share')}: ${getDisplayAmount(transaction)}`;
 }
 
 function loadMore(autoExpand: boolean): void {
