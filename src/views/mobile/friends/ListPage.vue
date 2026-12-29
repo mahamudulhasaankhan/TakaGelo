@@ -8,12 +8,21 @@
             </f7-nav-right>
         </f7-navbar>
 
-        <f7-block-title>{{ tt('Summary') }}</f7-block-title>
-        <f7-list strong inset dividers class="slim-list">
-            <f7-list-item :title="tt('Total Receivable')" :after="formatAmount(friendsStore.totalReceivable)" class="balance-receivable"></f7-list-item>
-            <f7-list-item :title="tt('Total Payable')" :after="formatAmount(friendsStore.totalPayable)" class="balance-payable"></f7-list-item>
-            <f7-list-item :title="tt('Net Balance')" :after="netBalanceText" :class="netBalanceClass"></f7-list-item>
-        </f7-list>
+        <div class="split-hero-card margin">
+            <div class="split-hero-label">{{ tt('Net Balance') }}</div>
+            <div class="split-hero-amount" :class="netBalance > 0 ? 'text-income' : netBalance < 0 ? 'text-expense' : 'text-color-gray'">{{ netBalanceText }}</div>
+            <div class="split-hero-caption">{{ netBalanceCaption }}</div>
+            <div class="split-hero-pills">
+                <div class="split-pill split-pill-in">
+                    <span class="split-pill-label">{{ tt('To receive') }}</span>
+                    <span class="split-pill-value">{{ formatAmount(friendsStore.totalReceivable) }}</span>
+                </div>
+                <div class="split-pill split-pill-out">
+                    <span class="split-pill-label">{{ tt('To pay') }}</span>
+                    <span class="split-pill-value">{{ formatAmount(friendsStore.totalPayable) }}</span>
+                </div>
+            </div>
+        </div>
 
         <f7-block class="margin-vertical-half">
             <f7-row tag="div">
@@ -49,12 +58,13 @@
                 </template>
                 <template #title>
                     <span>{{ friend.name }}</span>
-                    <span class="friend-balance" :class="balanceClass(friend.id)">{{ balanceText(friend.id) }}</span>
+                    <span class="friend-balance friend-balance-pill" :class="balancePillClass(friend.id)">{{ balanceText(friend.id) }}</span>
                 </template>
                 <template #subtitle>
                     <span>{{ friendReasonText(friend) }}</span>
                 </template>
                 <f7-swipeout-actions right>
+                    <f7-swipeout-button v-if="balanceOf(friend.id) !== 0" color="green" close @click="openDetail(friend.id)">{{ tt('Settle Up') }}</f7-swipeout-button>
                     <f7-swipeout-button color="orange" close @click="startEdit(friend)">{{ tt('Edit') }}</f7-swipeout-button>
                     <f7-swipeout-button color="red" close @click="remove(friend)">{{ tt('Archive') }}</f7-swipeout-button>
                 </f7-swipeout-actions>
@@ -67,8 +77,8 @@
         <f7-block v-else-if="!friendsStore.loaded">
             <f7-preloader></f7-preloader>
         </f7-block>
-        <f7-block v-else>
-            <p>{{ tt('No friends yet. Tap + to add your first friend, or add one while creating a split bill.') }}</p>
+        <f7-block v-else class="text-align-center">
+            <p class="text-color-gray">{{ tt('Add a friend to start splitting bills effortlessly.') }}</p>
             <f7-button fill @click="showQuickAdd = true">{{ tt('Add Friend') }}</f7-button>
         </f7-block>
 
@@ -93,29 +103,33 @@
             </f7-list>
         </template>
 
-        <f7-block-title>{{ tt('Tools') }}</f7-block-title>
-        <f7-block class="margin-top-half">
-            <f7-button raised :class="{ disabled: checkingIntegrity }" @click="runCheck">{{ tt('Check records') }}</f7-button>
-            <template v-if="integrityReport">
-                <p class="integrity-line" :class="integrityReport.balanced ? 'text-income' : 'text-expense'">
-                    {{ integrityReport.balanced ? tt('Records are balanced') : tt('Records need repair') }}
-                </p>
-                <p class="integrity-line text-color-gray">
-                    {{ tt('Missing linked transactions') }}: {{ integrityReport.missingLinkedTransactionIds.length }}
-                    · {{ tt('Orphan linked transactions') }}: {{ integrityReport.orphanLinkedTransactionIds.length }}
-                    · {{ tt('Unmarked linked transactions') }}: {{ integrityReport.unmarkedLinkedTransactionIds.length }}
-                </p>
-                <f7-button v-if="!integrityReport.balanced" fill color="orange" :class="{ disabled: repairingIntegrity }" @click="repair">{{ tt('Repair records') }}</f7-button>
-            </template>
-            <template v-if="visibleFriends.length > 1">
-                <f7-button raised class="margin-top-half" :active="mergeMode" @click="toggleMergeMode">{{ tt('Merge friends') }}</f7-button>
-                <template v-if="mergeMode">
-                    <p class="text-color-gray" style="font-size: 12px">{{ tt('Select two friends (first one is kept)') }}: {{ mergeSelectedIds.length }}/2</p>
-                    <f7-button fill color="orange" :class="{ disabled: mergeSelectedIds.length !== 2 || merging }" @click="confirmMerge">{{ tt('Merge selected friends') }}</f7-button>
-                </template>
-            </template>
-            <p class="text-color-gray margin-top-half" style="font-size: 12px">{{ tt('Positive balance (green) means you will receive; negative (red) means you will pay.') }}</p>
-        </f7-block>
+        <f7-list strong inset dividers class="slim-list margin-bottom">
+            <f7-list-item accordion-item :title="tt('Tools')">
+                <f7-accordion-content>
+                    <f7-block class="margin-vertical-half">
+                        <f7-button raised :class="{ disabled: checkingIntegrity }" @click="runCheck">{{ tt('Check records') }}</f7-button>
+                        <template v-if="integrityReport">
+                            <p class="integrity-line" :class="integrityReport.balanced ? 'text-income' : 'text-expense'">
+                                {{ integrityReport.balanced ? tt('Everything looks balanced!') : tt('Records need repair') }}
+                            </p>
+                            <p class="integrity-line text-color-gray" v-if="!integrityReport.balanced">
+                                {{ tt('Missing linked transactions') }}: {{ integrityReport.missingLinkedTransactionIds.length }}
+                                · {{ tt('Orphan linked transactions') }}: {{ integrityReport.orphanLinkedTransactionIds.length }}
+                                · {{ tt('Unmarked linked transactions') }}: {{ integrityReport.unmarkedLinkedTransactionIds.length }}
+                            </p>
+                            <f7-button v-if="!integrityReport.balanced" fill color="orange" :class="{ disabled: repairingIntegrity }" @click="repair">{{ tt('Repair records') }}</f7-button>
+                        </template>
+                        <template v-if="visibleFriends.length > 1">
+                            <f7-button raised class="margin-top-half" :active="mergeMode" @click="toggleMergeMode">{{ tt('Merge friends') }}</f7-button>
+                            <template v-if="mergeMode">
+                                <p class="text-color-gray" style="font-size: 12px">{{ tt('Select two friends (first one is kept)') }}: {{ mergeSelectedIds.length }}/2</p>
+                                <f7-button fill color="orange" :class="{ disabled: mergeSelectedIds.length !== 2 || merging }" @click="confirmMerge">{{ tt('Merge selected friends') }}</f7-button>
+                            </template>
+                        </template>
+                    </f7-block>
+                </f7-accordion-content>
+            </f7-list-item>
+        </f7-list>
 
         <friend-quick-add-sheet v-model:show="showQuickAdd" @saved="onFriendSaved"></friend-quick-add-sheet>
 
@@ -208,7 +222,16 @@ const netBalanceText = computed<string>(() => {
     }
     return formatAmount(0);
 });
-const netBalanceClass = computed<string>(() => netBalance.value > 0 ? 'balance-receivable' : netBalance.value < 0 ? 'balance-payable' : '');
+const netBalanceCaption = computed<string>(() => {
+    const val = netBalance.value;
+    if (val > 0) {
+        return `${tt('Owes you')} ${formatAmount(val)}`;
+    }
+    if (val < 0) {
+        return `${tt('You owe')} ${formatAmount(-val)}`;
+    }
+    return tt('Everyone is all settled up');
+});
 
 const recentSplitBills = computed<SharedExpense[]>(() => {
     return [...friendsStore.sharedExpenses]
@@ -251,22 +274,22 @@ function balanceOf(friendId: string): number {
     return friendsStore.friendBalances[friendId] ?? 0;
 }
 
-function balanceClass(friendId: string): string {
+function balancePillClass(friendId: string): string {
     const balance = balanceOf(friendId);
     if (balance > 0) {
-        return 'text-income';
+        return 'pill-in';
     } else if (balance < 0) {
-        return 'text-expense';
+        return 'pill-out';
     }
-    return 'text-color-gray';
+    return 'pill-even';
 }
 
 function balanceText(friendId: string): string {
     const balance = balanceOf(friendId);
     if (balance > 0) {
-        return `${tt('Will receive')} ${formatAmount(balance)}`;
+        return `+${formatAmount(balance)}`;
     } else if (balance < 0) {
-        return `${tt('Will pay')} ${formatAmount(-balance)}`;
+        return `−${formatAmount(-balance)}`;
     }
     return tt('Settled');
 }
@@ -377,6 +400,74 @@ function onPageBeforeIn(): void {
 </script>
 
 <style scoped>
+.split-hero-card {
+    background: var(--f7-list-bg-color, #fff);
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+}
+.split-hero-label {
+    font-size: 12px;
+    color: var(--f7-color-gray);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+.split-hero-amount {
+    font-size: 28px;
+    font-weight: 700;
+    margin-top: 4px;
+}
+.split-hero-caption {
+    font-size: 13px;
+    color: var(--f7-color-gray);
+    margin-top: 2px;
+}
+.split-hero-pills {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+}
+.split-pill {
+    flex: 1;
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.split-pill-in {
+    background: rgba(52, 199, 89, 0.12);
+    color: var(--f7-color-green);
+}
+.split-pill-out {
+    background: rgba(255, 59, 48, 0.12);
+    color: var(--f7-color-red);
+}
+.split-pill-label {
+    font-size: 11px;
+    opacity: 0.85;
+}
+.split-pill-value {
+    font-size: 14px;
+    font-weight: 600;
+}
+.friend-balance-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+}
+.pill-in {
+    background: rgba(52, 199, 89, 0.12);
+    color: var(--f7-color-green);
+}
+.pill-out {
+    background: rgba(255, 59, 48, 0.12);
+    color: var(--f7-color-red);
+}
+.pill-even {
+    background: rgba(142, 142, 147, 0.12);
+    color: var(--f7-color-gray);
+}
 .friend-avatar {
     display: inline-flex;
     align-items: center;

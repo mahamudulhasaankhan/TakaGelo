@@ -271,12 +271,12 @@
                                             </div>
                                         </div>
                                         <div class="item-text">
-                                            <div class="transaction-description" v-if="transaction.comment || (showPictureIndicatorInTransactionListPage && transaction.pictures?.length)">
+                                            <div class="transaction-description" v-if="transaction.comment || (showPictureIndicatorInTransactionListPage && transaction.pictures?.length) || getSplitShareHint(transaction)">
                                                 <f7-icon class="transaction-picture-indicator" f7="photo" size="16"
                                                          :aria-label="tt('Transaction Pictures')" role="img"
                                                          v-if="showPictureIndicatorInTransactionListPage && transaction.pictures?.length"/>
                                                 <span>{{ transaction.comment }}</span>
-                                                <span v-if="getSplitShareHint(transaction)" class="margin-inline-start-half text-color-gray">· {{ getSplitShareHint(transaction) }}</span>
+                                                <span v-if="getSplitShareHint(transaction)" :class="{ 'margin-inline-start-half': !!transaction.comment }" class="text-color-gray">{{ transaction.comment ? '· ' : '' }}{{ getSplitShareHint(transaction) }}</span>
                                             </div>
                                         </div>
                                         <div class="item-footer">
@@ -669,7 +669,7 @@ import {
 import { unlockTokenByPinCode, getUserAppLockState, getDeviceLockConfig, unlockTokenBySecret } from '@/lib/userstate.ts';
 import { decryptSecretWithDeviceLock, isDeviceLockAvailable, authenticateWithDeviceLock } from '@/lib/deviceLock.ts';
 import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
-import { recordToSharedExpense, toMinorUnits, type SharedExpense } from '@/lib/friends.ts';
+import { getMyPaid, recordToSharedExpense, toMinorUnits, type SharedExpense } from '@/lib/friends.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { TransactionListPageType, useTransactionListPageBase } from '@/views/base/transactions/TransactionListPageBase.ts';
@@ -1176,7 +1176,16 @@ function getSplitShareHint(transaction: Transaction): string {
     if (!splitExpense || !(splitExpense.totalAmount > 0)) {
         return '';
     }
-    return `${tt('Your share')}: ${getDisplayAmount(transaction)}`;
+    const myShareText = `${tt('Your share')}: ${getDisplayAmount(transaction)}`;
+    if (transaction.sourceAccount) {
+        const myPaidAmount = getMyPaid(splitExpense);
+        const myPaidFormatted = formatAmountToLocalizedNumeralsWithCurrency(
+            parseBigDecimal(toMinorUnits(myPaidAmount)),
+            transaction.sourceAccount.currency
+        );
+        return `${myShareText} · ${tt('You paid')}: ${myPaidFormatted}`;
+    }
+    return myShareText;
 }
 
 function loadMore(autoExpand: boolean): void {

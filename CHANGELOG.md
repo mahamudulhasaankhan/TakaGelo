@@ -1,5 +1,14 @@
 # TakaGelo Changelog
 
+## v1.2.97
+- Polished **Split Expense** (`friends/ListPage.vue`) with a calm, polite UX:
+  - Added a highlighted **Net Balance** hero summary card with friendly caption (`Owes you` / `You owe` / `Everyone is all settled up`) and `To receive` / `To pay` mini-pills
+  - Replaced plain friend balance text with soft colored pill badges (`+৳X` / `−৳Y` / `Settled`) and added a quick **Settle Up** swipe action
+  - Collapsed maintenance buttons (`Check records`, `Merge friends`) into a clean **Tools** accordion with friendly status text (`Everything looks balanced!`)
+  - Updated **Friend Detail** (`friends/DetailPage.vue`) labels to `Owes you` / `You owe` / `No pending balance` and `Send gentle reminder`
+- Showed **`You paid: ৳X`** right next to **`Your share: ৳Y`** on split expense rows in `transactions/ListPage.vue` (and ensured the hint displays even when description/comment is empty)
+- Synced 9 new polite Split Expense keys across all 28 locale JSON files
+
 ## v1.2.96
 - Added **jsDelivr CDN mirror** (`cdn.jsdelivr.net/gh/.../package.json`) fallback in `src/lib/appUpdate.ts` so update checks avoid the 60 req/hr GitHub REST API rate limit when `raw.githubusercontent.com` is unreachable
 - Fixed the **Android WebView `HEAD` CORS false-negative** in `src/lib/appUpdate.ts`: only explicit HTTP `404` suppresses an update prompt; CORS/redirect errors on GitHub's S3 download redirect no longer silently hide available updates

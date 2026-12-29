@@ -25,7 +25,7 @@
                     <f7-button fill raised color="blue" icon-f7="plus_square" @click="addSplitBill">{{ tt('Add Split Bill') }}</f7-button>
                 </f7-col>
                 <f7-col>
-                    <f7-button fill raised color="gray" icon-f7="square_arrow_up" @click="shareReminder">{{ tt('Share Reminder') }}</f7-button>
+                    <f7-button fill raised color="gray" icon-f7="square_arrow_up" @click="shareReminder">{{ tt('Send gentle reminder') }}</f7-button>
                 </f7-col>
             </f7-row>
             <f7-button raised color="gray" class="margin-top-half" icon-f7="doc_text" @click="shareStatement">{{ tt('Share Statement') }}</f7-button>
@@ -129,7 +129,7 @@ const friendId = computed<string>(() => props.f7route?.query?.['id'] ?? '');
 const friend = computed(() => friendsStore.friends.find(f => f.id === friendId.value));
 const friendName = computed<string>(() => friend.value?.name ?? tt('Friend'));
 const balance = computed<number>(() => friendsStore.friendBalances[friendId.value] ?? 0);
-const balanceTitle = computed<string>(() => balance.value > 0 ? tt('Will receive') : balance.value < 0 ? tt('Will pay') : tt('All settled up'));
+const balanceTitle = computed<string>(() => balance.value > 0 ? tt('Owes you') : balance.value < 0 ? tt('You owe') : tt('No pending balance'));
 
 const friendBillCount = computed<number>(() =>
     friendsStore.sharedExpenses.filter(exp => exp.participants.some(p => p.participantId === friendId.value)).length
