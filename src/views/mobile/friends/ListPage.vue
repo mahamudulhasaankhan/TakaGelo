@@ -94,7 +94,7 @@
                 >
                     <template #title>
                         <span>{{ bill.title || tt('Split Bill') }}</span>
-                        <span class="friend-balance text-color-gray">{{ formatAmount(bill.totalAmount) }}</span>
+                        <span class="friend-balance friend-balance-pill" :class="recentBillPillClass(bill)">{{ recentBillBadgeText(bill) }}</span>
                     </template>
                     <template #subtitle>
                         <span>{{ formatRecentBillSubtitle(bill) }}</span>
@@ -225,10 +225,10 @@ const netBalanceText = computed<string>(() => {
 const netBalanceCaption = computed<string>(() => {
     const val = netBalance.value;
     if (val > 0) {
-        return `${tt('Owes you')} ${formatAmount(val)}`;
+        return `${tt('I get')} ${formatAmount(val)}`;
     }
     if (val < 0) {
-        return `${tt('You owe')} ${formatAmount(-val)}`;
+        return `${tt('They get')} ${formatAmount(-val)}`;
     }
     return tt('Everyone is all settled up');
 });
@@ -239,12 +239,44 @@ const recentSplitBills = computed<SharedExpense[]>(() => {
         .slice(0, 5);
 });
 
+function getBillMyDelta(bill: SharedExpense): number {
+    const myEntry = bill.participants.find(p => p.participantId === ME_PARTICIPANT_ID);
+    if (!myEntry) {
+        return 0;
+    }
+    return myEntry.paidAmount - myEntry.shareAmount;
+}
+
+function recentBillPillClass(bill: SharedExpense): string {
+    const delta = getBillMyDelta(bill);
+    if (delta > 0) {
+        return 'pill-in';
+    }
+    if (delta < 0) {
+        return 'pill-out';
+    }
+    return 'pill-even';
+}
+
+function recentBillBadgeText(bill: SharedExpense): string {
+    const delta = getBillMyDelta(bill);
+    if (delta > 0) {
+        return `${tt('I get')} ${formatAmount(delta)}`;
+    }
+    if (delta < 0) {
+        return `${tt('They get')} ${formatAmount(-delta)}`;
+    }
+    return tt('Settled');
+}
+
 function formatRecentBillSubtitle(bill: SharedExpense): string {
-    const names = bill.participants
-        .filter(p => p.participantId !== ME_PARTICIPANT_ID)
-        .map(p => friendsStore.getFriendName(p.participantId));
-    const dateStr = new Date(bill.time * 1000).toLocaleDateString();
-    return names.length > 0 ? `${names.join(', ')} · ${dateStr}` : dateStr;
+    const friendsPart = bill.participants.filter(p => p.participantId !== ME_PARTICIPANT_ID);
+    const friendPaidTotal = friendsPart.reduce((sum, p) => sum + p.paidAmount, 0);
+    const friendNames = friendsPart.map(p => friendsStore.getFriendName(p.participantId));
+    const whoPaid = friendsPart.length === 1 && friendNames[0]
+        ? `${friendNames[0]} ${tt('Paid').toLowerCase()}: ${formatAmount(friendPaidTotal)}`
+        : `${tt('I paid')}: ${formatAmount(bill.totalAmount - friendPaidTotal)}`;
+    return `${tt('Bill')} ${formatAmount(bill.totalAmount)} · ${whoPaid}`;
 }
 
 function friendReasonText(friend: FriendRecord): string {
@@ -287,9 +319,9 @@ function balancePillClass(friendId: string): string {
 function balanceText(friendId: string): string {
     const balance = balanceOf(friendId);
     if (balance > 0) {
-        return `+${formatAmount(balance)}`;
+        return `${tt('I get')} ${formatAmount(balance)}`;
     } else if (balance < 0) {
-        return `−${formatAmount(-balance)}`;
+        return `${tt('They get')} ${formatAmount(-balance)}`;
     }
     return tt('Settled');
 }
@@ -401,10 +433,16 @@ function onPageBeforeIn(): void {
 
 <style scoped>
 .split-hero-card {
-    background: var(--f7-list-bg-color, #fff);
+    background: var(--f7-block-strong-bg-color, var(--f7-list-bg-color));
+    color: var(--f7-text-color);
     border-radius: 14px;
     padding: 16px;
     text-align: center;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+:global(.dark) .split-hero-card {
+    background: var(--f7-block-strong-bg-color, #1c1c1e);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 .split-hero-label {
     font-size: 12px;
@@ -436,16 +474,24 @@ function onPageBeforeIn(): void {
     gap: 2px;
 }
 .split-pill-in {
-    background: rgba(52, 199, 89, 0.12);
+    background: rgba(52, 199, 89, 0.14);
     color: var(--f7-color-green);
 }
+:global(.dark) .split-pill-in {
+    background: rgba(48, 209, 88, 0.18);
+    color: #30d158;
+}
 .split-pill-out {
-    background: rgba(255, 59, 48, 0.12);
+    background: rgba(255, 59, 48, 0.14);
     color: var(--f7-color-red);
+}
+:global(.dark) .split-pill-out {
+    background: rgba(255, 69, 58, 0.18);
+    color: #ff453a;
 }
 .split-pill-label {
     font-size: 11px;
-    opacity: 0.85;
+    opacity: 0.9;
 }
 .split-pill-value {
     font-size: 14px;
@@ -457,16 +503,28 @@ function onPageBeforeIn(): void {
     font-size: 12px;
 }
 .pill-in {
-    background: rgba(52, 199, 89, 0.12);
+    background: rgba(52, 199, 89, 0.14);
     color: var(--f7-color-green);
 }
+:global(.dark) .pill-in {
+    background: rgba(48, 209, 88, 0.18);
+    color: #30d158;
+}
 .pill-out {
-    background: rgba(255, 59, 48, 0.12);
+    background: rgba(255, 59, 48, 0.14);
     color: var(--f7-color-red);
 }
+:global(.dark) .pill-out {
+    background: rgba(255, 69, 58, 0.18);
+    color: #ff453a;
+}
 .pill-even {
-    background: rgba(142, 142, 147, 0.12);
+    background: rgba(142, 142, 147, 0.14);
     color: var(--f7-color-gray);
+}
+:global(.dark) .pill-even {
+    background: rgba(142, 142, 147, 0.22);
+    color: #aeaeb2;
 }
 .friend-avatar {
     display: inline-flex;

@@ -1,5 +1,11 @@
 # TakaGelo Changelog
 
+## v1.2.98
+- Fixed dark/light mode styling on **Split Expense** (`friends/ListPage.vue`): replaced hardcoded `#fff` fallback on `.split-hero-card` with `var(--f7-block-strong-bg-color)` and added explicit `:global(.dark)` overrides for the hero card and balance pills
+- Replaced ambiguous `Owes you` / `You owe` labels with crystal-clear **`I get`** / **`They get`** wording across hero caption, friend row pills, recent bills, and Friend Detail (`friends/DetailPage.vue`)
+- Added clear bill math on **Recent Split Bills** (`Bill ৳100 · Rahim paid: ৳0` with `I get ৳50` / `They get ৳50` badge) and **Friend Detail** history rows (`Bill ৳100 · Should pay: ৳50 · Paid: ৳0` / `Bill ৳100 · My share: ৳50 · Paid: ৳100`)
+- Synced 7 new keys (`I get`, `They get`, `I paid`, `Should pay`, `Bill`, `Paid`, `My share`) across all 28 locale JSON files
+
 ## v1.2.97
 - Polished **Split Expense** (`friends/ListPage.vue`) with a calm, polite UX:
   - Added a highlighted **Net Balance** hero summary card with friendly caption (`Owes you` / `You owe` / `Everyone is all settled up`) and `To receive` / `To pay` mini-pills
