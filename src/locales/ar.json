@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "هل تريد تسجيل الخروج؟",
     "Unable to logout": "تعذّر تسجيل الخروج",
     "Application Lock": "قفل التطبيق",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "تم تفعيل قفل التطبيق",
     "Application lock is not enabled": "قفل التطبيق غير مفعّل",
     "Enable Application Lock": "تفعيل قفل التطبيق",

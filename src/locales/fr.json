@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Êtes-vous sûr de vouloir vous déconnecter ?",
     "Unable to logout": "Impossible de se déconnecter",
     "Application Lock": "Verrouillage d'application",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Le verrouillage d'application a été activé",
     "Application lock is not enabled": "Le verrouillage d'application n'est pas activé",
     "Enable Application Lock": "Activer le verrouillage d'application",

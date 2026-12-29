@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.80
+- Added the `"Relock After"` translation key (English fallback) across all 27 non-English locale files to restore locale parity
+
 ## v1.2.79
 - Extracted data-category/amount-range helpers (`buildInsightsExplorerMatchContext`, `calculateAmountRanges`, `getDataCategoryInfo`, `addTransactionToFilteredList`, `addTransactionToCategoriedDataMap`, `buildAllAmountRanges`) from `src/stores/explorer.ts` into `src/stores/explorerHelpers.ts`; store now passes an `ExplorerHelpersDeps` object (incl. current exploration) to the helpers
 

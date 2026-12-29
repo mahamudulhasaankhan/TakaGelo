@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "คุณแน่ใจหรือว่าต้องการออกจากระบบ?",
     "Unable to logout": "ไม่สามารถออกจากระบบได้",
     "Application Lock": "การล็อกแอป",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "เปิดการล็อกแอปแล้ว",
     "Application lock is not enabled": "การล็อกแอปยังไม่ถูกเปิดใช้งาน",
     "Enable Application Lock": "เปิดใช้งานการล็อกแอป",

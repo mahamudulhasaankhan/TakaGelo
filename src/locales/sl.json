@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Ali ste prepričani, da se želite odjaviti?",
     "Unable to logout": "Odjava ni uspela",
     "Application Lock": "Zaklepanje aplikacije",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Zaklepanje aplikacije je bilo omogočeno",
     "Application lock is not enabled": "Zaklepanje aplikacije ni omogočeno",
     "Enable Application Lock": "Omogoči zaklepanje aplikacije",

@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Weet je zeker dat je wilt uitloggen?",
     "Unable to logout": "Kan niet uitloggen",
     "Application Lock": "Applicatievergrendeling",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Applicatievergrendeling is ingeschakeld",
     "Application lock is not enabled": "Applicatievergrendeling is niet ingeschakeld",
     "Enable Application Lock": "Applicatievergrendeling inschakelen",

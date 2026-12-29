@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "क्या आप वाक़ई लॉग आउट करना चाहते हैं?",
     "Unable to logout": "लॉग आउट नहीं हो सका",
     "Application Lock": "ऐप्लिकेशन लॉक",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "ऐप्लिकेशन लॉक सक्षम कर दिया गया है",
     "Application lock is not enabled": "ऐप्लिकेशन लॉक सक्षम नहीं है",
     "Enable Application Lock": "ऐप्लिकेशन लॉक सक्षम करें",

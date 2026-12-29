@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "வெளியேறு செய்ய நீங்கள் உறுதியா?",
     "Unable to logout": "வெளியேறு செய்ய முடியவில்லை",
     "Application Lock": "பயன்பாட்டு பூட்டு",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "பயன்பாட்டு பூட்டு இயக்கப்பட்டுள்ளது",
     "Application lock is not enabled": "பயன்பாட்டு பூட்டு இயக்கப்படவில்லை",
     "Enable Application Lock": "பயன்பாட்டு பூட்டு செயலில்ப்படுத்து",

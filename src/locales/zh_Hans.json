@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "您确定要退出登录？",
     "Unable to logout": "无法退出登录",
     "Application Lock": "应用锁",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "应用锁已经启用",
     "Application lock is not enabled": "应用锁没有启用",
     "Enable Application Lock": "启用应用锁",

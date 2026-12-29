@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Sigur dorești să te deconectezi?",
     "Unable to logout": "Deconectarea a eșuat",
     "Application Lock": "Blocare aplicație",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Blocarea aplicației a fost activată",
     "Application lock is not enabled": "Blocarea aplicației nu este activată",
     "Enable Application Lock": "Activează blocarea aplicației",

@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Ви впевнені, що хочете вийти?",
     "Unable to logout": "Не вдалося вийти",
     "Application Lock": "Блокування застосунку",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Блокування застосунку увімкнено",
     "Application lock is not enabled": "Блокування застосунку не увімкнено",
     "Enable Application Lock": "Увімкнути блокування застосунку",

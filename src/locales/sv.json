@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Är du säker på att du vill logga ut?",
     "Unable to logout": "Kunde inte logga ut",
     "Application Lock": "Applås",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Applås har aktiverats",
     "Application lock is not enabled": "Applås är inte aktiverat",
     "Enable Application Lock": "Aktivera applås",

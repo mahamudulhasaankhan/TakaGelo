@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "로그 아웃하시겠습니까?",
     "Unable to logout": "로그아웃할 수 없습니다.",
     "Application Lock": "애플리케이션 잠금",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "애플리케이션 잠금이 활성화되었습니다.",
     "Application lock is not enabled": "애플리케이션 잠금이 활성화되지 않았습니다.",
     "Enable Application Lock": "애플리케이션 잠금 활성화",

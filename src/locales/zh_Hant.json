@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "您確定要登出？",
     "Unable to logout": "無法登出",
     "Application Lock": "應用程式鎖定",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "應用程式鎖定已經啟用",
     "Application lock is not enabled": "應用程式鎖定沒有啟用",
     "Enable Application Lock": "啟用應用程式鎖定",

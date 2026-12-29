@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Sind Sie sicher, dass Sie sich abmelden möchten?",
     "Unable to logout": "Abmeldung nicht möglich",
     "Application Lock": "Anwendungssperre",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Anwendungssperre wurde aktiviert",
     "Application lock is not enabled": "Anwendungssperre ist nicht aktiviert",
     "Enable Application Lock": "Anwendungssperre aktivieren",

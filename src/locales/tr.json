@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Çıkış yapmak istediğinize emin misiniz?",
     "Unable to logout": "Çıkış yapılamadı",
     "Application Lock": "Uygulama Kilidi",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Uygulama kilidi etkinleştirildi",
     "Application lock is not enabled": "Uygulama kilidi etkin değil",
     "Enable Application Lock": "Uygulama Kilidini Etkinleştir",

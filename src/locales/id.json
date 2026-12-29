@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Apakah Anda yakin ingin keluar?",
     "Unable to logout": "Tidak dapat keluar",
     "Application Lock": "Kunci Aplikasi",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Kunci aplikasi telah diaktifkan",
     "Application lock is not enabled": "Kunci aplikasi tidak diaktifkan",
     "Enable Application Lock": "Aktifkan Kunci Aplikasi",

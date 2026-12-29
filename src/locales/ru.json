@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Вы уверены, что хотите выйти?",
     "Unable to logout": "Не удалось выйти",
     "Application Lock": "Блокировка приложения",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Блокировка приложения включена",
     "Application lock is not enabled": "Блокировка приложения не включена",
     "Enable Application Lock": "Включить блокировку приложения",

@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Naozaj sa chcete odhlásiť?",
     "Unable to logout": "Odhlásenie zlyhalo",
     "Application Lock": "Zámok aplikácie",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Zámok aplikácie bol zapnutý",
     "Application lock is not enabled": "Zámok aplikácie nie je zapnutý",
     "Enable Application Lock": "Zapnúť zámok aplikácie",

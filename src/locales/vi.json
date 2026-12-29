@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Bạn có chắc chắn muốn đăng xuất không?",
     "Unable to logout": "Không thể đăng xuất",
     "Application Lock": "Khóa ứng dụng",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Khóa ứng dụng đã được bật",
     "Application lock is not enabled": "Khóa ứng dụng chưa được bật",
     "Enable Application Lock": "Bật khóa ứng dụng",

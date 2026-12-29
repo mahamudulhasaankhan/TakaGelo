@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "ログアウトしますか？",
     "Unable to logout": "ログアウトできません",
     "Application Lock": "アプリケーションロック",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "アプリケーションロックが有効になっています",
     "Application lock is not enabled": "アプリケーションロックが有効になっていません",
     "Enable Application Lock": "アプリケーションロックを有効にする",

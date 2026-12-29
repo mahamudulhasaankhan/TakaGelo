@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Θέλετε σίγουρα να αποσυνδεθείτε;",
     "Unable to logout": "Δεν είναι δυνατή η αποσύνδεση",
     "Application Lock": "Κλείδωμα εφαρμογής",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Το κλείδωμα εφαρμογής ενεργοποιήθηκε",
     "Application lock is not enabled": "Το κλείδωμα εφαρμογής δεν είναι ενεργοποιημένο",
     "Enable Application Lock": "Ενεργοποίηση κλειδώματος εφαρμογής",

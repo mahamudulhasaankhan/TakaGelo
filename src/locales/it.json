@@ -3064,6 +3064,7 @@
     "Are you sure you want to log out?": "Sei sicuro di voler uscire?",
     "Unable to logout": "Impossibile uscire",
     "Application Lock": "Blocco applicazione",
+    "Relock After": "Relock After",
     "Application lock has been enabled": "Il blocco dell'applicazione è stato abilitato",
     "Application lock is not enabled": "Il blocco dell'applicazione non è abilitato",
     "Enable Application Lock": "Abilita blocco applicazione",
