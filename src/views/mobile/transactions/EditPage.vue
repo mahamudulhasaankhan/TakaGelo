@@ -602,6 +602,12 @@ import { generateRandomUUID } from '@/lib/misc.ts';
 import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName } from '@/lib/category.ts';
 import { type SetTransactionOptions } from '@/lib/transaction.ts';
 import {
+    ensureSavingsSubAccount,
+    hideSavingsSubAccountIfEmpty,
+    isSavingsDepositCategoryNames,
+    isSavingsWithdrawCategoryNames
+} from '@/lib/savingsTransfer.ts';
+import {
     isTransactionFromAITextRecognitionEnabled,
     isTransactionPicturesEnabled,
     getMapProvider
@@ -1509,16 +1515,49 @@ function save(afterAction: AfterSaveAction): void {
     }
 
     if (pageTypeAndMode?.type === TransactionEditPageType.Transaction && (mode.value === TransactionEditPageMode.Add || mode.value === TransactionEditPageMode.Edit)) {
-        const doSubmit = function () {
+        const doSubmit = async function () {
             submitting.value = true;
             showLoading(() => submitting.value);
+
+            let savingsDepositNotice = '';
+            let savingsWithdrawSourceId = '';
+
+            try {
+                if (mode.value === TransactionEditPageMode.Add && transaction.value.type === TransactionType.Transfer && transaction.value.transferCategoryId) {
+                    const subCat = transactionCategoriesStore.allTransactionCategoriesMap[transaction.value.transferCategoryId];
+                    const parentCat = subCat && subCat.parentId && subCat.parentId !== '0'
+                        ? transactionCategoriesStore.allTransactionCategoriesMap[subCat.parentId]
+                        : undefined;
+                    if (isSavingsDepositCategoryNames(parentCat?.name, subCat?.name)) {
+                        const ensured = await ensureSavingsSubAccount(transaction.value.destinationAccountId, subCat!.name);
+                        transaction.value.destinationAccountId = ensured.accountId;
+                        await accountsStore.loadAllAccounts({ force: true });
+                        savingsDepositNotice = `${tt('Saved to')} ${ensured.parentName ? `${ensured.parentName} › ` : ''}${subCat!.name}`;
+                    } else if (isSavingsWithdrawCategoryNames(parentCat?.name, subCat?.name)) {
+                        savingsWithdrawSourceId = transaction.value.sourceAccountId;
+                    }
+                }
+            } catch (savingsError) {
+                logger.warn('failed to prepare savings sub-account', savingsError);
+            }
 
             transactionsStore.saveTransaction({
                 transaction: transaction.value as Transaction,
                 defaultCurrency: defaultCurrency.value,
                 isEdit: mode.value === TransactionEditPageMode.Edit,
                 clientSessionId: clientSessionId.value
-            }).then(() => {
+            }).then(async () => {
+                if (savingsWithdrawSourceId) {
+                    try {
+                        const hidden = await hideSavingsSubAccountIfEmpty(savingsWithdrawSourceId);
+                        if (hidden) {
+                            await accountsStore.loadAllAccounts({ force: true });
+                        }
+                    } catch (hideError) {
+                        logger.warn('failed to hide empty savings sub-account', hideError);
+                    }
+                }
+
                 submitting.value = false;
                 submitted.value = true;
                 hideLoading();
@@ -1528,11 +1567,11 @@ function save(afterAction: AfterSaveAction): void {
                 }
 
                 if (mode.value === TransactionEditPageMode.Add && afterAction === AfterSaveAction.StayWithCurrentTransaction) {
-                    showToast('You have added a new transaction');
+                    showToast(savingsDepositNotice || (savingsWithdrawSourceId ? tt('Withdrawn from') : 'You have added a new transaction'));
                     updateTransactionModelByAfterSaveAction(afterAction, getQueryTransactionOptions());
                     clientSessionId.value = generateRandomUUID();
                 } else if (mode.value === TransactionEditPageMode.Add) {
-                    showToast('You have added a new transaction');
+                    showToast(savingsDepositNotice || (savingsWithdrawSourceId ? tt('Withdrawn from') : 'You have added a new transaction'));
                     savedSummary.value = captureSavedSummary();
                     savedSummaryActionTaken.value = false;
                     showSavedSummarySheet.value = true;

@@ -453,6 +453,11 @@ export const DEFAULT_TRANSFER_CATEGORIES: PresetCategory[] = [
                 name: 'Investment',
                 categoryIconId: '2100',
                 color: '34c759'
+            },
+            {
+                name: 'Withdraw Savings',
+                categoryIconId: '981',
+                color: '34c759'
             }
         ]
     },

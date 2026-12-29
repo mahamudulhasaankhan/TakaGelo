@@ -1,5 +1,11 @@
 # TakaGelo Changelog
 
+## v1.3.4
+- Added **automatic Savings sub-account lifecycle** for native Transfers (`src/lib/savingsTransfer.ts` + `src/lib/__tests__/savingsTransfer.test.ts` + `EditPage.vue`):
+  - Saving via **Transfer** with any `Savings › <Category>` (e.g. `Study Fund`, `Emergency Fund`, `General Savings`) automatically creates/reuses a matching sub-account inside the chosen destination bank/wallet (safely upgrading single accounts to Multi-sub-accounts with existing balance & history moved to `Main` — zero data loss!)
+  - Added **`Withdraw Savings`** sub-category under `Savings` in `src/consts/category.ts`: withdrawing a savings sub-account down to `৳0` automatically hides it from the Accounts list while preserving past history (and automatically restores it if saved to again)
+  - Synced 4 new keys (`Withdraw Savings`, `Main`, `Saved to`, `Withdrawn from`) across all 28 locale JSON files
+
 ## v1.3.3
 - Added **Add Default Categories** to the **`⋮` More** menu in `categories/ListPage.vue` so existing users can add newly introduced default category groups (like **`Savings`**) anytime in 1 tap
 
