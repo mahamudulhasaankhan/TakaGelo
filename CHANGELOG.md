@@ -1,5 +1,11 @@
 # TakaGelo Changelog
 
+## v1.2.76
+- Added 5-minute background auto-relock (`markAppBackgrounded` / `relockAppIfBackgroundTooLong` in `userstate.ts`, wired into `MobileApp.vue`'s `appStateChange` listener) with unit tests in `deviceLock.test.ts` and `userstateRelock.test.ts`
+- Split large modules into focused files: `datetimeNative.ts`, `explorerConditions.ts`, `explorerInfo.ts`, `explorerQuery.ts`, and `explorerTypes.ts`
+- Added loading skeleton placeholder to `exchangerates/ListPage.vue` and accessibility fixes on `AboutPage.vue` and `UserProfilePage.vue`
+- Added `rollup-plugin-visualizer` and `npm run build:analyze` (`ANALYZE=1 vite build` → `dist/stats.html`) in `vite.config.mts`
+
 ## v1.2.75
 - Lazy-loaded heavy mobile components (`MapView`, charts, `MapSheet`, AI/Speech sheets) via `defineAsyncComponent` with `LoadingSkeleton.vue` in `src/mobile-main.ts` to shrink the initial bundle and speed up startup
 - Split `src/lib/services.ts` into focused domain modules (`servicesHttp`, `servicesAuth`, `servicesAccount`, `servicesCategory`, `servicesTransaction`, `servicesExplorer`, `servicesImport`, `servicesData`, `servicesMisc`) with unit tests in `src/lib/__tests__/services.test.ts`

@@ -61,7 +61,7 @@
                 :title="newProfile.nickname || tt('Your name')"
             >
                 <template #after>
-                    <f7-link icon-f7="edit" @click.stop="openEditName"></f7-link>
+                    <f7-link icon-f7="edit" :aria-label="tt('Edit')" @click.stop="openEditName"></f7-link>
                 </template>
             </f7-list-item>
 

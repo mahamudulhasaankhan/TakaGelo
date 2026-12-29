@@ -1,13 +1,11 @@
 import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
-
 import { useSettingsStore } from './setting.ts';
 import { useUserStore } from './user.ts';
 import { useAccountsStore } from './account.ts';
 import { useTransactionCategoriesStore } from './transactionCategory.ts';
 import { useTransactionTagsStore } from './transactionTag.ts';
 import { useExchangeRatesStore } from './exchangeRates.ts';
-
 import { type BeforeResolveFunction, itemAndIndex, keys, values } from '@/core/base.ts';
 import { NormalizedText } from '@/core/text.ts';
 import { type BigDecimal, NumeralSystem } from '@/core/numeral.ts';
@@ -15,169 +13,27 @@ import { type DateTime, DateRangeScene, DateRange } from '@/core/datetime.ts';
 import { TimezoneTypeForStatistics } from '@/core/timezone.ts';
 import { AccountCategory } from '@/core/account.ts';
 import { TransactionType } from '@/core/transaction.ts';
-import {
-    TransactionExplorerChartType,
-    TransactionExplorerDataDimension,
-    TransactionExplorerValueMetric,
-    DEFAULT_TRANSACTION_EXPLORER_DATE_RANGE
-} from '@/core/explorer.ts';
+import { TransactionExplorerChartType, TransactionExplorerDataDimension, TransactionExplorerValueMetric, DEFAULT_TRANSACTION_EXPLORER_DATE_RANGE } from '@/core/explorer.ts';
 import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
 import { ALL_CURRENCIES } from '@/consts/currency.ts';
-
 import { type Account } from '@/models/account.ts';
 import { type TransactionCategory } from '@/models/transaction_category.ts';
 import { type TransactionTag } from '@/models/transaction_tag.ts';
-import {
-    type TransactionInfoResponse,
-    type TransactionInsightDataItem,
-    type TransactionInsightDataItemWithQueryIndexes
-} from '@/models/transaction.ts';
-import {
-    type InsightsExplorerNewDisplayOrderRequest,
-    type InsightsExplorerInfoResponse,
-    type InsightsExplorerMatchContext,
-    InsightsExplorer,
-    InsightsExplorerBasicInfo
-} from '@/models/explorer.ts';
-import {
-    type CodingAssistantResponse,
-    CodingAssistantType
-} from '@/models/large_language_model.ts';
-
-import {
-    isDefined,
-    isNumber,
-    isInteger,
-    isEquals,
-    getObjectOwnFieldCount
-} from '@/lib/common.ts';
-import {
-    BIG_DECIMAL_ZERO,
-    BIG_DECIMAL_POSITIVE_INFINITY,
-    BIG_DECIMAL_NEGATIVE_INFINITY,
-    parseBigDecimal
-} from '@/lib/numeral.ts';
-import {
-    min,
-    max,
-    mean,
-    median,
-    percentile,
-    sumMaxN,
-    cumulativePercentage,
-    meanAbsoluteDeviation,
-    medianAbsoluteDeviation,
-    varianceAndStandardDeviation,
-    coefficientOfVariation,
-    skewness,
-    kurtosis,
-    giniCoefficient,
-    herfindahlHirschmanIndex
-} from '@/lib/math.ts';
-import {
-    getUtcOffsetByUtcOffsetMinutes,
-    parseDateTimeFromUnixTime,
-    parseDateTimeFromUnixTimeWithTimezoneOffset,
-    getDateRangeByDateType,
-    getFiscalYearFromUnixTime
-} from '@/lib/datetime.ts';
+import { type TransactionInfoResponse, type TransactionInsightDataItem, type TransactionInsightDataItemWithQueryIndexes } from '@/models/transaction.ts';
+import { type InsightsExplorerNewDisplayOrderRequest, type InsightsExplorerInfoResponse, type InsightsExplorerMatchContext, InsightsExplorer, InsightsExplorerBasicInfo } from '@/models/explorer.ts';
+import { type CodingAssistantResponse, CodingAssistantType } from '@/models/large_language_model.ts';
+import { isDefined, isNumber, isInteger, isEquals, getObjectOwnFieldCount } from '@/lib/common.ts';
+import { BIG_DECIMAL_ZERO, BIG_DECIMAL_POSITIVE_INFINITY, BIG_DECIMAL_NEGATIVE_INFINITY, parseBigDecimal } from '@/lib/numeral.ts';
+import { min, max, mean, median, percentile, sumMaxN, cumulativePercentage, meanAbsoluteDeviation, medianAbsoluteDeviation, varianceAndStandardDeviation, coefficientOfVariation, skewness, kurtosis, giniCoefficient, herfindahlHirschmanIndex } from '@/lib/math.ts';
+import { getUtcOffsetByUtcOffsetMinutes, parseDateTimeFromUnixTime, parseDateTimeFromUnixTimeWithTimezoneOffset, getDateRangeByDateType, getFiscalYearFromUnixTime } from '@/lib/datetime.ts';
 import { generateRandomUUID } from '@/lib/misc.ts';
 import { isTransactionsEquals } from '@/lib/transaction.ts';
 import services, { type ApiResponsePromise } from '@/lib/services.ts';
 import logger from '@/lib/logger.ts';
+import type {TransactionExplorerPartialFilter, TransactionExplorerFilter, CategoriedInfo, CategoriedTransactions, CategoriedTransactionExplorerData, SeriesTransactions, CategoriedTransactionExplorerDataItem, AmountRanges, TransactionInsightDataItemInQuery, InsightsExplorerTransactionStatisticData} from './explorerTypes.ts';
+import { TransactionExplorerDimensionType } from './explorerTypes.ts';
 
-export enum TransactionExplorerDimensionType {
-    DateTime = 'YYYY-MM-DD HH:mm:ss',
-    YearMonthDay = 'YYYY-MM-DD',
-    YearMonth = 'YYYY-MM',
-    YearQuarter = 'YYYY-Q',
-    Year = 'YYYY',
-    TransactionType = 'transactionType',
-    Category = 'category',
-    Account = 'account',
-    Amount = 'amount',
-    Other = 'other'
-}
-
-export interface TransactionExplorerPartialFilter {
-    dateRangeType?: number;
-    startTime?: number;
-    endTime?: number;
-}
-
-export interface TransactionExplorerFilter extends TransactionExplorerPartialFilter {
-    dateRangeType: number;
-    startTime: number;
-    endTime: number;
-}
-
-export interface CategoriedInfo {
-    categoryName: string;
-    categoryNameNeedI18n?: boolean;
-    categoryNameI18nParameters?: Record<string, unknown>;
-    categoryId: string;
-    categoryIdType: TransactionExplorerDimensionType;
-    categoryDisplayOrders: number[];
-}
-
-export interface CategoriedTransactions extends CategoriedInfo {
-    trasactions: Record<string, SeriesTransactions>;
-}
-
-export interface CategoriedTransactionExplorerData extends CategoriedInfo {
-    data: CategoriedTransactionExplorerDataItem[];
-}
-
-export interface SeriesInfo {
-    seriesName: string;
-    seriesNameNeedI18n?: boolean;
-    seriesNameI18nParameters?: Record<string, unknown>;
-    seriesId: string;
-    seriesIdType: TransactionExplorerDimensionType;
-    seriesDisplayOrders: number[];
-}
-
-export interface SeriesTransactions extends SeriesInfo {
-    trasactions: TransactionInsightDataItem[];
-}
-
-export interface CategoriedTransactionExplorerDataItem extends SeriesInfo {
-    value: BigDecimal;
-}
-
-export interface AmountRanges {
-    categorySourceAmountRanges?: BigDecimal[];
-    categoryDestinationAmountRanges?: BigDecimal[];
-    seriesSourceAmountRanges?: BigDecimal[];
-    seriesDestinationAmountRanges?: BigDecimal[];
-}
-
-export interface TransactionInsightDataItemInQuery {
-    queryIndex: number;
-    queryName: string;
-    transaction: TransactionInsightDataItem;
-}
-
-export interface InsightsExplorerTransactionStatisticData {
-    totalCount: number;
-    totalAmount: BigDecimal;
-    totalIncome: BigDecimal;
-    totalExpense: BigDecimal;
-    netIncome: BigDecimal;
-    averageAmount: BigDecimal;
-    medianAmount: BigDecimal;
-    minimumAmount: BigDecimal;
-    maximumAmount: BigDecimal;
-    p90Amount: BigDecimal;
-    range: BigDecimal;
-    interquartileRange: BigDecimal;
-    medianToMeanRatio?: BigDecimal;
-    top5AmountShare?: BigDecimal;
-    transactionsFor80PercentAmount?: BigDecimal;
-    variance?: BigDecimal;
-    standardDeviation?: BigDecimal;
-    coefficientOfVariation?: BigDecimal;
-}
+export * from './explorerTypes.ts';
 
 export const useExplorersStore = defineStore('explorers', () => {
     const settingsStore = useSettingsStore();

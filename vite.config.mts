@@ -11,6 +11,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import Checker from 'vite-plugin-checker';
 import { execSync } from 'child_process';
 import { minify } from 'terser';
+import { visualizer } from 'rollup-plugin-visualizer';
 
 import packageFile from './package.json' with { type: 'json' };
 
@@ -159,6 +160,8 @@ export default defineConfig(() => {
             __TAKAGELO_LICENSE__: JSON.stringify(licenseContent)
         },
         plugins: [
+            // Set ANALYZE=1 (npm run build:analyze) to emit dist/stats.html with chunk sizes.
+            ...(process.env['ANALYZE'] ? [visualizer({ filename: 'dist/stats.html', gzipSize: true })] : []),
             {
                 name: 'serve-mobile-as-root',
                 apply: 'serve',

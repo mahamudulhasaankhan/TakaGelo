@@ -61,6 +61,40 @@ export function isUserUnlocked(): boolean {
     return !!sessionStorage.getItem(appLockStateSessionStorageKey) && !!sessionStorage.getItem(tokenSessionStorageKey);
 }
 
+// Auto-relock: after the app has been in the background this long, the
+// unlocked session is dropped and the user must unlock again (PIN/biometric).
+export const APP_LOCK_RELOCK_AFTER_MS = 5 * 60 * 1000;
+
+let appBackgroundedAtMs: number | null = null;
+
+export function markAppBackgrounded(nowMs: number = Date.now()): void {
+    appBackgroundedAtMs = nowMs;
+}
+
+/**
+ * Call when the app returns to the foreground. Returns true (and clears the
+ * unlocked session) when the background duration exceeded the relock
+ * timeout, so the caller can route to the unlock screen.
+ */
+export function relockAppIfBackgroundTooLong(nowMs: number = Date.now()): boolean {
+    const backgroundedAt = appBackgroundedAtMs;
+    appBackgroundedAtMs = null;
+
+    if (!backgroundedAt || !isEnableApplicationLock() || !isUserUnlocked()) {
+        return false;
+    }
+
+    if (nowMs - backgroundedAt < APP_LOCK_RELOCK_AFTER_MS) {
+        return false;
+    }
+
+    sessionStorage.removeItem(appLockStateSessionStorageKey);
+    sessionStorage.removeItem(tokenSessionStorageKey);
+    sessionStorage.removeItem(encryptedTokenSessionStorageKey);
+    logger.info('application lock re-engaged after background timeout');
+    return true;
+}
+
 export function hasUserAppLockState(): boolean {
     return !!getUserAppLockState();
 }

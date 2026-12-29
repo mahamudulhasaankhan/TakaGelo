@@ -1,6 +1,6 @@
 {
   "name": "TakaGelo",
-  "version": "1.2.75",
+  "version": "1.2.76",
   "private": true,
   "repository": {
     "type": "git",
@@ -19,7 +19,8 @@
     "test": "vitest run",
     "android:prepare": "node scripts/prepare-capacitor.mjs",
     "android:sync": "npm run build && npm run android:prepare && cap sync android",
-    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "build:analyze": "cross-env NODE_ENV=production ANALYZE=1 vite build"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^9.0.0",
@@ -74,6 +75,7 @@
     "git-rev-sync": "3.0.2",
     "happy-dom": "^21.0.4",
     "postcss-preset-env": "11.6.3",
+    "rollup-plugin-visualizer": "^7.3.0",
     "sass": "2.3.0",
     "terser": "5.51.4",
     "typescript": "6.0.3",

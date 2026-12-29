@@ -63,7 +63,7 @@ import { isFunction } from '@/lib/common.ts';
 import { isProduction } from '@/lib/version.ts';
 import { getTheme, isEnableSwipeBack, isEnableAnimate } from '@/lib/settings.ts';
 import { initMapProvider } from '@/lib/map/index.ts';
-import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
+import { isUserLogined, isUserUnlocked, markAppBackgrounded, relockAppIfBackgroundTooLong } from '@/lib/userstate.ts';
 import { getLocalStore, isLocalModeEnabled } from '@/lib/local/adapter.ts';
 import { syncHomeWidgetSummary } from '@/lib/widgetSync.ts';
 import { runDailyAutoBackupIfNeeded } from '@/lib/local/drive.ts';
@@ -377,8 +377,19 @@ onMounted(() => {
     });
     void syncHomeWidgetSummary();
     void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
-        if (isActive) {
+        if (!isActive) {
+            markAppBackgrounded();
+        } else {
             void syncHomeWidgetSummary();
+
+            if (relockAppIfBackgroundTooLong()) {
+                f7ready((f7) => {
+                    f7.views.main?.router.navigate('/unlock', {
+                        clearPreviousHistory: true,
+                        browserHistory: false
+                    });
+                });
+            }
         }
     });
 
