@@ -1,5 +1,6 @@
 <template>
-    <f7-page @page:afterin="onPageAfterIn" @page:beforeout="onPageBeforeOut">
+    <f7-page @page:afterin="onPageAfterIn" @page:beforeout="onPageBeforeOut"
+             @touchstart.passive="onTabSwipeStart" @touchend.passive="onTabSwipeEnd">
         <f7-navbar>
             <f7-nav-left :class="{ 'disabled': loading }" :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="tt(title)"></f7-nav-title>
@@ -707,6 +708,105 @@ const canSaveSplit = computed<boolean>(() => !!splitSectionRef.value?.canSave);
 function selectSplitTab(): void {
     transaction.value.type = TransactionType.Expense;
     isSplitTab.value = true;
+}
+
+type EditorTab = 'expense' | 'income' | 'transfer' | 'split';
+let tabSwipeStartX = 0;
+let tabSwipeStartY = 0;
+let tabSwipeActive = false;
+
+function getAvailableEditorTabs(): EditorTab[] {
+    if (pageTypeAndMode?.type !== TransactionEditPageType.Transaction || transaction.value.type === TransactionType.ModifyBalance) {
+        return [];
+    }
+    if (mode.value === TransactionEditPageMode.Add) {
+        return ['expense', 'income', 'transfer', 'split'];
+    }
+    if (mode.value === TransactionEditPageMode.Edit) {
+        return ['expense', 'income', 'transfer'];
+    }
+    return [];
+}
+
+function getCurrentEditorTab(): EditorTab {
+    if (isSplitTab.value) {
+        return 'split';
+    }
+    if (transaction.value.type === TransactionType.Income) {
+        return 'income';
+    }
+    if (transaction.value.type === TransactionType.Transfer) {
+        return 'transfer';
+    }
+    return 'expense';
+}
+
+function applyEditorTab(tab: EditorTab): void {
+    if (tab === 'split') {
+        selectSplitTab();
+    } else {
+        isSplitTab.value = false;
+        if (tab === 'income') {
+            transaction.value.type = TransactionType.Income;
+        } else if (tab === 'transfer') {
+            transaction.value.type = TransactionType.Transfer;
+        } else {
+            transaction.value.type = TransactionType.Expense;
+        }
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(10);
+    }
+}
+
+function onTabSwipeStart(event: TouchEvent): void {
+    tabSwipeActive = false;
+    if (loading.value || event.touches.length !== 1) {
+        return;
+    }
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, .sheet-modal, .popup, .actions-modal, .popover')) {
+        return;
+    }
+    if (document.querySelector('.sheet-modal.modal-in, .popup.modal-in, .actions-modal.modal-in, .popover.modal-in')) {
+        return;
+    }
+    const touch = event.touches[0];
+    if (!touch || touch.clientX <= 30) {
+        return;
+    }
+    tabSwipeStartX = touch.clientX;
+    tabSwipeStartY = touch.clientY;
+    tabSwipeActive = true;
+}
+
+function onTabSwipeEnd(event: TouchEvent): void {
+    if (!tabSwipeActive) {
+        return;
+    }
+    tabSwipeActive = false;
+    const tabs = getAvailableEditorTabs();
+    if (tabs.length < 2) {
+        return;
+    }
+    const touch = event.changedTouches[0];
+    if (!touch) {
+        return;
+    }
+    const deltaX = touch.clientX - tabSwipeStartX;
+    const deltaY = touch.clientY - tabSwipeStartY;
+    if (Math.abs(deltaX) < 60 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.5) {
+        return;
+    }
+    const currentIndex = tabs.indexOf(getCurrentEditorTab());
+    if (currentIndex < 0) {
+        return;
+    }
+    const nextIndex = deltaX < 0 ? currentIndex + 1 : currentIndex - 1;
+    const nextTab = tabs[nextIndex];
+    if (nextTab) {
+        applyEditorTab(nextTab);
+    }
 }
 
 const pictureBrowser = useTemplateRef<PhotoBrowser.PhotoBrowser>('pictureBrowser');

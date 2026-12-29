@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.2.84
+- Added horizontal touch swipe tab switching (`Expense ↔ Income ↔ Transfer ↔ Split` in Add mode, `Expense ↔ Income ↔ Transfer` in Edit mode) with subtle haptic feedback (`navigator.vibrate(10)`) in `EditPage.vue`
+- Added guards to ignore vertical scrolling, left-edge swipe-back gestures (`<= 30px`), text inputs, and open modals/sheets/popovers
+
 ## v1.2.83
 - Extracted Split-only UI and math into a reusable `src/components/mobile/SplitExpenseSection.vue` component
 - Made **`Split`** a true **in-place 4th tab** inside `EditPage.vue` (`Expense | Income | Transfer | Split`) — zero page navigation, zero animation, zero reload, identical top card (Amount, Voice mic, Category, Account, Date/Time, Location, Tags, Description), and shared Post-Save Summary sheet
