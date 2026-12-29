@@ -2,7 +2,7 @@
     <f7-page ptr @ptr:refresh="reload" @page:beforein="onPageBeforeIn">
         <f7-navbar>
             <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
-            <f7-nav-title :title="tt('Friends & Splits')"></f7-nav-title>
+            <f7-nav-title :title="tt('Split Expense')"></f7-nav-title>
             <f7-nav-right>
                 <f7-link icon-f7="plus" :aria-label="tt('Add Friend')" @click="showQuickAdd = true"></f7-link>
             </f7-nav-right>

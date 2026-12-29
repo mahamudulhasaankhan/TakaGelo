@@ -11,8 +11,15 @@ export async function ensureSplitSystemAccount(currency: string): Promise<string
     const store = getLocalStore();
     const existing = store.getAll(COLLECTIONS.accounts).find(a => a['comment'] === SPLIT_SYSTEM_ACCOUNT_COMMENT);
     if (existing && typeof existing['id'] === 'string') {
+        const patch: JsonRecord = {};
         if (existing['hidden'] !== true) {
-            await store.put(COLLECTIONS.accounts, { ...existing, hidden: true });
+            patch['hidden'] = true;
+        }
+        if (existing['name'] !== SPLIT_SYSTEM_ACCOUNT_NAME) {
+            patch['name'] = SPLIT_SYSTEM_ACCOUNT_NAME;
+        }
+        if (Object.keys(patch).length > 0) {
+            await store.put(COLLECTIONS.accounts, { ...existing, ...patch });
         }
         return existing['id'];
     }

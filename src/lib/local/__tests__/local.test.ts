@@ -144,7 +144,7 @@ describe('local adapter', () => {
             name: 'Cash', category: 1, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '10000', balanceTime: 0, comment: ''
         })).result as unknown as JsonRecord;
         const systemAccount = (await call(adapter, 'v1/accounts/add.json', 'post', {
-            name: 'Friend Split', category: 6, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: 'takagelo-split-system'
+            name: 'Split Expense', category: 6, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: 'takagelo-split-system'
         })).result as unknown as JsonRecord;
         const category = (await call(adapter, 'v1/transaction/categories/add.json', 'post', {
             name: 'Food', type: 3, parentId: '0', icon: '', iconType: 0, color: '', comment: '', clientSessionId: 'test'

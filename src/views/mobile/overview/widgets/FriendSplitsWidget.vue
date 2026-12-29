@@ -1,7 +1,7 @@
 <template>
     <f7-list strong inset dividers class="overview-transaction-list no-margin-top margin-bottom" v-if="loading || editing || !hideWhenEmpty || hasBalance">
         <f7-list-item group-title v-if="showTitle">
-            <small>{{ title || tt('Friends & Splits') }}</small>
+            <small>{{ title || tt('Split Expense') }}</small>
         </f7-list-item>
         <f7-list-item class="item-title-full-line" :link="editing || loading ? undefined : '#'" @click="openFriendsPage">
             <template #title>

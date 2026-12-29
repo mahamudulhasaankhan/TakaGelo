@@ -277,7 +277,7 @@ async function shareText(message: string): Promise<void> {
 
 async function shareStatement(): Promise<void> {
     const lines: string[] = [];
-    lines.push(`${friendName.value} — ${tt('Friends & Splits')}`);
+    lines.push(`${friendName.value} — ${tt('Split Expense')}`);
     lines.push(balance.value > 0
         ? `${tt('Will receive')}: ${formatAmount(balance.value)}`
         : balance.value < 0

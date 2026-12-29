@@ -1,6 +1,9 @@
 <template>
     <f7-page @page:afterin="onPageAfterIn" @page:beforeout="onPageBeforeOut"
-             @touchstart.passive="onTabSwipeStart" @touchend.passive="onTabSwipeEnd">
+             @touchstart.passive="onTabSwipeStart"
+             @touchmove.passive="onTabSwipeMove"
+             @touchend.passive="onTabSwipeEnd"
+             @touchcancel.passive="onTabSwipeCancel">
         <f7-navbar>
             <f7-nav-left :class="{ 'disabled': loading }" :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="tt(title)"></f7-nav-title>
@@ -22,23 +25,24 @@
                 <f7-button round :text="tt('Expense')" :active="!isSplitTab && transaction.type === TransactionType.Expense"
                            :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Expense"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
-                           @click="isSplitTab = false; transaction.type = TransactionType.Expense"></f7-button>
+                           @click="applyEditorTab('expense', false)"></f7-button>
                 <f7-button round :text="tt('Income')" :active="!isSplitTab && transaction.type === TransactionType.Income"
                            :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Income"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
-                           @click="isSplitTab = false; transaction.type = TransactionType.Income"></f7-button>
+                           @click="applyEditorTab('income', false)"></f7-button>
                 <f7-button round :text="tt('Transfer')" :active="!isSplitTab && transaction.type === TransactionType.Transfer"
                            :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Transfer"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
-                           @click="isSplitTab = false; transaction.type = TransactionType.Transfer"></f7-button>
+                           @click="applyEditorTab('transfer', false)"></f7-button>
                 <f7-button round :text="tt('Split')" :active="isSplitTab"
                            v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.Add && transaction.type !== TransactionType.ModifyBalance"
-                           @click="selectSplitTab"></f7-button>
+                           @click="applyEditorTab('split', false)"></f7-button>
                 <f7-button round :text="tt('Modify Balance')" :active="transaction.type === TransactionType.ModifyBalance"
                            v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && transaction.type === TransactionType.ModifyBalance"></f7-button>
             </f7-segmented>
         </f7-block>
 
+        <div class="editor-tab-swipe-surface" :class="tabSlideAnimClass" :style="tabSwipeStyle">
         <f7-list strong inset dividers class="margin-vertical-half skeleton-text" v-if="loading">
             <f7-list-input label="Template Name" placeholder="Template Name" v-if="pageTypeAndMode?.type === TransactionEditPageType.Template"></f7-list-input>
             <f7-list-item
@@ -449,6 +453,7 @@
             :tag-ids="transaction.tagIds"
             :comment="transaction.comment"
         ></split-expense-section>
+        </div>
 
         <f7-actions close-by-outside-click close-on-escape :opened="showGeoLocationActionSheet" @actions:closed="showGeoLocationActionSheet = false">
             <f7-actions-group>
@@ -714,6 +719,41 @@ type EditorTab = 'expense' | 'income' | 'transfer' | 'split';
 let tabSwipeStartX = 0;
 let tabSwipeStartY = 0;
 let tabSwipeActive = false;
+let tabSwipeHorizontalLocked = false;
+let tabSlideTimer: number | null = null;
+
+const tabSwipeOffsetX = ref<number>(0);
+const tabSwipeDragging = ref<boolean>(false);
+const tabSlideAnimClass = ref<string>('');
+
+const tabSwipeStyle = computed<Record<string, string>>(() => {
+    const offset = tabSwipeOffsetX.value;
+    if (tabSwipeDragging.value && offset !== 0) {
+        return {
+            transform: `translate3d(${offset}px, 0, 0)`,
+            transition: 'none'
+        };
+    }
+    return {
+        transform: 'translate3d(0, 0, 0)',
+        transition: 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)'
+    };
+});
+
+function triggerTabSlideAnimation(direction: 'next' | 'prev'): void {
+    if (tabSlideTimer !== null) {
+        window.clearTimeout(tabSlideTimer);
+        tabSlideTimer = null;
+    }
+    tabSlideAnimClass.value = '';
+    window.requestAnimationFrame(() => {
+        tabSlideAnimClass.value = direction === 'next' ? 'tab-slide-in-right' : 'tab-slide-in-left';
+        tabSlideTimer = window.setTimeout(() => {
+            tabSlideAnimClass.value = '';
+            tabSlideTimer = null;
+        }, 240);
+    });
+}
 
 function getAvailableEditorTabs(): EditorTab[] {
     if (pageTypeAndMode?.type !== TransactionEditPageType.Transaction || transaction.value.type === TransactionType.ModifyBalance) {
@@ -741,7 +781,16 @@ function getCurrentEditorTab(): EditorTab {
     return 'expense';
 }
 
-function applyEditorTab(tab: EditorTab): void {
+function applyEditorTab(tab: EditorTab, vibrate = true): void {
+    const currentTab = getCurrentEditorTab();
+    if (tab === currentTab) {
+        return;
+    }
+    const tabs = getAvailableEditorTabs();
+    const fromIdx = tabs.indexOf(currentTab);
+    const toIdx = tabs.indexOf(tab);
+    const direction: 'next' | 'prev' = (fromIdx >= 0 && toIdx >= 0 && toIdx < fromIdx) ? 'prev' : 'next';
+
     if (tab === 'split') {
         selectSplitTab();
     } else {
@@ -754,13 +803,15 @@ function applyEditorTab(tab: EditorTab): void {
             transaction.value.type = TransactionType.Expense;
         }
     }
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    triggerTabSlideAnimation(direction);
+    if (vibrate && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         navigator.vibrate(10);
     }
 }
 
 function onTabSwipeStart(event: TouchEvent): void {
     tabSwipeActive = false;
+    tabSwipeHorizontalLocked = false;
     if (loading.value || event.touches.length !== 1) {
         return;
     }
@@ -780,11 +831,55 @@ function onTabSwipeStart(event: TouchEvent): void {
     tabSwipeActive = true;
 }
 
-function onTabSwipeEnd(event: TouchEvent): void {
-    if (!tabSwipeActive) {
+function onTabSwipeMove(event: TouchEvent): void {
+    if (!tabSwipeActive || event.touches.length !== 1) {
         return;
     }
+    const tabs = getAvailableEditorTabs();
+    if (tabs.length < 2) {
+        return;
+    }
+    const touch = event.touches[0];
+    if (!touch) {
+        return;
+    }
+    const deltaX = touch.clientX - tabSwipeStartX;
+    const deltaY = touch.clientY - tabSwipeStartY;
+    if (!tabSwipeHorizontalLocked) {
+        if (Math.abs(deltaX) < 12 && Math.abs(deltaY) < 12) {
+            return;
+        }
+        if (Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) {
+            tabSwipeActive = false;
+            return;
+        }
+        tabSwipeHorizontalLocked = true;
+    }
+    const currentIndex = tabs.indexOf(getCurrentEditorTab());
+    const atStart = currentIndex <= 0 && deltaX > 0;
+    const atEnd = currentIndex >= tabs.length - 1 && deltaX < 0;
+    const damping = (atStart || atEnd) ? 0.1 : 0.28;
+    const clamped = Math.max(-52, Math.min(52, deltaX * damping));
+    tabSwipeDragging.value = true;
+    tabSwipeOffsetX.value = clamped;
+}
+
+function onTabSwipeCancel(): void {
     tabSwipeActive = false;
+    tabSwipeHorizontalLocked = false;
+    tabSwipeDragging.value = false;
+    tabSwipeOffsetX.value = 0;
+}
+
+function onTabSwipeEnd(event: TouchEvent): void {
+    const wasActive = tabSwipeActive;
+    tabSwipeActive = false;
+    tabSwipeHorizontalLocked = false;
+    tabSwipeDragging.value = false;
+    tabSwipeOffsetX.value = 0;
+    if (!wasActive) {
+        return;
+    }
     const tabs = getAvailableEditorTabs();
     if (tabs.length < 2) {
         return;
@@ -795,7 +890,7 @@ function onTabSwipeEnd(event: TouchEvent): void {
     }
     const deltaX = touch.clientX - tabSwipeStartX;
     const deltaY = touch.clientY - tabSwipeStartY;
-    if (Math.abs(deltaX) < 60 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.5) {
+    if (Math.abs(deltaX) < 55 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.4) {
         return;
     }
     const currentIndex = tabs.indexOf(getCurrentEditorTab());
@@ -805,7 +900,7 @@ function onTabSwipeEnd(event: TouchEvent): void {
     const nextIndex = deltaX < 0 ? currentIndex + 1 : currentIndex - 1;
     const nextTab = tabs[nextIndex];
     if (nextTab) {
-        applyEditorTab(nextTab);
+        applyEditorTab(nextTab, true);
     }
 }
 
@@ -832,7 +927,7 @@ const linkedSplitButtonLabel = computed<string>(() => {
             // ignore store read errors
         }
     }
-    return tt('Friends & Splits');
+    return tt('Split');
 });
 
 function resolveSplitTargetRoute(splitId: string): string {
@@ -1948,5 +2043,39 @@ init();
     height: calc(var(--ebk-transaction-picture-size) - 4px);
     border: 2px dashed #ccc;
     border-radius: 8px;
+}
+
+.editor-tab-swipe-surface {
+    will-change: transform, opacity;
+}
+
+.tab-slide-in-right {
+    animation: ebk-tab-slide-in-right 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tab-slide-in-left {
+    animation: ebk-tab-slide-in-left 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ebk-tab-slide-in-right {
+    from {
+        opacity: 0.65;
+        transform: translate3d(26px, 0, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes ebk-tab-slide-in-left {
+    from {
+        opacity: 0.65;
+        transform: translate3d(-26px, 0, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
 }
 </style>

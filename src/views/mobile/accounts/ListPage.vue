@@ -73,8 +73,8 @@
                               class="nested-list-item"
                               :id="getAccountDomId(account)"
                               :class="{ 'has-child-list-item': account.type === AccountType.MultiSubAccounts.type && hasVisibleSubAccount(account), 'actual-first-child': account.id === firstShowingIds.accounts[accountCategory.type], 'actual-last-child': account.id === lastShowingIds.accounts[accountCategory.type] }"
-                              :after="account.type === AccountType.SingleAccount.type ? accountBalanceOrAvailableCredit(account, undefined, showAvailableCreditForCreditCard, showAccountBalance) : ''"
-                              :link="!sortable ? '/transaction/list?accountIds=' + account.id : null"
+                              :after="account.type === AccountType.SingleAccount.type ? getAccountRowBalance(account) : ''"
+                              :link="!sortable ? (isSplitSystemAccount(account) ? '/friend/list' : '/transaction/list?accountIds=' + account.id) : null"
                               :key="account.id"
                               v-for="account in allCategorizedAccountsMap[accountCategory.type]!.accounts"
                               v-show="showHidden || !account.hidden"
@@ -97,8 +97,9 @@
                                 </f7-badge>
                             </ItemIcon>
                             <div class="nested-list-item-title">
-                                <span>{{ account.name }}</span>
-                                <div class="item-footer" v-if="account.comment">{{ account.comment }}</div>
+                                <span>{{ isSplitSystemAccount(account) ? tt('Split Expense') : account.name }}</span>
+                                <div class="item-footer" v-if="isSplitSystemAccount(account)">{{ splitAccountSummaryFooter }}</div>
+                                <div class="item-footer" v-else-if="account.comment">{{ account.comment }}</div>
                             </div>
                             <div class="nested-list-item-after" v-if="account.type === AccountType.MultiSubAccounts.type">
                                 <span>{{ accountBalanceOrAvailableCredit(account, undefined, showAvailableCreditForCreditCard, showAccountBalance) }}</span>
@@ -246,6 +247,9 @@ import { useAccountListPageBase } from '@/views/base/accounts/AccountListPageBas
 import { useRootStore } from '@/stores/index.ts';
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
+import { useFriendsStore } from '@/stores/friend.ts';
+import { SPLIT_SYSTEM_ACCOUNT_COMMENT, toMinorUnits } from '@/lib/friends.ts';
+import { parseBigDecimal } from '@/lib/numeral.ts';
 
 import { TextDirection } from '@/core/text.ts';
 import { AccountType, AccountCategory, CreditCardAmountDisplayType } from '@/core/account.ts';
@@ -259,7 +263,7 @@ const props = defineProps<{
     f7router: Router.Router;
 }>();
 
-const { tt, getCurrentLanguageTextDirection } = useI18n();
+const { tt, getCurrentLanguageTextDirection, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
 const { showAlert, showConfirm, showToast, routeBackOnError } = useI18nUIComponents();
 
 const {
@@ -280,6 +284,25 @@ const {
 const rootStore = useRootStore();
 const settingsStore = useSettingsStore();
 const accountsStore = useAccountsStore();
+const friendsStore = useFriendsStore();
+
+function isSplitSystemAccount(account: Account): boolean {
+    return account.comment === SPLIT_SYSTEM_ACCOUNT_COMMENT;
+}
+
+const splitAccountSummaryFooter = computed<string>(() => {
+    const receivable = formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(friendsStore.totalReceivable)));
+    const payable = formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(friendsStore.totalPayable)));
+    return `${tt('Receivable')}: ${receivable} · ${tt('Payable')}: ${payable}`;
+});
+
+function getAccountRowBalance(account: Account): string | null {
+    if (isSplitSystemAccount(account)) {
+        const net = friendsStore.totalReceivable - friendsStore.totalPayable;
+        return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(net)), account.currency);
+    }
+    return accountBalanceOrAvailableCredit(account, undefined, showAvailableCreditForCreditCard.value, showAccountBalance.value);
+}
 
 const loadingError = ref<unknown | null>(null);
 const sortable = ref<boolean>(false);
@@ -330,6 +353,7 @@ function parseAccountIdFromDomId(domId: string): string | null {
 
 function init(): void {
     loading.value = true;
+    friendsStore.loadFriendsData();
 
     accountsStore.loadAllAccounts({
         force: false
@@ -350,6 +374,8 @@ function reload(done?: () => void): void {
         done?.();
         return;
     }
+
+    friendsStore.loadFriendsData();
 
     const force = !!done;
 

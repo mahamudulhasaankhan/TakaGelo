@@ -12,7 +12,7 @@ export const ME_PARTICIPANT_ID = 'me';
 // Marker comment on the auto-created system account that mirrors the net
 // split position in wallet balances (single account, may go negative when
 // the user owes friends overall).
-export const SPLIT_SYSTEM_ACCOUNT_NAME = 'Friend Split';
+export const SPLIT_SYSTEM_ACCOUNT_NAME = 'Split Expense';
 export const SPLIT_SYSTEM_ACCOUNT_COMMENT = 'takagelo-split-system';
 
 export interface FriendRecord {

@@ -431,7 +431,7 @@ class LocalApi {
 
     private assertTransactionEditable(tx: JsonRecord | null, body: JsonRecord): void {
         if (this.isSplitLinked(tx) && body['fromFriendSplit'] !== true) {
-            throw new Error('This transaction belongs to a split bill. Edit it from Friends & Splits instead.');
+            throw new Error('This transaction belongs to a split bill. Edit it from Split Expense instead.');
         }
     }
 
@@ -687,7 +687,7 @@ class LocalApi {
                 }
 
                 if (this.isSplitSystemAccount(existing)) {
-                    throw new Error('The Friend Split system account cannot be modified.');
+                    throw new Error('The Split Expense system account cannot be modified.');
                 }
 
                 const updated = await this.store.put(COLLECTIONS.accounts, {
@@ -702,13 +702,13 @@ class LocalApi {
                 const accountId = str(body['id']);
 
                 if (this.isSplitSystemAccount(this.store.get(COLLECTIONS.accounts, accountId))) {
-                    throw new Error('The Friend Split system account cannot be deleted.');
+                    throw new Error('The Split Expense system account cannot be deleted.');
                 }
 
                 const linkedTx = this.store.getAll(COLLECTIONS.transactions)
                     .find(tx => this.isSplitLinked(tx) && (tx['sourceAccountId'] === accountId || tx['destinationAccountId'] === accountId));
                 if (linkedTx) {
-                    throw new Error('This account is used by a split bill. Delete the split from Friends & Splits first.');
+                    throw new Error('This account is used by a split bill. Delete the split from Split Expense first.');
                 }
 
                 await this.store.remove(COLLECTIONS.accounts, accountId);
@@ -728,7 +728,7 @@ class LocalApi {
                 const existing = this.store.get(COLLECTIONS.accounts, str(body['id']));
 
                 if (this.isSplitSystemAccount(existing) && body['hidden'] !== true) {
-                    throw new Error('The Friend Split system account cannot be shown.');
+                    throw new Error('The Split Expense system account cannot be shown.');
                 }
 
                 if (existing) {
@@ -829,7 +829,7 @@ class LocalApi {
                 const linkedTx = this.store.getAll(COLLECTIONS.transactions)
                     .find(tx => this.isSplitLinked(tx) && tx['categoryId'] === categoryId);
                 if (linkedTx) {
-                    throw new Error('This category is used by a split bill. Delete the split from Friends & Splits first.');
+                    throw new Error('This category is used by a split bill. Delete the split from Split Expense first.');
                 }
 
                 await this.store.remove(COLLECTIONS.categories, categoryId);

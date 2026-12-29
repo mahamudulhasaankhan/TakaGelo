@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.86
+- Added smooth damped rubber-band horizontal swipe drag (`±52px`) and `220ms cubic-bezier(0.22, 1, 0.36, 1)` directional slide-in animations for both swipe and tap tab switching in `EditPage.vue`
+- Displayed the real net balance (`totalReceivable - totalPayable`) and `Receivable: ... · Payable: ...` footer on the `Split Expense` system account in `accounts/ListPage.vue` (tapping opens `/friend/list`), replacing `0` and the raw `takagelo-split-system` comment
+- Renamed `Friend Split` / `Friends & Splits` to `Split Expense` (and short `Split` where space is tight) across UI, widgets, error messages, and all 28 locale JSON files, with automatic migration of existing stored `'Friend Split'` system account names
+
 ## v1.2.85
 - Hid internal split `Transfer` rows in `transactions/ListPage.vue` (keeping them intact in the database so wallet and split balances stay 100% accurate, and keeping settlement transfers visible)
 - Displayed the **full shared bill amount** (e.g., `৳100.00`) on split expense rows in `transactions/ListPage.vue` alongside a `Your share` hint, while Statistics/Budgets continue to count only the user's real share

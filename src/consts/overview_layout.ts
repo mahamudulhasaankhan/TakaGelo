@@ -1003,7 +1003,7 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
     },
     [OverviewWidgetType.FriendSplits]: {
         type: OverviewWidgetType.FriendSplits,
-        name: 'Friends & Splits',
+        name: 'Split Expense',
         supportsSettings: [
             WIDGET_TITLE_SETTING,
             WIDGET_SHOW_TITLE_SETTING,
