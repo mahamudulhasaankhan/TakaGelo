@@ -8,6 +8,7 @@
             <f7-list-item :title="tt('Transaction Categories')" link="/category/all"></f7-list-item>
             <f7-list-item :title="tt('Transaction Tags')" link="/tag/list"></f7-list-item>
             <f7-list-item :title="tt('Split Expense')" link="/friend/list"></f7-list-item>
+            <f7-list-item :title="tt('Monthly Budget')" link="/settings/budget"></f7-list-item>
             <f7-list-item :title="tt('Transaction Templates')" link="/template/list"></f7-list-item>
             <f7-list-item :title="tt('Scheduled Transactions')" link="/schedule/list" v-if="isUserScheduledTransactionEnabled()"></f7-list-item>
             <f7-list-item :title="tt('Data Management')" link="/user/data/management"></f7-list-item>
@@ -34,14 +35,11 @@
                 </list-item-selection-popup>
             </f7-list-item>
 
+            <f7-list-item :title="tt('Preferences')" link="/settings/preferences"></f7-list-item>
             <f7-list-item :title="tt('Text Size')" link="/settings/textsize"></f7-list-item>
-            <f7-list-item :title="tt('Monthly Budget')" link="/settings/budget"></f7-list-item>
 
             <f7-list-item :title="tt('Application Lock')" :after="isEnableApplicationLock ? tt('Enabled') : tt('Disabled')" link="/app_lock"></f7-list-item>
 
-            <f7-list-item :title="tt('Exchange Rates Data')" :after="exchangeRatesLastUpdateDate" link="/exchange_rates"></f7-list-item>
-
-            <f7-list-item :title="tt('Preferences')" link="/settings/preferences"></f7-list-item>
             <f7-list-item
                 link="#"
                 :title="tt('Center Button')"
@@ -102,11 +100,9 @@ import { useAppSettingPageBase } from '@/views/base/settings/AppSettingsPageBase
 
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useUserStore } from '@/stores/user.ts';
-import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
 import { useAppUpdateStore } from '@/stores/appUpdate.ts';
 
 import { findNameByValue } from '@/lib/common.ts';
-import { parseDateTimeFromUnixTime } from '@/lib/datetime.ts';
 import { getClientDisplayVersion } from '@/lib/version.ts';
 import { isUserScheduledTransactionEnabled } from '@/lib/server_settings.ts';
 import { centerButtonAction, setCenterButtonAction, type CenterButtonAction } from '@/lib/quick_action.ts';
@@ -115,12 +111,11 @@ defineProps<{
     f7router: Router.Router;
 }>();
 
-const { tt, formatDateTimeToLongDate } = useI18n();
+const { tt } = useI18n();
 const { allThemes } = useAppSettingPageBase();
 
 const settingsStore = useSettingsStore();
 const userStore = useUserStore();
-const exchangeRatesStore = useExchangeRatesStore();
 const appUpdateStore = useAppUpdateStore();
 
 const version = `${getClientDisplayVersion()}`;
@@ -172,15 +167,6 @@ const isEnableAnimate = computed<boolean>({
 });
 
 const isEnableApplicationLock = computed<boolean>(() => settingsStore.appSettings.applicationLock);
-
-const exchangeRatesLastUpdateDate = computed<string>(() => {
-    if (!exchangeRatesStore.exchangeRatesLastUpdateTime) {
-        return '';
-    }
-
-    const exchangeRatesLastUpdateTime = parseDateTimeFromUnixTime(exchangeRatesStore.exchangeRatesLastUpdateTime);
-    return formatDateTimeToLongDate(exchangeRatesLastUpdateTime);
-});
 </script>
 
 <style>

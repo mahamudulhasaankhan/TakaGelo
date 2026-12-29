@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.89
+- Moved **Monthly Budget** from the `Application` section into the **User** section in `SettingsPage.vue`
+- Moved **Preferences** directly after **Theme** in `SettingsPage.vue`
+- Moved **Exchange Rates Data** into the **Exchange Rates Data Page** section inside `PreferencesSettingsPage.vue` (and cleaned up unused exchange-rate imports from `SettingsPage.vue`)
+
 ## v1.2.88
 - Fixed horizontal touch swipe tab switching in `EditPage.vue` on Android WebView:
   - Added `touch-action: pan-y` on `.editor-tab-swipe-surface`

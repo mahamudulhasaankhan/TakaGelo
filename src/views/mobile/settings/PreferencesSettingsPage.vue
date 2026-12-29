@@ -482,6 +482,7 @@
 
         <f7-block-title>{{ tt('Exchange Rates Data Page') }}</f7-block-title>
         <f7-list strong inset dividers class="settings-list slim-list">
+            <f7-list-item :title="tt('Exchange Rates Data')" :after="exchangeRatesLastUpdateDate" link="/exchange_rates"></f7-list-item>
             <f7-list-item
                 link="#"
                 class="item-truncate-after-text"
@@ -525,6 +526,7 @@ import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import { useTransactionTagsStore } from '@/stores/transactionTag.ts';
+import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
 
 import type { TypeAndDisplayName } from '@/core/base.ts';
 import { CategoryType } from '@/core/category.ts';
@@ -532,11 +534,13 @@ import { TransactionAmountType, TransactionQuickSaveButtonStyle } from '@/core/t
 import { DEFAULT_RECONCILIATION_STATEMENT_DATE_RANGE_IN_MOBILE } from '@/core/statistics.ts';
 
 import { findNameByValue, findDisplayNameByType } from '@/lib/common.ts';
+import { parseDateTimeFromUnixTime } from '@/lib/datetime.ts';
 import { pinHomeWidget } from '@/lib/widgetSync.ts';
 import { isDefaultMobileOverviewLayout, parseMobileOverviewLayout } from '@/lib/overview_layout.ts';
 
 const {
     tt,
+    formatDateTimeToLongDate,
     getAllCreditCardAmountDisplayTypes,
     getAllTransactionQuickSaveButtonStyles,
     getAllTransactionQuickAddButtonActionTypes
@@ -583,6 +587,16 @@ const settingsStore = useSettingsStore();
 const accountsStore = useAccountsStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
 const transactionTagsStore = useTransactionTagsStore();
+const exchangeRatesStore = useExchangeRatesStore();
+
+const exchangeRatesLastUpdateDate = computed<string>(() => {
+    if (!exchangeRatesStore.exchangeRatesLastUpdateTime) {
+        return '';
+    }
+
+    const exchangeRatesLastUpdateTime = parseDateTimeFromUnixTime(exchangeRatesStore.exchangeRatesLastUpdateTime);
+    return formatDateTimeToLongDate(exchangeRatesLastUpdateTime);
+});
 
 const showTimezoneUsedForStatisticsInHomePagePopup = ref<boolean>(false);
 const showTransactionPictureQualityPopup = ref<boolean>(false);
