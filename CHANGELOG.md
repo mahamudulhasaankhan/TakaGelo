@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.87
+- Routed split-linked transactions directly to `/friend/split/add?id=<splitId>` (or `/friend/detail?id=<friendId>` for settlements) on tap and swipe **Edit** in `transactions/ListPage.vue` — eliminating the flash through the Expense page
+- Added a safe `onPageAfterIn()` fallback redirect in `EditPage.vue` for split-linked transactions opened from any other route
+- Kept all 4 tabs (`Expense | Income | Transfer | Split`) visible in both `EditPage.vue` (View/Edit modes) and `SplitAddPage.vue` (Edit mode), with only the active transaction/split tab enabled and the other 3 dimmed/disabled
+
 ## v1.2.86
 - Added smooth damped rubber-band horizontal swipe drag (`±52px`) and `220ms cubic-bezier(0.22, 1, 0.36, 1)` directional slide-in animations for both swipe and tap tab switching in `EditPage.vue`
 - Displayed the real net balance (`totalReceivable - totalPayable`) and `Receivable: ... · Payable: ...` footer on the `Split Expense` system account in `accounts/ListPage.vue` (tapping opens `/friend/list`), replacing `0` and the raw `takagelo-split-system` comment

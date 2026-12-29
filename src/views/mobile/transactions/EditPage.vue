@@ -21,21 +21,22 @@
         </f7-block>
 
         <f7-block :class="{ 'subnav-segmented-bar': true, 'disabled': loading }">
-            <f7-segmented strong round :class="{ 'readonly': pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit }">
+            <f7-segmented strong round :class="{ 'readonly': pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add }">
                 <f7-button round :text="tt('Expense')" :active="!isSplitTab && transaction.type === TransactionType.Expense"
-                           :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Expense"
+                           :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && (isSplitTab || transaction.type !== TransactionType.Expense)"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
                            @click="applyEditorTab('expense', false)"></f7-button>
                 <f7-button round :text="tt('Income')" :active="!isSplitTab && transaction.type === TransactionType.Income"
-                           :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Income"
+                           :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && (isSplitTab || transaction.type !== TransactionType.Income)"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
                            @click="applyEditorTab('income', false)"></f7-button>
                 <f7-button round :text="tt('Transfer')" :active="!isSplitTab && transaction.type === TransactionType.Transfer"
-                           :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Transfer"
+                           :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && (isSplitTab || transaction.type !== TransactionType.Transfer)"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
                            @click="applyEditorTab('transfer', false)"></f7-button>
                 <f7-button round :text="tt('Split')" :active="isSplitTab"
-                           v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.Add && transaction.type !== TransactionType.ModifyBalance"
+                           :disabled="mode !== TransactionEditPageMode.Add && !isSplitTab"
+                           v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && transaction.type !== TransactionType.ModifyBalance"
                            @click="applyEditorTab('split', false)"></f7-button>
                 <f7-button round :text="tt('Modify Balance')" :active="transaction.type === TransactionType.ModifyBalance"
                            v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && transaction.type === TransactionType.ModifyBalance"></f7-button>
@@ -762,9 +763,6 @@ function getAvailableEditorTabs(): EditorTab[] {
     if (mode.value === TransactionEditPageMode.Add) {
         return ['expense', 'income', 'transfer', 'split'];
     }
-    if (mode.value === TransactionEditPageMode.Edit) {
-        return ['expense', 'income', 'transfer'];
-    }
     return [];
 }
 
@@ -782,6 +780,9 @@ function getCurrentEditorTab(): EditorTab {
 }
 
 function applyEditorTab(tab: EditorTab, vibrate = true): void {
+    if (pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode.value !== TransactionEditPageMode.Add) {
+        return;
+    }
     const currentTab = getCurrentEditorTab();
     if (tab === currentTab) {
         return;
@@ -1886,6 +1887,15 @@ function onUploadPicture(event: Event): void {
 
 function onPageAfterIn(): void {
     routeBackOnError(props.f7router, loadingError);
+
+    if (isSplitLinkedTx.value && pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode.value !== TransactionEditPageMode.Add) {
+        window.setTimeout(() => {
+            if (isSplitLinkedTx.value) {
+                openLinkedSplitRecord(true);
+            }
+        }, 0);
+        return;
+    }
 
     if (settingsStore.appSettings.autoGetCurrentGeoLocation && mode.value === TransactionEditPageMode.Add
         && !geoLocationStatus.value && !transaction.value.geoLocation) {

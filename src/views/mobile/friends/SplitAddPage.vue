@@ -8,11 +8,11 @@
             </f7-nav-right>
         </f7-navbar>
 
-        <f7-block class="subnav-segmented-bar" v-if="!isEditing">
-            <f7-segmented strong round>
-                <f7-button round :text="tt('Expense')" @click="switchToTransactionType(3)"></f7-button>
-                <f7-button round :text="tt('Income')" @click="switchToTransactionType(2)"></f7-button>
-                <f7-button round :text="tt('Transfer')" @click="switchToTransactionType(4)"></f7-button>
+        <f7-block class="subnav-segmented-bar">
+            <f7-segmented strong round :class="{ 'readonly': isEditing }">
+                <f7-button round :text="tt('Expense')" :disabled="isEditing" @click="switchToTransactionType(3)"></f7-button>
+                <f7-button round :text="tt('Income')" :disabled="isEditing" @click="switchToTransactionType(2)"></f7-button>
+                <f7-button round :text="tt('Transfer')" :disabled="isEditing" @click="switchToTransactionType(4)"></f7-button>
                 <f7-button round :text="tt('Split')" :active="true"></f7-button>
             </f7-segmented>
         </f7-block>

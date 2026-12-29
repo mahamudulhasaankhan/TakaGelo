@@ -220,7 +220,7 @@
                         <f7-list-item swipeout chevron-center accordion-item
                                       class="transaction-info"
                                       :id="getTransactionDomId(transaction)"
-                                      :link="`/transaction/detail?id=${transaction.id}&type=${transaction.type}`"
+                                      :link="getTransactionOpenRoute(transaction)"
                                       :key="transaction.id"
                                       v-show="!shouldHideInternalSplitTransfer(transaction)"
                                       v-for="(transaction, idx) in transactionMonthList.items"
@@ -331,7 +331,7 @@
                                     <div class="transaction-picture-cell" :key="pictureInfo.pictureId"
                                          v-for="[transaction, pictureInfo] in allTransactionPictures(transactionMonthList.items)">
                                         <image-box class="transaction-picture-img" alt="picture"
-                                                   :link="`/transaction/detail?id=${transaction.id}&type=${transaction.type}`"
+                                                   :link="getTransactionOpenRoute(transaction)"
                                                    :src="getTransactionPictureUrl(pictureInfo)">
                                             <template #error>
                                                 {{ tt('Failed to load image, please check whether the config "domain" and "root_url" are set correctly.') }}
@@ -1105,6 +1105,31 @@ function reload(done?: () => void): void {
     });
 }
 
+function getLinkedSplitRoute(transaction: Transaction): string | null {
+    try {
+        const store = getLocalStore();
+        const txRecord = store.get(COLLECTIONS.transactions, transaction.id);
+        const splitId = txRecord?.['linkedSplitId'];
+        if (typeof splitId !== 'string' || !splitId) {
+            return null;
+        }
+        if (store.get(COLLECTIONS.sharedExpenses, splitId)) {
+            return `/friend/split/add?id=${splitId}`;
+        }
+        const settlement = store.get(COLLECTIONS.settlements, splitId);
+        if (settlement && typeof settlement['friendId'] === 'string' && settlement['friendId']) {
+            return `/friend/detail?id=${settlement['friendId']}`;
+        }
+        return '/friend/list';
+    } catch {
+        return null;
+    }
+}
+
+function getTransactionOpenRoute(transaction: Transaction): string {
+    return getLinkedSplitRoute(transaction) || `/transaction/detail?id=${transaction.id}&type=${transaction.type}`;
+}
+
 function getLinkedSplitExpense(transaction: Transaction): SharedExpense | null {
     try {
         const store = getLocalStore();
@@ -1547,7 +1572,8 @@ function duplicate(transaction: Transaction): void {
 }
 
 function edit(transaction: Transaction): void {
-    props.f7router.navigate(`/transaction/edit?id=${transaction.id}&type=${transaction.type}`);
+    const splitRoute = getLinkedSplitRoute(transaction);
+    props.f7router.navigate(splitRoute || `/transaction/edit?id=${transaction.id}&type=${transaction.type}`);
 }
 
 function remove(transaction: Transaction | null, confirm: boolean): void {
