@@ -5,7 +5,7 @@
             <f7-nav-title :title="tt(title)"></f7-nav-title>
             <f7-nav-right :class="{ 'navbar-compact-icons': true, 'disabled': loading }" v-if="mode !== TransactionEditPageMode.View || transaction.type !== TransactionType.ModifyBalance">
                 <f7-link icon-f7="ellipsis" :aria-label="tt('More')" @click="showMoreActionSheet = true"></f7-link>
-                <f7-link icon-f7="checkmark_alt" :class="{ 'disabled': inputIsEmpty || submitting || recognizing || isSplitLinkedTx }" :aria-label="tt('Save')" @click="save(AfterSaveAction.GoBack)" v-if="mode !== TransactionEditPageMode.View && !isSplitLinkedTx"></f7-link>
+                <f7-link icon-f7="checkmark_alt" :class="{ 'disabled': (isSplitTab ? !canSaveSplit : inputIsEmpty) || submitting || recognizing || isSplitLinkedTx }" :aria-label="tt('Save')" @click="save(AfterSaveAction.GoBack)" v-if="mode !== TransactionEditPageMode.View && !isSplitLinkedTx"></f7-link>
             </f7-nav-right>
         </f7-navbar>
 
@@ -18,21 +18,21 @@
 
         <f7-block :class="{ 'subnav-segmented-bar': true, 'disabled': loading }">
             <f7-segmented strong round :class="{ 'readonly': pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit }">
-                <f7-button round :text="tt('Expense')" :active="transaction.type === TransactionType.Expense"
+                <f7-button round :text="tt('Expense')" :active="!isSplitTab && transaction.type === TransactionType.Expense"
                            :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Expense"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
-                           @click="transaction.type = TransactionType.Expense"></f7-button>
-                <f7-button round :text="tt('Income')" :active="transaction.type === TransactionType.Income"
+                           @click="isSplitTab = false; transaction.type = TransactionType.Expense"></f7-button>
+                <f7-button round :text="tt('Income')" :active="!isSplitTab && transaction.type === TransactionType.Income"
                            :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Income"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
-                           @click="transaction.type = TransactionType.Income"></f7-button>
-                <f7-button round :text="tt('Transfer')" :active="transaction.type === TransactionType.Transfer"
+                           @click="isSplitTab = false; transaction.type = TransactionType.Income"></f7-button>
+                <f7-button round :text="tt('Transfer')" :active="!isSplitTab && transaction.type === TransactionType.Transfer"
                            :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Transfer"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
-                           @click="transaction.type = TransactionType.Transfer"></f7-button>
-                <f7-button round :text="tt('Split')"
+                           @click="isSplitTab = false; transaction.type = TransactionType.Transfer"></f7-button>
+                <f7-button round :text="tt('Split')" :active="isSplitTab"
                            v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.Add && transaction.type !== TransactionType.ModifyBalance"
-                           @click="openSplitFromExpense"></f7-button>
+                           @click="selectSplitTab"></f7-button>
                 <f7-button round :text="tt('Modify Balance')" :active="transaction.type === TransactionType.ModifyBalance"
                            v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && transaction.type === TransactionType.ModifyBalance"></f7-button>
             </f7-segmented>
@@ -429,14 +429,25 @@
                 :class="{ 'disabled': !(transaction.sourceAmount > 0) }"
                 :header="tt('Share / Split')"
                 :title="tt('Split this expense with friends')"
-                @click="openSplitFromExpense"
-                v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.Add && transaction.type === TransactionType.Expense"
+                @click="selectSplitTab"
+                v-if="!isSplitTab && pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.Add && transaction.type === TransactionType.Expense"
             >
                 <template #media>
                     <f7-icon f7="person_2_square_stack"></f7-icon>
                 </template>
             </f7-list-item>
         </f7-list>
+
+        <split-expense-section
+            ref="splitSectionRef"
+            v-if="isSplitTab && !loading"
+            :total-amount-minor="transaction.sourceAmount"
+            :account-id="transaction.sourceAccountId"
+            :category-id="transaction.expenseCategoryId"
+            :time="transaction.time"
+            :tag-ids="transaction.tagIds"
+            :comment="transaction.comment"
+        ></split-expense-section>
 
         <f7-actions close-by-outside-click close-on-escape :opened="showGeoLocationActionSheet" @actions:closed="showGeoLocationActionSheet = false">
             <f7-actions-group>
@@ -481,14 +492,14 @@
         </f7-actions>
 
         <template #fixed v-if="quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomLeftFloating.type || quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomCenterFloating.type || quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomRightFloating.type">
-            <f7-fab id="quick-save-button" :class="{ 'disabled': inputIsEmpty || submitting || recognizing }" :position="quickSaveButtonFloatingPosition"
+            <f7-fab id="quick-save-button" :class="{ 'disabled': (isSplitTab ? !canSaveSplit : inputIsEmpty) || submitting || recognizing }" :position="quickSaveButtonFloatingPosition"
                     :text="tt(quickSaveButtonTitle)"
                     @click="quickSave" v-if="mode !== TransactionEditPageMode.View && !isSplitLinkedTx">
             </f7-fab>
         </template>
 
         <f7-toolbar id="quick-save-button" class="compact-tabbar" tabbar bottom v-if="quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomFixed.type && mode !== TransactionEditPageMode.View && !isSplitLinkedTx">
-            <f7-link :class="{ 'disabled': inputIsEmpty || submitting || recognizing }" @click="quickSave">
+            <f7-link :class="{ 'disabled': (isSplitTab ? !canSaveSplit : inputIsEmpty) || submitting || recognizing }" @click="quickSave">
                 <span class="tabbar-primary-link">{{ tt(quickSaveButtonTitle) }}</span>
             </f7-link>
         </f7-toolbar>
@@ -597,6 +608,8 @@ import {
 } from '@/lib/server_settings.ts';
 import { compressJpgImageByQuality } from '@/lib/ui/common.ts';
 import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
+import { validateSharedExpense } from '@/lib/friends.ts';
+import SplitExpenseSection from '@/components/mobile/SplitExpenseSection.vue';
 import logger from '@/lib/logger.ts';
 
 const props = defineProps<{
@@ -687,23 +700,13 @@ const transactionsStore = useTransactionsStore();
 const transactionTemplatesStore = useTransactionTemplatesStore();
 const friendsStore = useFriendsStore();
 
-function openSplitFromExpense(): void {
-    const hasDraftData = transaction.value.sourceAmount > 0
-        || !!transaction.value.comment?.trim()
-        || transaction.value.tagIds.length > 0;
-    if (hasDraftData) {
-        friendsStore.setPendingSplitDraft({
-            totalAmountMinor: transaction.value.sourceAmount > 0 ? transaction.value.sourceAmount : 0,
-            categoryId: transaction.value.expenseCategoryId,
-            accountId: transaction.value.sourceAccountId,
-            time: transaction.value.time,
-            tagIds: [...transaction.value.tagIds],
-            comment: transaction.value.comment
-        });
-        props.f7router.navigate('/friend/split/add?fromTransaction=1');
-    } else {
-        props.f7router.navigate('/friend/split/add');
-    }
+const isSplitTab = ref<boolean>(false);
+const splitSectionRef = ref<InstanceType<typeof SplitExpenseSection> | null>(null);
+const canSaveSplit = computed<boolean>(() => !!splitSectionRef.value?.canSave);
+
+function selectSplitTab(): void {
+    transaction.value.type = TransactionType.Expense;
+    isSplitTab.value = true;
 }
 
 const pictureBrowser = useTemplateRef<PhotoBrowser.PhotoBrowser>('pictureBrowser');
@@ -789,6 +792,7 @@ function onAddAnotherAfterSave(): void {
     savedSummaryActionTaken.value = true;
     showSavedSummarySheet.value = false;
     savedSummary.value = null;
+    splitSectionRef.value?.reset();
     updateTransactionModelByAfterSaveAction(AfterSaveAction.StayWithNewTransaction, getQueryTransactionOptions());
     clientSessionId.value = generateRandomUUID();
 }
@@ -1289,6 +1293,43 @@ function save(afterAction: AfterSaveAction): void {
     const router = props.f7router;
 
     if (mode.value === TransactionEditPageMode.View || isSplitLinkedTx.value) {
+        return;
+    }
+
+    if (isSplitTab.value && pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode.value === TransactionEditPageMode.Add) {
+        const splitSection = splitSectionRef.value;
+        if (!splitSection) {
+            return;
+        }
+        const splitInput = splitSection.buildSharedExpenseInput();
+        const splitError = validateSharedExpense(splitInput);
+        if (splitError) {
+            showAlert(splitError);
+            return;
+        }
+        if (!splitInput.categoryId) {
+            showAlert(tt('Please select a category'));
+            return;
+        }
+
+        submitting.value = true;
+        showLoading(() => submitting.value);
+        friendsStore.addSharedExpense(splitInput, defaultCurrency.value)
+            .then(() => accountsStore.loadAllAccounts({ force: true }))
+            .then(() => {
+                submitting.value = false;
+                submitted.value = true;
+                hideLoading();
+                showToast(tt('Split bill saved'));
+                savedSummary.value = captureSavedSummary();
+                savedSummaryActionTaken.value = false;
+                showSavedSummarySheet.value = true;
+            })
+            .catch(error => {
+                submitting.value = false;
+                hideLoading();
+                showToast(error instanceof Error ? error.message : String(error));
+            });
         return;
     }
 

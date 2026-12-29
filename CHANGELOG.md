@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.2.83
+- Extracted Split-only UI and math into a reusable `src/components/mobile/SplitExpenseSection.vue` component
+- Made **`Split`** a true **in-place 4th tab** inside `EditPage.vue` (`Expense | Income | Transfer | Split`) — zero page navigation, zero animation, zero reload, identical top card (Amount, Voice mic, Category, Account, Date/Time, Location, Tags, Description), and shared Post-Save Summary sheet
+- Kept `SplitAddPage.vue` intact for existing `/friend/split/add?id=...`, `?duplicateId=...`, and `?friendId=...` routes
+
 ## v1.2.82
 - Added **`Split`** as the 4th tab in the top segmented bar (`Expense | Income | Transfer | Split`) in both `EditPage.vue` and `SplitAddPage.vue` (Add mode), so `+`, Voice, and Quick Text all show all 4 options and allow seamless tab switching
 - Updated `openSplitFromExpense()` in `EditPage.vue` to work even when `amount === 0` (prefilling draft data when present)
