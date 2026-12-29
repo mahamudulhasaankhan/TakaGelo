@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.2.92
+- Removed the leftover `TakaGeloWidgetProvider.QUICK_ACTION_VOICE` reference in `android/app/src/main/java/com/takagelo/personal/MainActivity.java` that broke the `v1.2.91` Android release build
+
 ## v1.2.91
 - Replaced the bottom `+` button long-press Voice/Quick Text options with 4 clean quick shortcuts (`Expense`, `Income`, `Transfer`, `Split`) in `HomePage.vue`, and added `?tab=split` support in `EditPage.vue`
 - Removed the **Center Button** setting from `SettingsPage.vue` and deleted unused `src/lib/quick_action.ts`

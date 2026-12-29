@@ -42,7 +42,6 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         intent.removeExtra(TakaGeloWidgetProvider.EXTRA_QUICK_ACTION);
         String safeAction;
         if (TakaGeloWidgetProvider.QUICK_ACTION_EXPENSE.equals(action)
-                || TakaGeloWidgetProvider.QUICK_ACTION_VOICE.equals(action)
                 || TakaGeloWidgetProvider.QUICK_ACTION_SPLIT.equals(action)) {
             safeAction = action;
         } else {
