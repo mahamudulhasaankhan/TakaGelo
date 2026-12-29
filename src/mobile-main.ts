@@ -93,6 +93,8 @@ import TextareaAutoSize from '@/directives/mobile/textareaAutoSize.ts';
 
 import '@/styles/mobile/index.scss';
 import '@/styles/mobile/font-size-default.scss';
+import '@/styles/mobile/font-size-xx-small.scss';
+import '@/styles/mobile/font-size-x-small.scss';
 import '@/styles/mobile/font-size-small.scss';
 import '@/styles/mobile/font-size-large.scss';
 import '@/styles/mobile/font-size-x-large.scss';

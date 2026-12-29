@@ -1,4 +1,5 @@
 import { type WeekDayValue, WeekDay } from './datetime.ts';
+import { FontSize } from './font.ts';
 import { TimezoneTypeForStatistics } from './timezone.ts';
 import { CurrencySortingType } from './currency.ts';
 import { KeywordMatchMode } from './text.ts';
@@ -223,12 +224,32 @@ export const ALL_ALLOWED_CLOUD_SYNC_APP_SETTING_KEY_TYPES: Record<string, UserAp
     'statistics.defaultAssetTrendsChartDataRangeType': UserApplicationCloudSettingType.Number,
 };
 
+export function getAutoDefaultFontSize(): number {
+    if (typeof window === 'undefined') {
+        return FontSize.Default.type;
+    }
+
+    const screenWidth = window.screen?.width || window.innerWidth;
+    const effectiveWidth = Math.min(window.innerWidth || screenWidth, screenWidth || window.innerWidth);
+
+    if (effectiveWidth < 320) {
+        return FontSize.XXSmall.type;
+    }
+    if (effectiveWidth < 360) {
+        return FontSize.XSmall.type;
+    }
+    if (effectiveWidth < 390) {
+        return FontSize.Small.type;
+    }
+    return FontSize.Default.type;
+}
+
 export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
     // Debug Settings
     debug: false,
     // General Settings
     theme: 'auto',
-    fontSize: 1,
+    fontSize: getAutoDefaultFontSize(),
     timeZone: BD_TIMEZONE_NAME,
     autoUpdateExchangeRatesData: true,
     autoUpdateApp: false,

@@ -54,9 +54,6 @@
                                            v-model:show="showCenterButtonPopup"
                                            v-model="currentCenterButtonAction">
                 </list-item-selection-popup>
-                <template #footer>
-                    <span>{{ tt('Center Voice opens a full-sentence entry form; the amount pad mic fills the current form in place.') }}</span>
-                </template>
             </f7-list-item>
             <f7-list-item :title="tt('Statistics Settings')" link="/statistic/settings"></f7-list-item>
             <f7-list-item :title="tt('Settings Sync')" link="/settings/sync"></f7-list-item>

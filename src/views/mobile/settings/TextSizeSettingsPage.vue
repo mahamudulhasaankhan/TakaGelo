@@ -94,7 +94,7 @@
                         <div class="fontsize-minimum">A</div>
                         <div class="fontsize-maximum">A</div>
                         <div class="fontsize-default"
-                             :style="textDirection === TextDirection.LTR ? `left: calc(${100 / FontSize.MaximumFontSize.type}% - 6px)` :  `right: calc(${100 / FontSize.MaximumFontSize.type}% - 6px)`">
+                             :style="textDirection === TextDirection.LTR ? `left: calc(${defaultFontSizeOffsetPercent}% - 12px)` : `right: calc(${defaultFontSizeOffsetPercent}% - 12px)`">
                             {{ tt('Default') }}
                         </div>
                     </div>
@@ -103,7 +103,7 @@
                         :max="FontSize.MaximumFontSize.type"
                         :step="1"
                         :scale="true"
-                        :scale-steps="FontSize.MaximumFontSize.type"
+                        :scale-steps="totalFontSizeSteps"
                         :scale-sub-steps="1"
                         :format-scale-label="getFontSizeName"
                         v-model:value="fontSize"
@@ -151,6 +151,8 @@ const currentDateTime = ref<DateTime>(getCurrentDateTime());
 const fontSize = ref<number>(settingsStore.appSettings.fontSize);
 
 const textDirection = computed<string>(() => getCurrentLanguageTextDirection());
+const totalFontSizeSteps = computed<number>(() => FontSize.MaximumFontSize.type - FontSize.MinimumFontSize.type);
+const defaultFontSizeOffsetPercent = computed<number>(() => ((FontSize.Default.type - FontSize.MinimumFontSize.type) / totalFontSizeSteps.value) * 100);
 const fontSizePreviewClassName = computed<string>(() => getFontSizePreviewClassName(fontSize.value));
 const currentLongYearMonth = computed<string>(() => formatDateTimeToGregorianLikeLongYearMonth(currentDateTime.value));
 const currentDayOfMonth = computed<string>(() => getCalendarDisplayDayOfMonthFromDateTime(currentDateTime.value));

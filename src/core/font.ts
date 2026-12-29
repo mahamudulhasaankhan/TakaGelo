@@ -1,6 +1,8 @@
 export class FontSize {
     private static readonly allInstances: FontSize[] = [];
 
+    public static readonly XXSmall = new FontSize(-2, 'font-size-xx-small');
+    public static readonly XSmall = new FontSize(-1, 'font-size-x-small');
     public static readonly Small = new FontSize(0, 'font-size-small');
     public static readonly Default = new FontSize(1, 'font-size-default');
     public static readonly Large = new FontSize(2, 'font-size-large');
@@ -9,7 +11,7 @@ export class FontSize {
     public static readonly XXXLarge = new FontSize(5, 'font-size-xxx-large');
     public static readonly XXXXLarge = new FontSize(6, 'font-size-xxxx-large');
 
-    public static readonly MinimumFontSize = FontSize.Small;
+    public static readonly MinimumFontSize = FontSize.XXSmall;
     public static readonly MaximumFontSize = FontSize.XXXXLarge;
 
     public readonly type: number;

@@ -1,5 +1,11 @@
 # TakaGelo Changelog
 
+## v1.2.90
+- Added two compact text size presets (`XXSmall` `type: -2` and `XSmall` `type: -1`) in `src/core/font.ts`, `src/styles/mobile/font-size-xx-small.scss`, and `src/styles/mobile/font-size-x-small.scss` with tighter row heights, icons, tabbar height, and live preview support
+- Added `getAutoDefaultFontSize()` in `src/core/setting.ts` to auto-select the best initial text size based on the phone's effective viewport width (`<320px` `XXSmall`, `<360px` `XSmall`, `<390px` `Small`, `>=390px` `Default`) while keeping full manual slider control
+- Updated `TextSizeSettingsPage.vue` slider scale steps (`8`) and `Default` label offset (`37.5%`)
+- Removed the footer description text under **Center Button** in `SettingsPage.vue` for a cleaner UI
+
 ## v1.2.89
 - Moved **Monthly Budget** from the `Application` section into the **User** section in `SettingsPage.vue`
 - Moved **Preferences** directly after **Theme** in `SettingsPage.vue`
