@@ -1,5 +1,13 @@
 # TakaGelo Changelog
 
+## v1.2.99
+- Added **Loans (Dhar / Haolat)** module — completely separate from Split Expense with its own dedicated hidden system account **`Loan Account`** (`AccountCategory.DebtAccount`, `takagelo-loan-system`):
+  - Added `loans` and `loanRepayments` collections in `src/lib/local/adapterHelpers.ts`, pure math helpers + unit tests (`src/lib/loans.ts`, `src/lib/__tests__/loans.test.ts`), and Pinia store (`src/stores/loan.ts`)
+  - Giving/taking a loan and partial/full repayments record real internal **Transfers** (`wallet ↔ Loan Account`) so wallet balances stay 100% accurate without polluting Income/Expense Statistics
+  - Added `src/views/mobile/loans/ListPage.vue` (`/loan/list`) with dark/light-safe Net Balance hero card (`I get` / `They get`), filter tabs (`All | I gave | I took | Settled`), partial repayment progress bars, `Add Loan` sheet, 1-tap `Repay` sheet, and swipe `Delete`
+  - Added **`Loans`** link under **User** in `SettingsPage.vue`, and wired **`Loan Account`** header + signed net balance (`+৳X` / `−৳Y`) in `accounts/ListPage.vue` (tap opens `/loan/list`)
+  - Synced 13 new Loan UI keys across all 28 locale JSON files
+
 ## v1.2.98
 - Fixed dark/light mode styling on **Split Expense** (`friends/ListPage.vue`): replaced hardcoded `#fff` fallback on `.split-hero-card` with `var(--f7-block-strong-bg-color)` and added explicit `:global(.dark)` overrides for the hero card and balance pills
 - Replaced ambiguous `Owes you` / `You owe` labels with crystal-clear **`I get`** / **`They get`** wording across hero caption, friend row pills, recent bills, and Friend Detail (`friends/DetailPage.vue`)

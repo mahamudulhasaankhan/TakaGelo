@@ -3329,5 +3329,18 @@
   "I paid": "I paid",
   "Should pay": "Should pay",
   "Bill": "Bill",
-  "My share": "My share"
+  "My share": "My share",
+  "Loans": "Loans",
+  "Loan Account": "Loan Account",
+  "Add Loan": "Add Loan",
+  "I gave": "I gave",
+  "I took": "I took",
+  "Repay": "Repay",
+  "Person name": "Person name",
+  "No wallet link": "No wallet link",
+  "No records in this filter": "No records in this filter",
+  "Track money you gave or took without mixing it into Split Expense.": "Track money you gave or took without mixing it into Split Expense.",
+  "Loan saved": "Loan saved",
+  "Repayment saved": "Repayment saved",
+  "Loan deleted": "Loan deleted"
 }

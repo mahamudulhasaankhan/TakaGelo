@@ -22,7 +22,9 @@ export const COLLECTIONS = {
     friends: 'friends',
     sharedExpenses: 'sharedExpenses',
     settlements: 'settlements',
-    splitGroups: 'splitGroups'
+    splitGroups: 'splitGroups',
+    loans: 'loans',
+    loanRepayments: 'loanRepayments'
 } as const;
 
 // Transaction types mirror src/core/transaction.ts

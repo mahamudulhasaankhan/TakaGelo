@@ -74,7 +74,7 @@
                               :id="getAccountDomId(account)"
                               :class="{ 'has-child-list-item': account.type === AccountType.MultiSubAccounts.type && hasVisibleSubAccount(account), 'actual-first-child': account.id === firstShowingIds.accounts[accountCategory.type], 'actual-last-child': account.id === lastShowingIds.accounts[accountCategory.type] }"
                               :after="account.type === AccountType.SingleAccount.type ? getAccountRowBalance(account) : ''"
-                              :link="!sortable ? (isSplitSystemAccount(account) ? '/friend/list' : '/transaction/list?accountIds=' + account.id) : null"
+                              :link="!sortable ? (isSplitSystemAccount(account) ? '/friend/list' : isLoanSystemAccount(account) ? '/loan/list' : '/transaction/list?accountIds=' + account.id) : null"
                               :key="account.id"
                               v-for="account in allCategorizedAccountsMap[accountCategory.type]!.accounts"
                               v-show="showHidden || !account.hidden"
@@ -97,8 +97,9 @@
                                 </f7-badge>
                             </ItemIcon>
                             <div class="nested-list-item-title">
-                                <span>{{ isSplitSystemAccount(account) ? tt('Split Expense') : account.name }}</span>
+                                <span>{{ isSplitSystemAccount(account) ? tt('Split Expense') : isLoanSystemAccount(account) ? tt('Loan Account') : account.name }}</span>
                                 <div class="item-footer" v-if="isSplitSystemAccount(account)">{{ splitAccountSummaryFooter }}</div>
+                                <div class="item-footer" v-else-if="isLoanSystemAccount(account)">{{ loanAccountSummaryFooter }}</div>
                                 <div class="item-footer" v-else-if="account.comment">{{ account.comment }}</div>
                             </div>
                             <div class="nested-list-item-after" v-if="account.type === AccountType.MultiSubAccounts.type">
@@ -248,7 +249,9 @@ import { useRootStore } from '@/stores/index.ts';
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 import { useFriendsStore } from '@/stores/friend.ts';
+import { useLoansStore } from '@/stores/loan.ts';
 import { SPLIT_SYSTEM_ACCOUNT_COMMENT, toMinorUnits } from '@/lib/friends.ts';
+import { LOAN_SYSTEM_ACCOUNT_COMMENT } from '@/lib/loans.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 
 import { TextDirection } from '@/core/text.ts';
@@ -285,14 +288,25 @@ const rootStore = useRootStore();
 const settingsStore = useSettingsStore();
 const accountsStore = useAccountsStore();
 const friendsStore = useFriendsStore();
+const loansStore = useLoansStore();
 
 function isSplitSystemAccount(account: Account): boolean {
     return account.comment === SPLIT_SYSTEM_ACCOUNT_COMMENT;
 }
 
+function isLoanSystemAccount(account: Account): boolean {
+    return account.comment === LOAN_SYSTEM_ACCOUNT_COMMENT;
+}
+
 const splitAccountSummaryFooter = computed<string>(() => {
     const receivable = formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(friendsStore.totalReceivable)));
     const payable = formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(friendsStore.totalPayable)));
+    return `${tt('Receivable')}: ${receivable} · ${tt('Payable')}: ${payable}`;
+});
+
+const loanAccountSummaryFooter = computed<string>(() => {
+    const receivable = formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(loansStore.totalReceivable)));
+    const payable = formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(toMinorUnits(loansStore.totalPayable)));
     return `${tt('Receivable')}: ${receivable} · ${tt('Payable')}: ${payable}`;
 });
 
@@ -312,9 +326,20 @@ function isSplitOnlyCategory(accountCategory: AccountCategory): boolean {
     return accounts.length > 0 && accounts.every(account => isSplitSystemAccount(account));
 }
 
+function isLoanOnlyCategory(accountCategory: AccountCategory): boolean {
+    if (accountCategory.type !== AccountCategory.DebtAccount.type) {
+        return false;
+    }
+    const accounts = allCategorizedAccountsMap.value[accountCategory.type]?.accounts || [];
+    return accounts.length > 0 && accounts.every(account => isLoanSystemAccount(account));
+}
+
 function getCategoryHeaderTitle(accountCategory: AccountCategory): string {
     if (isSplitOnlyCategory(accountCategory)) {
         return tt('Split Account');
+    }
+    if (isLoanOnlyCategory(accountCategory)) {
+        return tt('Loan Account');
     }
     return tt(accountCategory.name);
 }
@@ -325,12 +350,21 @@ function getCategoryHeaderBalance(accountCategory: AccountCategory): string | nu
         const firstCurrency = allCategorizedAccountsMap.value[accountCategory.type]?.accounts?.[0]?.currency;
         return formatSignedAmount(net, firstCurrency);
     }
+    if (isLoanOnlyCategory(accountCategory)) {
+        const net = loansStore.totalReceivable - loansStore.totalPayable;
+        const firstCurrency = allCategorizedAccountsMap.value[accountCategory.type]?.accounts?.[0]?.currency;
+        return formatSignedAmount(net, firstCurrency);
+    }
     return accountCategoryTotalBalance(accountCategory, showAvailableCreditForCreditCard.value);
 }
 
 function getAccountRowBalance(account: Account): string | null {
     if (isSplitSystemAccount(account)) {
         const net = friendsStore.totalReceivable - friendsStore.totalPayable;
+        return formatSignedAmount(net, account.currency);
+    }
+    if (isLoanSystemAccount(account)) {
+        const net = loansStore.totalReceivable - loansStore.totalPayable;
         return formatSignedAmount(net, account.currency);
     }
     return accountBalanceOrAvailableCredit(account, undefined, showAvailableCreditForCreditCard.value, showAccountBalance.value);
@@ -386,6 +420,7 @@ function parseAccountIdFromDomId(domId: string): string | null {
 function init(): void {
     loading.value = true;
     friendsStore.loadFriendsData();
+    loansStore.loadLoansData();
 
     accountsStore.loadAllAccounts({
         force: false
@@ -408,6 +443,7 @@ function reload(done?: () => void): void {
     }
 
     friendsStore.loadFriendsData();
+    loansStore.loadLoansData();
 
     const force = !!done;
 
