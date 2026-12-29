@@ -141,8 +141,22 @@ function save(): void {
     const presetCategoriesArray = categorizedArrayToPlainArray(allPresetCategories.value);
     const submitCategories = localizedPresetCategoriesToTransactionCategoryCreateWithSubCategories(presetCategoriesArray);
 
+    const missingCategories = submitCategories.filter(preset => {
+        const existingList = transactionCategoriesStore.allTransactionCategories[preset.type] || [];
+        const normalizedName = preset.name.trim().toLowerCase();
+        return !existingList.some(existing => existing.name.trim().toLowerCase() === normalizedName);
+    });
+
+    if (missingCategories.length === 0) {
+        submitting.value = false;
+        hideLoading();
+        showToast(tt('Default categories already added'));
+        router.back();
+        return;
+    }
+
     transactionCategoriesStore.addPresetCategories({
-        categories: submitCategories
+        categories: missingCategories
     }).then(() => {
         submitting.value = false;
         hideLoading();

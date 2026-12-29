@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.3.5
+- Fixed duplicate category creation in `categories/PresetPage.vue`: **Add Default Categories** now skips any preset category group whose name already exists (case-insensitive) and shows **`Default categories already added`** if none are missing
+
 ## v1.3.4
 - Added **automatic Savings sub-account lifecycle** for native Transfers (`src/lib/savingsTransfer.ts` + `src/lib/__tests__/savingsTransfer.test.ts` + `EditPage.vue`):
   - Saving via **Transfer** with any `Savings › <Category>` (e.g. `Study Fund`, `Emergency Fund`, `General Savings`) automatically creates/reuses a matching sub-account inside the chosen destination bank/wallet (safely upgrading single accounts to Multi-sub-accounts with existing balance & history moved to `Main` — zero data loss!)
