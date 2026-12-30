@@ -10,6 +10,7 @@ import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'ax
 import { Capacitor } from '@capacitor/core';
 
 import {
+    EncryptedPersistenceAdapter,
     FallbackPersistenceAdapter,
     LocalStore,
     LocalStoragePersistenceAdapter,
@@ -18,6 +19,7 @@ import {
     toApiRecord,
     type JsonRecord
 } from './store.ts';
+import { bindStoreForAtRestEncryption } from './storeLockBridge.ts';
 import {
     COLLECTIONS,
     LOCAL_TOKEN,
@@ -66,10 +68,11 @@ export function isLocalModeEnabled(): boolean {
 
 export function getLocalStore(): LocalStore {
     if (sharedStore === null) {
-        const persistence = Capacitor.isNativePlatform()
+        const rawPersistence = Capacitor.isNativePlatform()
             ? new FallbackPersistenceAdapter(new SqlitePersistenceAdapter(), new LocalStoragePersistenceAdapter())
             : new LocalStoragePersistenceAdapter();
-        sharedStore = new LocalStore(persistence);
+        sharedStore = new LocalStore(new EncryptedPersistenceAdapter(rawPersistence));
+        bindStoreForAtRestEncryption(sharedStore);
     }
 
     return sharedStore;

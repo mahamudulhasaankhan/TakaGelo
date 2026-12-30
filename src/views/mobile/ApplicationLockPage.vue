@@ -96,6 +96,7 @@ import {
     getDeviceLockConfig,
     clearDeviceLockConfig
 } from '@/lib/userstate.ts';
+import { enableAtRestEncryption, disableAtRestEncryption } from '@/lib/local/storeLockBridge.ts';
 import logger from '@/lib/logger.ts';
 
 const { tt } = useI18n();
@@ -183,6 +184,16 @@ async function applyLockType(type: string, pinCode: string | null): Promise<void
         encryptToken(username, pinCode as string);
     }
 
+    const activeSecret = getUserAppLockState()?.secret;
+    if (activeSecret) {
+        try {
+            await enableAtRestEncryption(activeSecret);
+        } catch (error) {
+            logger.error('failed to enable at-rest encryption', error);
+            showToast('Failed to encrypt local data');
+        }
+    }
+
     settingsStore.setApplicationLockType(type);
     transactionsStore.saveTransactionDraft();
 
@@ -204,6 +215,7 @@ async function applyLockType(type: string, pinCode: string | null): Promise<void
                     () => {
                         // User declined — disable the lock entirely
                         decryptToken();
+                        void disableAtRestEncryption();
                         settingsStore.setApplicationLockType('none');
                         settingsStore.setEnableApplicationLock(false);
                         clearDeviceUnlock();
@@ -212,6 +224,7 @@ async function applyLockType(type: string, pinCode: string | null): Promise<void
                 );
             } else {
                 decryptToken();
+                void disableAtRestEncryption();
                 settingsStore.setApplicationLockType('none');
                 showToast('Failed to enable Device Screen Lock. Make sure biometric or screen lock is set up on your device.');
             }
@@ -260,6 +273,7 @@ function choosePinWithDevice(): void {
 
 function teardownApplicationLock(): void {
     decryptToken();
+    void disableAtRestEncryption();
     settingsStore.setApplicationLockType('none');
     clearDeviceUnlock();
     transactionsStore.saveTransactionDraft();
