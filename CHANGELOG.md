@@ -1,5 +1,10 @@
 # TakaGelo Changelog
 
+## v1.3.12
+- Added **Bengali (`বাংলা` / `bn`)** language support:
+  - Created `src/locales/bn.json` with 100% key parity against `en.json` and ~190 core Bangla translations covering Navigation, Home, Accounts, Transactions, Categories, Savings & Loans Transfers, Budget, App Lock / Change PIN / Forgot PIN warning, Google Drive Sync & Backup Preview, App Update, Onboarding, and nested `category.*` Savings labels
+  - Registered `'bn'` (`bn-BD`, LTR) in `src/locales/index.ts` so users can select **বাংলা** directly in Language settings
+
 ## v1.3.11
 - **Security & Reliability Polish + Tech Debt Cleanup:**
   - **Auto-Update SHA-256 CI integration:** `.github/workflows/build-android.yml` now generates and attaches `TakaGelo.apk.sha256` to every Android release, and `src/lib/appUpdate.ts` automatically fetches and passes it to `AppUpdatePlugin` for checksum verification (gracefully skipped for older releases)

@@ -15,6 +15,13 @@ export const ALL_LANGUAGES: Record<string, LanguageInfo> = {
         textDirection: TextDirection.RTL,
         loadContent: () => import('./ar.json').then(module => module.default)
     },
+    'bn': {
+        name: 'Bengali',
+        displayName: 'বাংলা',
+        alternativeLanguageTag: 'bn-BD',
+        textDirection: TextDirection.LTR,
+        loadContent: () => import('./bn.json').then(module => module.default)
+    },
     'de': {
         name: 'German',
         displayName: 'Deutsch',
