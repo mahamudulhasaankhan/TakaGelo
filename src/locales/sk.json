@@ -3435,5 +3435,7 @@
   "Important: If you forget your PIN, your encrypted local data cannot be recovered unless you have a Google Drive backup with your passphrase.": "Important: If you forget your PIN, your encrypted local data cannot be recovered unless you have a Google Drive backup with your passphrase.",
   "Please enter a new 6-digit PIN code. The PIN code encrypts your local data. If you forget your PIN, your local data cannot be recovered unless you have a Google Drive backup with your passphrase.": "Please enter a new 6-digit PIN code. The PIN code encrypts your local data. If you forget your PIN, your local data cannot be recovered unless you have a Google Drive backup with your passphrase.",
   "PIN code has been changed": "PIN code has been changed",
-  "Failed to change PIN code": "Failed to change PIN code"
+  "Failed to change PIN code": "Failed to change PIN code",
+  "No backup found on Google Drive": "No backup found on Google Drive",
+  "Restore from Google Drive?": "Restore from Google Drive?"
 }

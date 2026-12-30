@@ -1,5 +1,13 @@
 # TakaGelo Changelog
 
+## v1.3.11
+- **Security & Reliability Polish + Tech Debt Cleanup:**
+  - **Auto-Update SHA-256 CI integration:** `.github/workflows/build-android.yml` now generates and attaches `TakaGelo.apk.sha256` to every Android release, and `src/lib/appUpdate.ts` automatically fetches and passes it to `AppUpdatePlugin` for checksum verification (gracefully skipped for older releases)
+  - **Drive Backup Restore Preview:** Added `previewDriveBackup()` (`src/lib/local/drive.ts`) and updated `DriveSyncSettingsPage.vue` to show active transactions/accounts/categories counts and last-updated time in a confirmation dialog before restoring
+  - **Local Encrypted `.takagelo` Backup Helper:** Added `src/lib/local/localBackup.ts` (reusing AES-256-GCM + PBKDF2 600k from `crypto.ts`) for exporting and previewing local encrypted `.takagelo` backup files (Android `Documents/TakaGelo/` or web download fallback) with unit tests
+  - **Cleanup:** Removed stale unused `@capacitor-community/speech-recognition` entry from `package-lock.json` (kept `voiceParser.ts`/`voiceSplitParser.ts`/`voiceApply.ts`, which power offline quick text entry in `QuickTextEntrySheet.vue` and `HomePage.vue`)
+  - Synced 4 new restore-preview translation keys across all 28 locale JSON files
+
 ## v1.3.10
 - Completed the remaining App Lock UX items on top of **v1.3.9** at-rest encryption:
   - Added an explicit **Forgot PIN = permanent local data loss (unless backed up to Google Drive with passphrase)** warning on the App Lock settings screen and inside the Enable / New PIN sheets (`ApplicationLockPage.vue`)

@@ -5,7 +5,7 @@ import { getClientVersionInfo } from '@/lib/version.ts';
 import logger from '@/lib/logger.ts';
 
 interface AppUpdateCapacitorPlugin {
-    downloadAPK(options: { url: string; fileName: string }): Promise<{ downloadId?: number }>;
+    downloadAPK(options: { url: string; fileName: string; sha256?: string }): Promise<{ downloadId?: number }>;
     addListener(event: string, cb: (data: unknown) => void): void;
     removeListener(event: string, cb: (data: unknown) => void): void;
     getDownloadProgress(options: { downloadId: number }): Promise<{ percent?: number; status?: string; error?: string; filePath?: string }>;
@@ -322,15 +322,31 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
  * Resolves only when download is 100% complete (via BroadcastReceiver).
  * Reports progress via the onProgress callback (polled every second).
  */
+/** Best-effort fetch of the published `<apkUrl>.sha256` checksum sidecar. */
+async function fetchExpectedSha256(downloadUrl: string): Promise<string | undefined> {
+    try {
+        const response = await fetch(`${downloadUrl}.sha256`, { cache: 'no-store' });
+        if (!response.ok) {
+            return undefined;
+        }
+        const token = (await response.text()).trim().split(/\s+/)[0] ?? '';
+        return /^[0-9a-f]{64}$/i.test(token) ? token.toLowerCase() : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 export async function downloadAPK(
     downloadUrl: string,
     onProgress?: (percent: number) => void,
+    expectedSha256?: string,
 ): Promise<{ path: string }> {
     if (!Capacitor.isNativePlatform()) {
         throw new Error('App update download is only supported on native platforms');
     }
 
-    logger.info('downloading app update via native plugin', { downloadUrl });
+    const sha256 = expectedSha256 ?? await fetchExpectedSha256(downloadUrl);
+    logger.info('downloading app update via native plugin', { downloadUrl, hasSha256: !!sha256 });
 
     const appUpdatePlugin = getAppUpdatePlugin();
 
@@ -405,8 +421,12 @@ export async function downloadAPK(
             }
         }, 1000);
 
-        // Start the download
-        appUpdatePlugin.downloadAPK({ url: downloadUrl, fileName: DOWNLOAD_FILE_NAME })
+        // Start the download (native plugin verifies SHA-256 when provided)
+        appUpdatePlugin.downloadAPK({
+            url: downloadUrl,
+            fileName: DOWNLOAD_FILE_NAME,
+            ...(sha256 ? { sha256 } : {})
+        })
             .then((result: { downloadId?: number }) => {
                 downloadId = result?.downloadId ?? null;
                 // Download started (plugin resolved immediately)

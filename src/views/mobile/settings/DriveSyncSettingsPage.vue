@@ -108,6 +108,7 @@ import {
     fetchDriveBackupInfo,
     getDriveConnectionState,
     getDrivePassphrase,
+    previewDriveBackup,
     requestGoogleDriveAuth,
     restoreFromDrive,
     saveDriveSession,
@@ -335,7 +336,40 @@ async function restoreNow(): Promise<void> {
 
     try {
         const token = await ensureToken(false);
-        await doRestore(token);
+        const currentPassphrase = (await getDrivePassphrase()) || undefined;
+        const preview = await previewDriveBackup({ accessToken: token, passphrase: currentPassphrase });
+
+        if (!preview.exists) {
+            showToast('No backup found on Google Drive');
+            return;
+        }
+
+        const updatedText = preview.lastUpdatedAt > 0
+            ? new Date(preview.lastUpdatedAt).toLocaleString()
+            : tt('Unknown');
+
+        busy.value = false;
+        hideLoading();
+
+        showConfirm(
+            `${tt('Restore from Google Drive?')}\n${preview.transactionsCount} transactions, ${preview.accountsCount} accounts, ${preview.categoriesCount} categories\n${tt('Last Updated')}: ${updatedText}`,
+            () => {
+                void (async (): Promise<void> => {
+                    busy.value = true;
+                    showLoading(() => busy.value);
+
+                    try {
+                        await doRestore(token);
+                    } catch (error) {
+                        showToast(error instanceof Error ? error.message : String(error));
+                    } finally {
+                        busy.value = false;
+                        hideLoading();
+                        await refreshStatus();
+                    }
+                })();
+            }
+        );
     } catch (error) {
         showToast(error instanceof Error ? error.message : String(error));
     } finally {

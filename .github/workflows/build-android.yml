@@ -63,7 +63,9 @@ jobs:
         run: ./gradlew assembleRelease --max-workers=2
 
       - name: Rename APK to TakaGelo.apk
-        run: cp android/app/build/outputs/apk/release/app-release.apk android/app/build/outputs/apk/release/TakaGelo.apk
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk android/app/build/outputs/apk/release/TakaGelo.apk
+          sha256sum android/app/build/outputs/apk/release/TakaGelo.apk | awk '{print $1}' > android/app/build/outputs/apk/release/TakaGelo.apk.sha256
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -89,4 +91,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           body_path: release_notes.md
-          files: android/app/build/outputs/apk/release/TakaGelo.apk
+          files: |
+            android/app/build/outputs/apk/release/TakaGelo.apk
+            android/app/build/outputs/apk/release/TakaGelo.apk.sha256

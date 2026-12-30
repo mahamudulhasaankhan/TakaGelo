@@ -597,6 +597,53 @@ export async function fetchDriveBackupInfo(options: DriveSyncOptions): Promise<D
     return backupInfoFromFile(remoteFile);
 }
 
+export interface DriveBackupPreview {
+    readonly exists: boolean;
+    readonly isEncrypted: boolean;
+    readonly transactionsCount: number;
+    readonly accountsCount: number;
+    readonly categoriesCount: number;
+    readonly lastUpdatedAt: number;
+    readonly backupInfo: DriveBackupInfo;
+}
+
+/**
+ * Download and inspect the remote Drive backup without merging or modifying
+ * the local store, so the UI can show a confirmation preview before restoring.
+ */
+export async function previewDriveBackup(options: DriveSyncOptions): Promise<DriveBackupPreview> {
+    const client = options.client ?? new DriveRestClient(options.accessToken);
+    const remoteFile = await client.findSyncFile();
+
+    if (remoteFile === null) {
+        return {
+            exists: false,
+            isEncrypted: false,
+            transactionsCount: 0,
+            accountsCount: 0,
+            categoriesCount: 0,
+            lastUpdatedAt: 0,
+            backupInfo: backupInfoFromFile(null)
+        };
+    }
+
+    const raw = await client.downloadFile(remoteFile.id);
+    const isEncrypted = isEncryptedDrivePayload(raw);
+    const remoteSnapshot = await parseRemoteSnapshot(raw, options.passphrase);
+    const countActive = (col: string): number =>
+        (remoteSnapshot.collections[col] ?? []).filter(r => !r['_deletedAt']).length;
+
+    return {
+        exists: true,
+        isEncrypted,
+        transactionsCount: countActive('transactions'),
+        accountsCount: countActive('accounts'),
+        categoriesCount: countActive('categories'),
+        lastUpdatedAt: typeof remoteSnapshot.meta?.updatedAt === 'number' ? remoteSnapshot.meta.updatedAt : 0,
+        backupInfo: backupInfoFromFile(remoteFile)
+    };
+}
+
 export interface DriveRestoreResult {
     readonly restored: boolean;
     readonly mergedRecords: number;
