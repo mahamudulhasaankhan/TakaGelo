@@ -9,6 +9,7 @@ import type { TransactionDraft } from '@/models/transaction.ts';
 import { isString, isObject } from './common.ts';
 import { getAppLockRelockAfterMinutes, isEnableApplicationLock } from './settings.ts';
 import { clearAllUserCaches } from './cache.ts';
+import { lockAtRestEncryption } from './local/storeLockBridge.ts';
 import logger from './logger.ts';
 
 const appLockSecretBaseStringPrefix: string = 'EBK_LOCK_SECRET_';
@@ -91,6 +92,7 @@ export function relockAppIfBackgroundTooLong(nowMs: number = Date.now()): boolea
     sessionStorage.removeItem(appLockStateSessionStorageKey);
     sessionStorage.removeItem(tokenSessionStorageKey);
     sessionStorage.removeItem(encryptedTokenSessionStorageKey);
+    lockAtRestEncryption();
     logger.info('application lock re-engaged after background timeout');
     return true;
 }
@@ -454,6 +456,7 @@ export function clearCurrentSessionToken(): void {
     sessionStorage.removeItem(tokenSessionStorageKey);
     sessionStorage.removeItem(encryptedTokenSessionStorageKey);
     sessionStorage.removeItem(appLockStateSessionStorageKey);
+    lockAtRestEncryption();
 }
 
 export function clearCurrentTokenAndUserInfo(clearAppLockState: boolean): void {

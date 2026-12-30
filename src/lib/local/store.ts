@@ -8,6 +8,13 @@
 // last-write-wins with tombstones, which is safe for a single user.
 
 import type { SQLiteConnection, SQLiteDBConnection } from '@capacitor-community/sqlite';
+import {
+    LockedSnapshotError,
+    decryptSnapshotWithDek,
+    encryptSnapshotWithDek,
+    getActiveDek,
+    isEncryptedSnapshotEnvelope
+} from './storeEncryption.ts';
 
 export type JsonRecord = Record<string, unknown>;
 
@@ -279,6 +286,58 @@ export class FallbackPersistenceAdapter implements PersistenceAdapter {
     }
 }
 
+/**
+ * Wraps any PersistenceAdapter with transparent AES-256-GCM snapshot
+ * encryption using the in-memory Data Encryption Key (DEK).
+ *
+ * - On save(): when an active DEK is loaded (App Lock enabled + unlocked),
+ *   encrypts the snapshot into an envelope before passing it downstream.
+ *   When no DEK is set (App Lock disabled), writes plaintext JSON.
+ * - On load(): when the stored value is an encrypted envelope and no DEK is
+ *   loaded, throws LockedSnapshotError so callers never overwrite encrypted
+ *   data with an empty snapshot. When the stored value is plaintext (legacy
+ *   or App Lock off), returns it unchanged for zero-loss migration.
+ */
+export class EncryptedPersistenceAdapter implements PersistenceAdapter {
+    private readonly inner: PersistenceAdapter;
+
+    public constructor(inner: PersistenceAdapter) {
+        this.inner = inner;
+    }
+
+    public async load(): Promise<LocalSnapshot | null> {
+        const raw = await this.inner.load() as unknown;
+
+        if (raw === null || raw === undefined) {
+            return null;
+        }
+
+        if (isEncryptedSnapshotEnvelope(raw)) {
+            const dek = getActiveDek();
+            if (!dek) {
+                throw new LockedSnapshotError();
+            }
+
+            const decrypted = await decryptSnapshotWithDek(raw, dek);
+            return JSON.parse(decrypted) as LocalSnapshot;
+        }
+
+        return raw as LocalSnapshot;
+    }
+
+    public async save(snapshot: LocalSnapshot): Promise<void> {
+        const dek = getActiveDek();
+
+        if (!dek) {
+            await this.inner.save(snapshot);
+            return;
+        }
+
+        const envelope = await encryptSnapshotWithDek(JSON.stringify(snapshot), dek);
+        await this.inner.save(envelope as unknown as LocalSnapshot);
+    }
+}
+
 export class LocalStore {
     private readonly persistence: PersistenceAdapter;
     private snapshot: LocalSnapshot | null = null;
@@ -312,6 +371,7 @@ export class LocalStore {
         if (this.readyPromise === null) {
             this.readyPromise = (async () => {
                 try {
+                    this.loadFailed = false;
                     this.snapshot = await this.persistence.load() ?? createEmptySnapshot();
                 } catch (error) {
                     // A broken/unavailable database must never brick the app:
@@ -327,6 +387,38 @@ export class LocalStore {
         }
 
         await this.readyPromise;
+    }
+
+    /**
+     * Reloads the snapshot from persistence (e.g. after unlocking an encrypted
+     * store so plaintext data becomes available in memory). Clears `loadFailed`
+     * only if the reload succeeds.
+     */
+    public async reload(): Promise<void> {
+        this.snapshot = null;
+        this.readyPromise = null;
+        await this.ready();
+    }
+
+    /**
+     * Clears the in-memory snapshot on lock/timeout so sensitive ledger data
+     * does not remain readable in RAM while locked. Subsequent saves are
+     * blocked until reload() succeeds with the unwrapped DEK.
+     */
+    public lockMemory(): void {
+        this.snapshot = createEmptySnapshot();
+        this.loadFailed = true;
+        this.readyPromise = null;
+    }
+
+    /** Immediately writes the current in-memory snapshot to persistence. */
+    public async persistNow(): Promise<void> {
+        await this.persist();
+    }
+
+    /** Whether the last load failed (e.g. encrypted while locked or I/O error). */
+    public isLoadFailed(): boolean {
+        return this.loadFailed;
     }
 
     private get data(): LocalSnapshot {

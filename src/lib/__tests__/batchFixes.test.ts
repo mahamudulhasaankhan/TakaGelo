@@ -1,3 +1,4 @@
+import type { InternalAxiosRequestConfig } from 'axios';
 import { describe, expect, it } from 'vitest';
 
 import { parseBudgetInputAmount } from '../budget.ts';
@@ -7,13 +8,13 @@ import { createLocalAdapter, COLLECTIONS } from '../local/adapter.ts';
 import { TX_TRANSFER } from '../local/adapterHelpers.ts';
 import { LocalStore, MemoryPersistenceAdapter, type JsonRecord } from '../local/store.ts';
 
-function config(url: string, method: string = 'get', data?: JsonRecord) {
+function config(url: string, method: string = 'get', data?: JsonRecord): InternalAxiosRequestConfig {
     return {
         url,
         method,
         data: data === undefined ? undefined : JSON.stringify(data),
         headers: {}
-    };
+    } as InternalAxiosRequestConfig;
 }
 
 async function call(adapter: ReturnType<typeof createLocalAdapter>, url: string, method: string = 'get', data?: JsonRecord) {
@@ -99,8 +100,8 @@ describe('batch fixes: transfer destinationAmount default', () => {
         const source = accounts.find(a => a['id'] === sourceAccount['id']);
         const dest = accounts.find(a => a['id'] === destAccount['id']);
 
-        expect(dest['balance']).toBe('500'); // destination credited with sourceAmount (500), not 0
-        expect(source['balance']).toBe('500'); // source debited 500 from 1000
+        expect(dest?.['balance']).toBe('500'); // destination credited with sourceAmount (500), not 0
+        expect(source?.['balance']).toBe('500'); // source debited 500 from 1000
     });
 });
 

@@ -345,7 +345,7 @@ describe('Drive sync (fake client)', () => {
         const store = new LocalStore(new MemoryPersistenceAdapter());
         await store.ready();
 
-        const result = await syncWithDrive(store, { accessToken: 'token', passphrase: 'secret-pw', client });
+        await syncWithDrive(store, { accessToken: 'token', passphrase: 'secret-pw', client });
         expect(store.get('transactions', 'r')?.['name']).toBe('remote');
     });
 

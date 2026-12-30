@@ -112,6 +112,7 @@ import {
     unlockTokenByWebAuthn,
     unlockTokenByPinCode,
     unlockTokenBySecret,
+    getUserAppLockState,
     hasWebAuthnConfig,
     getWebAuthnCredentialId,
     getDeviceLockConfig,
@@ -125,6 +126,7 @@ import {
     MAX_PIN_FAILED_ATTEMPTS
 } from '@/lib/userstate.ts';
 import { isModalShowing } from '@/lib/ui/mobile.ts';
+import { unlockAtRestEncryption } from '@/lib/local/storeLockBridge.ts';
 import logger from '@/lib/logger.ts';
 
 const props = defineProps<{
@@ -235,8 +237,9 @@ function unlockByDevice(): void {
 
     unlocking.value = true;
 
-    decryptSecretWithDeviceLock(config).then(secret => {
+    decryptSecretWithDeviceLock(config).then(async secret => {
         if (unlockTokenBySecret(username, secret)) {
+            await unlockAtRestEncryption(secret);
             handleUnlocked();
         } else {
             unlocking.value = false;
@@ -310,8 +313,12 @@ function unlockByWebAuthn(): void {
     verifyWebAuthnCredential(
         userStore.currentUserBasicInfo,
         webAuthnCredentialId
-    ).then(({ id, userName, userSecret }) => {
+    ).then(async ({ id, userName, userSecret }) => {
         if (unlockTokenByWebAuthn(id, userName, userSecret)) {
+            const unlockedSecret = getUserAppLockState()?.secret;
+            if (unlockedSecret) {
+                await unlockAtRestEncryption(unlockedSecret);
+            }
             unlocking.value = true;
 
             doAfterUnlocked().then(unlockHint => {
@@ -380,7 +387,10 @@ function unlockByPin(pinCode: string): void {
             unlocking.value = true;
             showLoading(() => unlocking.value);
 
-            doAfterUnlocked().then(unlockHint => {
+            const unlockedSecret = getUserAppLockState()?.secret;
+            const unlockPromise = unlockedSecret ? unlockAtRestEncryption(unlockedSecret) : Promise.resolve();
+
+            unlockPromise.then(() => doAfterUnlocked()).then(unlockHint => {
                 if (unlockHint) {
                     showToast(unlockHint);
                 }
