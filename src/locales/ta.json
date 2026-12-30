@@ -1173,7 +1173,15 @@
     "Debt Collection": "கடன் வசூல்",
     "Out-of-Pocket Expense": "சொந்த செலவு",
     "Reimbursement": "தீர்வு திருப்பச்செலுத்துதல்",
-    "Other Transfer": "இதர பரிமாற்றம்"
+    "Other Transfer": "இதர பரிமாற்றம்",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "ஓப்பன்ஸ்ட்ரீட்மேப்",

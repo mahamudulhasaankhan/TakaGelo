@@ -1173,7 +1173,15 @@
     "Debt Collection": "Είσπραξη οφειλής",
     "Out-of-Pocket Expense": "Πληρωμή για λογαριασμό τρίτου",
     "Reimbursement": "Επιστροφή εξόδων",
-    "Other Transfer": "Λοιπές μεταφορές"
+    "Other Transfer": "Λοιπές μεταφορές",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "OpenStreetMap",

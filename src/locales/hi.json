@@ -1173,7 +1173,15 @@
     "Debt Collection": "ऋण वसूली",
     "Out-of-Pocket Expense": "निजी खर्च",
     "Reimbursement": "प्रतिपूर्ति",
-    "Other Transfer": "अन्य हस्तांतरण"
+    "Other Transfer": "अन्य हस्तांतरण",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "OpenStreetMap",

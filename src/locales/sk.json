@@ -1173,7 +1173,15 @@
     "Debt Collection": "Vymáhanie dlhu",
     "Out-of-Pocket Expense": "Výdavky z vlastného vrecka",
     "Reimbursement": "Preplatenie výdavkov",
-    "Other Transfer": "Ostatné prevody"
+    "Other Transfer": "Ostatné prevody",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "OpenStreetMap",

@@ -1173,7 +1173,15 @@
     "Debt Collection": "การเรียกเก็บหนี้",
     "Out-of-Pocket Expense": "ค่าใช้จ่ายส่วนตัว",
     "Reimbursement": "การเบิกคืน",
-    "Other Transfer": "การโอนอื่น"
+    "Other Transfer": "การโอนอื่น",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "OpenStreetMap",

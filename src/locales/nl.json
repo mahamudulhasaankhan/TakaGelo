@@ -1173,7 +1173,15 @@
     "Debt Collection": "Schuldinning",
     "Out-of-Pocket Expense": "Uit eigen zak",
     "Reimbursement": "Declaratie",
-    "Other Transfer": "Overige overboekingen"
+    "Other Transfer": "Overige overboekingen",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "OpenStreetMap",

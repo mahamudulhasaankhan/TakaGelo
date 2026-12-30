@@ -1173,7 +1173,15 @@
     "Debt Collection": "債務回収",
     "Out-of-Pocket Expense": "自己負担費用",
     "Reimbursement": "払い戻し",
-    "Other Transfer": "その他の振替"
+    "Other Transfer": "その他の振替",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "OpenStreetMap",

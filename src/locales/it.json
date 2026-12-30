@@ -1173,7 +1173,15 @@
     "Debt Collection": "Recupero crediti",
     "Out-of-Pocket Expense": "Spese vive",
     "Reimbursement": "Rimborso spese",
-    "Other Transfer": "Altro trasferimento"
+    "Other Transfer": "Altro trasferimento",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "OpenStreetMap",

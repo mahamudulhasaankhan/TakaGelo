@@ -1,5 +1,8 @@
 # TakaGelo Changelog
 
+## v1.3.8
+- Fixed missing `category.*` translation lookup for **Savings** preset transfer categories (`Savings`, `General Savings`, `Study Fund`, `Emergency Fund`, `Goal / Purchase`, `Travel`, `Investment`, `Withdraw Savings`) by adding all 8 keys inside the nested `category` object across all 28 locale JSON files
+
 ## v1.3.7
 - Polished native **Savings** and **Loan & Debt** auto sub-account Transfers to feel effortless:
   - Auto pre-selected **`Loans`** as Destination (`Lending Money` / `Repayment`) or Source (`Borrowing Money` / `Debt Collection`) in `EditPage.vue`

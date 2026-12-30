@@ -1173,7 +1173,15 @@
     "Debt Collection": "Alacak Tahsili",
     "Out-of-Pocket Expense": "Cepten Harcama (Şirket vb.)",
     "Reimbursement": "Masraf İadesi",
-    "Other Transfer": "Diğer Transfer"
+    "Other Transfer": "Diğer Transfer",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "OpenStreetMap",

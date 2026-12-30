@@ -1173,7 +1173,15 @@
     "Debt Collection": "Zwrot długu",
     "Out-of-Pocket Expense": "Wydatek do zwrotu",
     "Reimbursement": "Zwrot kosztów",
-    "Other Transfer": "Inny przelew"
+    "Other Transfer": "Inny przelew",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "OpenStreetMap",

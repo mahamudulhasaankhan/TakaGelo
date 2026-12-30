@@ -1173,7 +1173,15 @@
     "Debt Collection": "Penagihan Piutang",
     "Out-of-Pocket Expense": "Dana Talangan",
     "Reimbursement": "Penggantian Biaya",
-    "Other Transfer": "Transfer Lainnya"
+    "Other Transfer": "Transfer Lainnya",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "OpenStreetMap",

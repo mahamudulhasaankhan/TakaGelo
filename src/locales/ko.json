@@ -1173,7 +1173,15 @@
     "Debt Collection": "채권 추심",
     "Out-of-Pocket Expense": "자비 부담 비용",
     "Reimbursement": "비용 환급",
-    "Other Transfer": "기타 이체"
+    "Other Transfer": "기타 이체",
+    "Savings": "Savings",
+    "General Savings": "General Savings",
+    "Study Fund": "Study Fund",
+    "Emergency Fund": "Emergency Fund",
+    "Goal / Purchase": "Goal / Purchase",
+    "Travel": "Travel",
+    "Investment": "Investment",
+    "Withdraw Savings": "Withdraw Savings"
   },
   "mapprovider": {
     "openstreetmap": "OpenStreetMap",
