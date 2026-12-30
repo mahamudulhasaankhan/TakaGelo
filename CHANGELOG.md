@@ -1,5 +1,12 @@
 # TakaGelo Changelog
 
+## v1.3.13
+- **Local Backup UI, Bangla Locale Expansion, and Currency Rounding:**
+  - Added **Export Encrypted Backup (`.takagelo`)** and **Import Encrypted Backup (`.takagelo`)** buttons to `DriveSyncSettingsPage.vue`, with file picker + decrypt preview confirmation dialog before merging
+  - Expanded `src/locales/bn.json` with 63 additional Bangla translations covering local backup, theme, balances, reconciliation, filters, export/import, splits/friends, loans/savings, and calendar labels
+  - Wired currency-aware decimal rounding (`ALL_CURRENCIES[currencyCode]?.fraction`) into `reconciliation_statements.json` in `src/lib/local/adapter.ts` (e.g. KWD 3 decimals, BDT 2 decimals)
+  - Synced 7 new local-backup UI translation keys across all 29 locale JSON files
+
 ## v1.3.12
 - Added **Bengali (`বাংলা` / `bn`)** language support:
   - Created `src/locales/bn.json` with 100% key parity against `en.json` and ~190 core Bangla translations covering Navigation, Home, Accounts, Transactions, Categories, Savings & Loans Transfers, Budget, App Lock / Change PIN / Forgot PIN warning, Google Drive Sync & Backup Preview, App Update, Onboarding, and nested `category.*` Savings labels

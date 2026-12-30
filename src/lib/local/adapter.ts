@@ -8,6 +8,7 @@
 
 import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { Capacitor } from '@capacitor/core';
+import { ALL_CURRENCIES } from '@/consts/currency.ts';
 
 import {
     EncryptedPersistenceAdapter,
@@ -1207,12 +1208,15 @@ class LocalApi {
                 }
 
                 const enriched = items.map(tx => this.transactionOutput(tx));
+                const account = this.store.get(COLLECTIONS.accounts, accountId);
+                const currencyCode = account ? str(account['currency']) : '';
+                const fraction = currencyCode ? (ALL_CURRENCIES[currencyCode]?.fraction ?? 8) : 8;
                 return {
                     transactions: enriched,
-                    totalInflows: formatAmount(totalInflows),
-                    totalOutflows: formatAmount(totalOutflows),
-                    openingBalance: formatAmount(openingBalance),
-                    closingBalance: formatAmount(this.balanceAt(accountId, endTime))
+                    totalInflows: formatAmount(totalInflows, fraction),
+                    totalOutflows: formatAmount(totalOutflows, fraction),
+                    openingBalance: formatAmount(openingBalance, fraction),
+                    closingBalance: formatAmount(this.balanceAt(accountId, endTime), fraction)
                 };
             }
 

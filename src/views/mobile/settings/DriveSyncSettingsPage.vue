@@ -88,6 +88,23 @@
             </f7-list-button>
         </f7-list>
 
+        <f7-list strong inset dividers class="margin-vertical-half">
+            <f7-list-button :class="{ disabled: busy }" @click="exportLocalBackup">
+                {{ tt('Export Encrypted Backup (.takagelo)') }}
+            </f7-list-button>
+            <f7-list-button :class="{ disabled: busy }" @click="triggerLocalBackupImport">
+                {{ tt('Import Encrypted Backup (.takagelo)') }}
+            </f7-list-button>
+        </f7-list>
+
+        <input
+            ref="localBackupFileInput"
+            type="file"
+            accept=".takagelo,application/json"
+            style="display: none"
+            @change="onLocalBackupFileSelected"
+        />
+
         <f7-block>
             <p>{{ tt('Connect your Gmail account to automatically back up your data into a single file inside the "TakaGelo Backup" folder in your Google Drive. Every backup updates that same file—no duplicates are created.') }}</p>
         </f7-block>
@@ -117,8 +134,13 @@ import {
     syncWithDrive,
     type DriveBackupInfo
 } from '@/lib/local/drive.ts';
+import {
+    previewEncryptedBackupPayload,
+    saveLocalEncryptedBackupFile
+} from '@/lib/local/localBackup.ts';
 
 const { tt } = useI18n();
+const localBackupFileInput = ref<HTMLInputElement | null>(null);
 const { showToast, showConfirm } = useI18nUIComponents();
 
 const store = getLocalStore();
@@ -376,6 +398,90 @@ async function restoreNow(): Promise<void> {
         busy.value = false;
         hideLoading();
         await refreshStatus();
+    }
+}
+
+async function exportLocalBackup(): Promise<void> {
+    const pw = passphrase.value.trim();
+    if (pw.length < 4) {
+        showToast(tt('Enter a backup passphrase (at least 4 characters) first.'));
+        return;
+    }
+
+    busy.value = true;
+    showLoading(() => busy.value);
+
+    try {
+        const result = await saveLocalEncryptedBackupFile(getLocalStore(), pw);
+        showToast(`${tt('Encrypted backup saved')}: ${result.path}`);
+    } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error));
+    } finally {
+        busy.value = false;
+        hideLoading();
+    }
+}
+
+function triggerLocalBackupImport(): void {
+    const pw = passphrase.value.trim();
+    if (!pw) {
+        showToast(tt('Enter the backup passphrase used for this file first.'));
+        return;
+    }
+
+    localBackupFileInput.value?.click();
+}
+
+async function onLocalBackupFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+
+    if (!file) {
+        return;
+    }
+
+    const pw = passphrase.value.trim();
+    busy.value = true;
+    showLoading(() => busy.value);
+
+    try {
+        const raw = await file.text();
+        const preview = await previewEncryptedBackupPayload(raw, pw);
+        const updatedText = preview.lastUpdatedAt > 0
+            ? new Date(preview.lastUpdatedAt).toLocaleString()
+            : tt('Unknown');
+
+        busy.value = false;
+        hideLoading();
+
+        showConfirm(
+            `${tt('Import encrypted backup?')}\n${preview.transactionsCount} transactions, ${preview.accountsCount} accounts, ${preview.categoriesCount} categories\n${tt('Last Updated')}: ${updatedText}`,
+            () => {
+                void (async (): Promise<void> => {
+                    busy.value = true;
+                    showLoading(() => busy.value);
+
+                    try {
+                        const store = getLocalStore();
+                        await store.ready();
+                        const merged = await store.mergeSnapshot(preview.snapshot);
+                        showToast(`${tt('Backup imported')}: ${merged} records updated`);
+                    } catch (error) {
+                        showToast(error instanceof Error ? error.message : String(error));
+                    } finally {
+                        busy.value = false;
+                        hideLoading();
+                        await refreshStatus();
+                    }
+                })();
+            }
+        );
+    } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error));
+    } finally {
+        busy.value = false;
+        hideLoading();
     }
 }
 

@@ -3437,5 +3437,12 @@
   "PIN code has been changed": "PIN code has been changed",
   "Failed to change PIN code": "Failed to change PIN code",
   "No backup found on Google Drive": "No backup found on Google Drive",
-  "Restore from Google Drive?": "Restore from Google Drive?"
+  "Restore from Google Drive?": "Restore from Google Drive?",
+  "Export Encrypted Backup (.takagelo)": "Export Encrypted Backup (.takagelo)",
+  "Import Encrypted Backup (.takagelo)": "Import Encrypted Backup (.takagelo)",
+  "Enter a backup passphrase (at least 4 characters) first.": "Enter a backup passphrase (at least 4 characters) first.",
+  "Encrypted backup saved": "Encrypted backup saved",
+  "Enter the backup passphrase used for this file first.": "Enter the backup passphrase used for this file first.",
+  "Import encrypted backup?": "Import encrypted backup?",
+  "Backup imported": "Backup imported"
 }
