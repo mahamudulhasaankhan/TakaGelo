@@ -3427,5 +3427,13 @@
   "Update downloaded. Install now?": "Update downloaded. Install now?",
   "What's New": "What's New",
   "Your account is ready. Start tracking your expenses and income.": "Your account is ready. Start tracking your expenses and income.",
-  "e.g. আজকে রিকশা ভাড়া ৫০ টাকা": "e.g. আজকে রিকশা ভাড়া ৫০ টাকা"
+  "e.g. আজকে রিকশা ভাড়া ৫০ টাকা": "e.g. আজকে রিকশা ভাড়া ৫০ টাকা",
+  "Change PIN": "Change PIN",
+  "Current PIN Code": "Current PIN Code",
+  "Enter your current PIN code to change it.": "Enter your current PIN code to change it.",
+  "New PIN Code": "New PIN Code",
+  "Important: If you forget your PIN, your encrypted local data cannot be recovered unless you have a Google Drive backup with your passphrase.": "Important: If you forget your PIN, your encrypted local data cannot be recovered unless you have a Google Drive backup with your passphrase.",
+  "Please enter a new 6-digit PIN code. The PIN code encrypts your local data. If you forget your PIN, your local data cannot be recovered unless you have a Google Drive backup with your passphrase.": "Please enter a new 6-digit PIN code. The PIN code encrypts your local data. If you forget your PIN, your local data cannot be recovered unless you have a Google Drive backup with your passphrase.",
+  "PIN code has been changed": "PIN code has been changed",
+  "Failed to change PIN code": "Failed to change PIN code"
 }

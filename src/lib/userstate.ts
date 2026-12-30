@@ -275,6 +275,29 @@ export function encryptToken(userName: string, pinCode: string): void {
     return encryptTokenWithSecret(userName, getAppLockSecret(pinCode));
 }
 
+/**
+ * Re-encrypts the currently unlocked session token under a new PIN without
+ * touching DeviceLock or double-encrypting the stored ciphertext.
+ */
+export function rewrapTokenWithPin(userName: string, newPinCode: string): void {
+    const token = sessionStorage.getItem(tokenSessionStorageKey);
+
+    if (!token) {
+        throw new Error('No unlocked token in session storage');
+    }
+
+    const appLockState: ApplicationLockState = {
+        username: userName,
+        secret: getAppLockSecret(newPinCode)
+    };
+    const encryptedToken = getEncryptedToken(token, appLockState);
+
+    sessionStorage.setItem(appLockStateSessionStorageKey, JSON.stringify(appLockState));
+    sessionStorage.setItem(encryptedTokenSessionStorageKey, encryptedToken);
+    sessionStorage.setItem(tokenSessionStorageKey, token);
+    localStorage.setItem(tokenLocalStorageKey, encryptedToken);
+}
+
 export function decryptToken(): void {
     const token = sessionStorage.getItem(tokenSessionStorageKey);
 

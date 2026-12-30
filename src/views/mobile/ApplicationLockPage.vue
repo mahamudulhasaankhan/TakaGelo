@@ -33,9 +33,14 @@
                     <f7-toggle checked disabled></f7-toggle>
                 </template>
             </f7-list-item>
+            <f7-list-button v-if="isEnableApplicationLock && isPinLockType" @click="startChangePin">{{ tt('Change PIN') }}</f7-list-button>
             <f7-list-button v-if="isEnableApplicationLock" @click="disable(null)">{{ tt('Disable') }}</f7-list-button>
             <f7-list-button v-if="!isEnableApplicationLock" @click="showLockTypeSheet = true">{{ tt('Enable') }}</f7-list-button>
         </f7-list>
+
+        <f7-block-footer v-if="!isEnableApplicationLock" class="padding-horizontal">
+            {{ tt('Important: If you forget your PIN, your encrypted local data cannot be recovered unless you have a Google Drive backup with your passphrase.') }}
+        </f7-block-footer>
 
         <f7-actions close-by-outside-click close-on-escape :opened="showLockTypeSheet" @actions:closed="showLockTypeSheet = false">
             <f7-actions-group>
@@ -51,7 +56,7 @@
         </f7-actions>
 
         <pin-code-input-sheet :title="tt('PIN Code')"
-                              :hint="tt('Please enter a new 6-digit PIN code. The PIN code would encrypt your local data, so you need to enter it every time you open this app.')"
+                              :hint="tt('Please enter a new 6-digit PIN code. The PIN code encrypts your local data. If you forget your PIN, your local data cannot be recovered unless you have a Google Drive backup with your passphrase.')"
                               v-model:show="showInputPinCodeSheetForEnable"
                               v-model="currentPinCodeForEnable"
                               @pincode:confirm="enable">
@@ -62,6 +67,20 @@
                               v-model:show="showInputPinCodeSheetForDisable"
                               v-model="currentPinCodeForDisable"
                               @pincode:confirm="disable">
+        </pin-code-input-sheet>
+
+        <pin-code-input-sheet :title="tt('Current PIN Code')"
+                              :hint="tt('Enter your current PIN code to change it.')"
+                              v-model:show="showInputPinCodeSheetForChangeOld"
+                              v-model="currentPinCodeForChangeOld"
+                              @pincode:confirm="confirmOldPinForChange">
+        </pin-code-input-sheet>
+
+        <pin-code-input-sheet :title="tt('New PIN Code')"
+                              :hint="tt('Please enter a new 6-digit PIN code. The PIN code encrypts your local data. If you forget your PIN, your local data cannot be recovered unless you have a Google Drive backup with your passphrase.')"
+                              v-model:show="showInputPinCodeSheetForChangeNew"
+                              v-model="currentPinCodeForChangeNew"
+                              @pincode:confirm="confirmNewPinForChange">
         </pin-code-input-sheet>
     </f7-page>
 </template>
@@ -85,6 +104,7 @@ import {
     getUserAppLockState,
     encryptToken,
     encryptTokenWithSecret,
+    rewrapTokenWithPin,
     generateAppLockSecret,
     decryptToken,
     isCorrectPinCode,
@@ -96,7 +116,7 @@ import {
     getDeviceLockConfig,
     clearDeviceLockConfig
 } from '@/lib/userstate.ts';
-import { enableAtRestEncryption, disableAtRestEncryption } from '@/lib/local/storeLockBridge.ts';
+import { enableAtRestEncryption, disableAtRestEncryption, rewrapAtRestEncryption } from '@/lib/local/storeLockBridge.ts';
 import logger from '@/lib/logger.ts';
 
 const { tt } = useI18n();
@@ -109,8 +129,12 @@ const transactionsStore = useTransactionsStore();
 
 const currentPinCodeForEnable = ref<string>('');
 const currentPinCodeForDisable = ref<string>('');
+const currentPinCodeForChangeOld = ref<string>('');
+const currentPinCodeForChangeNew = ref<string>('');
 const showInputPinCodeSheetForEnable = ref<boolean>(false);
 const showInputPinCodeSheetForDisable = ref<boolean>(false);
+const showInputPinCodeSheetForChangeOld = ref<boolean>(false);
+const showInputPinCodeSheetForChangeNew = ref<boolean>(false);
 const showLockTypeSheet = ref<boolean>(false);
 const pendingLockType = ref<string>('pin');
 
@@ -269,6 +293,64 @@ function choosePinOnly(): void {
 function choosePinWithDevice(): void {
     pendingLockType.value = 'device+pin';
     enable(null);
+}
+
+function startChangePin(): void {
+    currentPinCodeForChangeOld.value = '';
+    currentPinCodeForChangeNew.value = '';
+    showInputPinCodeSheetForChangeOld.value = true;
+}
+
+function confirmOldPinForChange(oldPin: string): void {
+    if (!isCorrectPinCode(oldPin)) {
+        currentPinCodeForChangeOld.value = '';
+        showToast('Incorrect PIN code');
+        return;
+    }
+
+    showInputPinCodeSheetForChangeOld.value = false;
+    currentPinCodeForChangeNew.value = '';
+    showInputPinCodeSheetForChangeNew.value = true;
+}
+
+async function confirmNewPinForChange(newPin: string): Promise<void> {
+    if (!newPin || newPin.length !== 6) {
+        showToast('Invalid PIN code');
+        return;
+    }
+
+    const oldSecret = getUserAppLockState()?.secret;
+    const username = userStore.currentUserBasicInfo?.username || 'user';
+
+    if (!oldSecret) {
+        showToast('Application lock is not enabled');
+        return;
+    }
+
+    showLoading();
+    try {
+        // Re-encrypt the token (from plaintext session token) and re-wrap only the 32-byte DEK.
+        rewrapTokenWithPin(username, newPin);
+        const newSecret = getUserAppLockState()?.secret;
+
+        if (newSecret) {
+            await rewrapAtRestEncryption(oldSecret, newSecret);
+        }
+
+        transactionsStore.saveTransactionDraft();
+
+        if (isDeviceApplicationLockType(applicationLockType.value)) {
+            await setupDeviceUnlock();
+        }
+
+        showInputPinCodeSheetForChangeNew.value = false;
+        showToast('PIN code has been changed');
+    } catch (error) {
+        logger.error('failed to change PIN code', error);
+        showToast('Failed to change PIN code');
+    } finally {
+        hideLoading();
+    }
 }
 
 function teardownApplicationLock(): void {

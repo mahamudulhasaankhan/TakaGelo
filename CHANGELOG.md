@@ -1,5 +1,11 @@
 # TakaGelo Changelog
 
+## v1.3.10
+- Completed the remaining App Lock UX items on top of **v1.3.9** at-rest encryption:
+  - Added an explicit **Forgot PIN = permanent local data loss (unless backed up to Google Drive with passphrase)** warning on the App Lock settings screen and inside the Enable / New PIN sheets (`ApplicationLockPage.vue`)
+  - Added a direct **Change PIN** flow (`rewrapTokenWithPin()` in `userstate.ts` + `rewrapAtRestEncryption()`) that re-encrypts the unlocked session token and re-wraps only the 32-byte DEK without rewriting the entire database (and re-wraps DeviceLock when `device+pin` is active)
+  - Synced all 8 new App Lock / Change PIN strings across all 28 locale JSON files
+
 ## v1.3.9
 - Major **stability, money calculation, data integrity, security, and UI/UX polish** release (Batches 0–5):
   - **At-rest encryption (App Lock):** Added envelope DEK encryption (`src/lib/local/storeEncryption.ts`, `src/lib/local/storeLockBridge.ts`, `EncryptedPersistenceAdapter`) — a random 256-bit AES-256-GCM DEK encrypts the local snapshot at rest, wrapped via PBKDF2-HMAC-SHA256 (600,000 iterations) from the unified app-lock secret (PIN, DeviceLock, or WebAuthn), with automatic zero-loss plaintext migration, RAM-only DEK cleared on lock/timeout, and DEK re-wrapping on lock-type change
