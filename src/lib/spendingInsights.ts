@@ -29,14 +29,21 @@ export interface ComputeInsightsInput {
     now?: Date;
 }
 
+// App timezone is fixed to Asia/Dhaka (UTC+6). Bounds are expressed in
+// "wall-clock pseudo unix time" (UTC parts), and each transaction is shifted
+// by its own utcOffset into the same space before comparison — so device
+// timezone never affects month bucketing.
+const BD_OFFSET_MINUTES = 360;
+
 function getMonthBounds(date: Date): { currentStart: number; currentEnd: number; prevStart: number; daysLeft: number } {
-    const year = date.getFullYear();
-    const month = date.getMonth();
-    const currentStart = Math.floor(new Date(year, month, 1).getTime() / 1000);
-    const nextMonthStart = Math.floor(new Date(year, month + 1, 1).getTime() / 1000);
-    const prevStart = Math.floor(new Date(year, month - 1, 1).getTime() / 1000);
-    const lastDay = new Date(year, month + 1, 0).getDate();
-    const daysLeft = Math.max(0, lastDay - date.getDate());
+    const bdNow = new Date(date.getTime() + BD_OFFSET_MINUTES * 60_000);
+    const year = bdNow.getUTCFullYear();
+    const month = bdNow.getUTCMonth();
+    const currentStart = Math.floor(Date.UTC(year, month, 1) / 1000);
+    const nextMonthStart = Math.floor(Date.UTC(year, month + 1, 1) / 1000);
+    const prevStart = Math.floor(Date.UTC(year, month - 1, 1) / 1000);
+    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const daysLeft = Math.max(0, lastDay - bdNow.getUTCDate());
     return { currentStart, currentEnd: nextMonthStart, prevStart, daysLeft };
 }
 
@@ -71,9 +78,10 @@ export function computeSpendingInsights(input: ComputeInsightsInput): SpendingIn
         if (!catId) {
             continue;
         }
-        if (time >= currentStart && time < currentEnd) {
+        const wallTime = time + Number(tx['utcOffset'] ?? BD_OFFSET_MINUTES) * 60;
+        if (wallTime >= currentStart && wallTime < currentEnd) {
             currentByCat.set(catId, (currentByCat.get(catId) ?? 0) + amount);
-        } else if (time >= prevStart && time < currentStart) {
+        } else if (wallTime >= prevStart && wallTime < currentStart) {
             prevByCat.set(catId, (prevByCat.get(catId) ?? 0) + amount);
         }
     }

@@ -8,6 +8,7 @@ import {
     TX_MODIFY_BALANCE,
     TX_TRANSFER,
     formatAmount,
+    formatAmountWithCurrency,
     formDataFileToDataUrl,
     num,
     offlineError,
@@ -36,6 +37,27 @@ describe('formatAmount', () => {
 
     it('normalizes negative zero to 0', () => {
         expect(formatAmount(-0)).toBe('0');
+    });
+
+    it('respects a custom fraction (e.g. KWD → 3 decimals)', () => {
+        expect(formatAmount(1.23456789, 3)).toBe('1.235');
+        expect(formatAmount(100, 3)).toBe('100');
+        expect(formatAmount(0.1234, 3)).toBe('0.123');
+    });
+});
+
+describe('formatAmountWithCurrency', () => {
+    it('uses currency fraction: KWD 3 decimals', () => {
+        expect(formatAmountWithCurrency(1.23456789, 'KWD')).toBe('1.235');
+        expect(formatAmountWithCurrency(0.1, 'KWD')).toBe('0.100');
+    });
+
+    it('uses currency fraction: BDT 2 decimals', () => {
+        expect(formatAmountWithCurrency(1.234567891, 'BDT')).toBe('1.23');
+    });
+
+    it('falls back to 8 decimals for unknown currency', () => {
+        expect(formatAmountWithCurrency(1.234567891, 'XXX')).toBe('1.23456789');
     });
 });
 

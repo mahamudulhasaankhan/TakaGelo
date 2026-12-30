@@ -283,6 +283,22 @@ export class LocalStore {
     private readonly persistence: PersistenceAdapter;
     private snapshot: LocalSnapshot | null = null;
     private readyPromise: Promise<void> | null = null;
+    private loadFailed: boolean = false;
+    private readonly lockChains: Map<string, Promise<unknown>> = new Map();
+
+    /** Run `fn` exclusively per key (serialises concurrent multi-put operations). */
+    public async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+        const previous = this.lockChains.get(key) ?? Promise.resolve();
+        const run = previous.catch(() => undefined).then(fn);
+        this.lockChains.set(key, run);
+        try {
+            return await run;
+        } finally {
+            if (this.lockChains.get(key) === run) {
+                this.lockChains.delete(key);
+            }
+        }
+    }
 
     public constructor(persistence: PersistenceAdapter) {
         this.persistence = persistence;
@@ -299,8 +315,12 @@ export class LocalStore {
                     this.snapshot = await this.persistence.load() ?? createEmptySnapshot();
                 } catch (error) {
                     // A broken/unavailable database must never brick the app:
-                    // fall back to an empty in-memory snapshot for this session.
+                    // fall back to an empty in-memory snapshot for READING this
+                    // session, but refuse to persist over the stored data
+                    // (persist() checks loadFailed) so a transient read error
+                    // cannot destroy the previously stored ledger.
                     console.error('failed to load local snapshot, starting empty:', errorMessage(error));
+                    this.loadFailed = true;
                     this.snapshot = createEmptySnapshot();
                 }
             })();
@@ -318,6 +338,9 @@ export class LocalStore {
     }
 
     private async persist(): Promise<void> {
+        if (this.loadFailed) {
+            throw new Error('Local data failed to load; refusing to overwrite stored data. Restart the app.');
+        }
         this.data.meta.updatedAt = Date.now();
         await this.persistence.save(cloneSnapshot(this.data));
     }
@@ -388,9 +411,18 @@ export class LocalStore {
         await this.persist();
     }
 
-    /** Hard-delete every record of a collection (used by "clear data"). */
+    /**
+     * Delete every record of a collection (used by "clear data").
+     * Records become tombstones (not a hard-empty) so the deletion
+     * propagates on the next sync instead of resurrecting from Drive.
+     */
     public async clear(collection: string): Promise<void> {
-        this.data.collections[collection] = [];
+        const now = Date.now();
+        this.data.collections[collection] = (this.data.collections[collection] ?? []).map(record => ({
+            ...record,
+            _updatedAt: now,
+            _deletedAt: now
+        }));
         this.data.meta.dirty = true;
         await this.persist();
     }
@@ -428,6 +460,7 @@ export class LocalStore {
 
     /** Replace the whole local state (restore from a Drive snapshot). */
     public async importSnapshot(snapshot: LocalSnapshot): Promise<void> {
+        this.loadFailed = false;
         this.snapshot = cloneSnapshot(snapshot);
         this.snapshot.schemaVersion = LOCAL_SNAPSHOT_SCHEMA_VERSION;
         await this.persist();
@@ -440,13 +473,32 @@ export class LocalStore {
      */
     public async mergeSnapshot(remote: LocalSnapshot): Promise<number> {
         let changed = 0;
+        // A remote record claiming a far-future timestamp would win every
+        // future merge forever (legit edits can never beat it). Allow one
+        // day of clock skew, reject anything beyond that. Keep this list in
+        // sync with COLLECTIONS in adapterHelpers.ts.
+        const maxRemoteTime = Date.now() + 24 * 60 * 60 * 1000;
+        const allowedCollections = new Set([
+            'accounts', 'categories', 'tags', 'tagGroups', 'transactions',
+            'templates', 'pictures', 'explorations', 'importPresets',
+            'customIcons', 'friends', 'sharedExpenses', 'settlements', 'splitGroups'
+        ]);
 
         for (const [collection, remoteRecords] of Object.entries(remote.collections)) {
+            if (!allowedCollections.has(collection) || !Array.isArray(remoteRecords)) {
+                continue;
+            }
             const localRecords = this.data.collections[collection] ?? (this.data.collections[collection] = []);
 
             for (const remoteRecord of remoteRecords) {
-                const index = localRecords.findIndex(item => item['id'] === remoteRecord['id']);
+                if (!remoteRecord || typeof remoteRecord !== 'object' || typeof remoteRecord['id'] !== 'string') {
+                    continue;
+                }
                 const remoteUpdatedAt = typeof remoteRecord['_updatedAt'] === 'number' ? remoteRecord['_updatedAt'] : 0;
+                if (remoteUpdatedAt > maxRemoteTime || (typeof remoteRecord['_deletedAt'] === 'number' && remoteRecord['_deletedAt'] > maxRemoteTime)) {
+                    continue;
+                }
+                const index = localRecords.findIndex(item => item['id'] === remoteRecord['id']);
 
                 if (index < 0) {
                     localRecords.push({ ...remoteRecord });
@@ -467,6 +519,9 @@ export class LocalStore {
         }
 
         for (const [key, remoteEntry] of Object.entries(remote.kv)) {
+            if (!remoteEntry || typeof remoteEntry !== 'object' || typeof remoteEntry.updatedAt !== 'number' || remoteEntry.updatedAt > maxRemoteTime) {
+                continue;
+            }
             const localEntry = this.data.kv[key];
 
             if (!localEntry || remoteEntry.updatedAt > localEntry.updatedAt) {

@@ -1745,13 +1745,18 @@ function onTransactionMonthListCollapseStateChanged(): void {
         });
 }
 
+let stopInfiniteScroll: (() => void) | undefined;
+
 onMounted(() => {
     window.addEventListener('resize', onResize);
-    onInfiniteScrolling(onScroll);
+    stopInfiniteScroll = onInfiniteScrolling(onScroll);
 });
 
 onUnmounted(() => {
     window.removeEventListener('resize', onResize);
+    if (stopInfiniteScroll) {
+        stopInfiniteScroll();
+    }
 });
 
 init();

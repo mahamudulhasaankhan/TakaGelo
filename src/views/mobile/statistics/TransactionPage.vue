@@ -164,10 +164,9 @@
 
                 <f7-list strong inset dividers v-else-if="!loading && categoricalAnalysisData && categoricalAnalysisData.items && categoricalAnalysisData.items.length">
                     <f7-list-item class="item-no-divider display-none"></f7-list-item>
-                    <template v-for="(item, idx) in categoricalAnalysisData.items">
+                    <template v-for="(item, idx) in categoricalAnalysisData.items" :key="item.id || idx">
                         <f7-list-item class="statistics-list-item item-no-divider"
                                       :link="getTransactionItemLinkUrl(item.id)"
-                                      :key="idx"
                                       v-if="!item.hidden">
                             <template #media>
                                 <div class="display-flex no-padding-horizontal">

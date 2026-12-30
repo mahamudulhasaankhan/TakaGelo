@@ -130,7 +130,21 @@ export interface Settlement {
 const EPSILON = 0.005;
 
 export function roundMoney(amount: number): number {
-    return Math.round((amount + Number.EPSILON) * 100) / 100;
+    if (!Number.isFinite(amount)) {
+        return 0;
+    }
+    // Half-up to cents via decimal string, so binary float noise
+    // (2.675 stored as 2.67499999…) does not mis-round to 2.67 and
+    // negatives round symmetrically (-2.675 -> -2.68).
+    const sign = amount < 0 ? -1 : 1;
+    const parts = Math.abs(amount).toFixed(10).split('.');
+    const intPart = parts[0] ?? '0';
+    const fracPart = parts[1] ?? '';
+    let cents = BigInt(intPart) * 100n + BigInt((fracPart + '00').slice(0, 2));
+    if (Number(fracPart[2] ?? '0') >= 5) {
+        cents += 1n;
+    }
+    return sign * (Number(cents) / 100);
 }
 
 // Split ledger amounts are major units (e.g. 500, 333.33), but the rest of

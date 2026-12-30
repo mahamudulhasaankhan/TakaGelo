@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
 
 // @vitest-environment happy-dom
@@ -7,7 +7,7 @@ import type { InternalAxiosRequestConfig } from 'axios';
 
 import { createLocalAdapter, COLLECTIONS } from '../adapter.ts';
 import { decryptJson, encryptJson } from '../crypto.ts';
-import { getDrivePassphrase, syncWithDrive, type DriveSyncFileClient } from '../drive.ts';
+import { getDrivePassphrase, hasDrivePassphrase, syncWithDrive, type DriveSyncFileClient } from '../drive.ts';
 import { LocalStore, MemoryPersistenceAdapter, type JsonRecord, type LocalSnapshot } from '../store.ts';
 import { secureSecrets } from '../secureSecrets.ts';
 
@@ -29,13 +29,13 @@ describe('LocalStore merge', () => {
     it('merges per-record last-write-wins and propagates tombstones', async () => {
         const local = new LocalStore(new MemoryPersistenceAdapter());
         await local.ready();
-        await local.put('items', { id: '1', name: 'old' });
-        await local.put('items', { id: '2', name: 'keep' });
+        await local.put('transactions', { id: '1', name: 'old' });
+        await local.put('transactions', { id: '2', name: 'keep' });
 
         const remote: LocalSnapshot = {
             schemaVersion: 1,
             collections: {
-                items: [
+                transactions: [
                     { id: '1', name: 'newer', _updatedAt: Date.now() + 100_000 },
                     { id: '2', name: 'keep', _updatedAt: 1, _deletedAt: 999_999_999 }
                 ]
@@ -47,10 +47,10 @@ describe('LocalStore merge', () => {
         const changed = await local.mergeSnapshot(remote);
 
         expect(changed).toBeGreaterThanOrEqual(1);
-        expect(local.get('items', '1')?.['name']).toBe('newer');
+        expect(local.get('transactions', '1')?.['name']).toBe('newer');
         // tombstone with a newer timestamp than the local record wins at equal-or-newer checks:
         // here remote _updatedAt (1) is older, so the local record must survive.
-        expect(local.get('items', '2')?.['name']).toBe('keep');
+        expect(local.get('transactions', '2')?.['name']).toBe('keep');
     });
 
     it('round-trips encrypted JSON and rejects a wrong passphrase', async () => {
@@ -294,7 +294,7 @@ describe('Drive sync (fake client)', () => {
 
         const storeA = new LocalStore(new MemoryPersistenceAdapter());
         await storeA.ready();
-        await storeA.put('items', { id: 'a', name: 'from-a' });
+        await storeA.put('transactions', { id: 'a', name: 'from-a' });
 
         const first = await syncWithDrive(storeA, { accessToken: 'token', passphrase: 'pw', client });
         expect(first.uploaded).toBe(true);
@@ -302,12 +302,88 @@ describe('Drive sync (fake client)', () => {
 
         const storeB = new LocalStore(new MemoryPersistenceAdapter());
         await storeB.ready();
-        await storeB.put('items', { id: 'b', name: 'from-b' });
+        await storeB.put('transactions', { id: 'b', name: 'from-b' });
 
         // B has its own unsynced record; sync must merge A's record in and keep B's.
         await syncWithDrive(storeB, { accessToken: 'token', passphrase: 'pw', client });
-        expect(storeB.get('items', 'a')?.['name']).toBe('from-a');
-        expect(storeB.get('items', 'b')?.['name']).toBe('from-b');
+        expect(storeB.get('transactions', 'a')?.['name']).toBe('from-a');
+        expect(storeB.get('transactions', 'b')?.['name']).toBe('from-b');
+    });
+
+    it('blocks downgrade: throws when remote backup is encrypted but no passphrase is provided', async () => {
+        const encryptedPayload = await encryptJson({ transactions: [] }, 'secret-pw');
+        let remoteContent: string | null = encryptedPayload;
+        const client: DriveSyncFileClient = {
+            findSyncFile: async () => remoteContent === null ? null : { id: 'file-1' },
+            downloadFile: async () => remoteContent!,
+            uploadSyncFile: async () => { throw new Error('should not upload plaintext over encrypted backup'); }
+        };
+
+        const store = new LocalStore(new MemoryPersistenceAdapter());
+        await store.ready();
+
+        await expect(
+            syncWithDrive(store, { accessToken: 'token', client })
+        ).rejects.toThrow(/encrypted.*passphrase/i);
+    });
+
+    it('syncs successfully when remote is encrypted and correct passphrase is provided', async () => {
+        const remoteSnapshot: LocalSnapshot = {
+            schemaVersion: 1,
+            collections: { transactions: [{ id: 'r', name: 'remote' }] },
+            kv: {},
+            meta: { dirty: false, updatedAt: 0 }
+        };
+        const encryptedPayload = await encryptJson(remoteSnapshot, 'secret-pw');
+        let remoteContent: string | null = encryptedPayload;
+        const client: DriveSyncFileClient = {
+            findSyncFile: async () => remoteContent === null ? null : { id: 'file-1' },
+            downloadFile: async () => remoteContent!,
+            uploadSyncFile: async (_id, content) => { remoteContent = content; }
+        };
+
+        const store = new LocalStore(new MemoryPersistenceAdapter());
+        await store.ready();
+
+        const result = await syncWithDrive(store, { accessToken: 'token', passphrase: 'secret-pw', client });
+        expect(store.get('transactions', 'r')?.['name']).toBe('remote');
+    });
+
+    it('warns when uploading a new backup without a passphrase', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        let remoteContent: string | null = null;
+        const client: DriveSyncFileClient = {
+            findSyncFile: async () => remoteContent === null ? null : { id: 'file-1' },
+            downloadFile: async () => remoteContent!,
+            uploadSyncFile: async (_id, content) => { remoteContent = content; }
+        };
+
+        const store = new LocalStore(new MemoryPersistenceAdapter());
+        await store.ready();
+        await store.put('transactions', { id: 'a', name: 'from-a' });
+
+        await syncWithDrive(store, { accessToken: 'token', client });
+
+        expect(warnSpy).toHaveBeenCalledWith(
+            expect.stringContaining('without encryption')
+        );
+
+        warnSpy.mockRestore();
+    });
+});
+
+describe('hasDrivePassphrase', () => {
+    afterEach(() => {
+        localStorage.removeItem('takagelo_drive_passphrase');
+    });
+
+    it('returns false when no passphrase is set', async () => {
+        expect(await hasDrivePassphrase()).toBe(false);
+    });
+
+    it('returns true when a passphrase is set', async () => {
+        localStorage.setItem('takagelo_drive_passphrase', 'test-passphrase');
+        expect(await hasDrivePassphrase()).toBe(true);
     });
 });
 

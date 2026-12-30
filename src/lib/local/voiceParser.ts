@@ -115,12 +115,21 @@ export function extractAmount(text: string): number | null {
     return found && combined > 0 ? combined : null;
 }
 
+function matchesKeyword(lowerText: string, kw: string): boolean {
+    if (/^[a-z0-9\s]+$/i.test(kw)) {
+        const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i').test(lowerText);
+    }
+
+    return lowerText.includes(kw);
+}
+
 function detectType(lowerText: string): TransactionType {
-    if (INCOME_KEYWORDS.some((kw) => lowerText.includes(kw))) {
+    if (INCOME_KEYWORDS.some((kw) => matchesKeyword(lowerText, kw))) {
         return TransactionType.Income;
     }
 
-    if (TRANSFER_KEYWORDS.some((kw) => lowerText.includes(kw))) {
+    if (TRANSFER_KEYWORDS.some((kw) => matchesKeyword(lowerText, kw))) {
         return TransactionType.Transfer;
     }
 
@@ -132,7 +141,7 @@ function detectHint(
     table: ReadonlyArray<{ readonly hint: string; readonly keywords: readonly string[] }>
 ): string | null {
     for (const entry of table) {
-        if (entry.keywords.some((kw) => lowerText.includes(kw))) {
+        if (entry.keywords.some((kw) => matchesKeyword(lowerText, kw))) {
             return entry.hint;
         }
     }

@@ -88,12 +88,13 @@ function shiftedDateParts(timeSeconds: number, utcOffsetMinutes: number): YearMo
     };
 }
 
+// The app timezone is fixed to Bangladesh (Asia/Dhaka, UTC+6). "Now" must be
+// read in that fixed offset — not the device timezone — so it is comparable
+// with transaction-local date parts.
+const BD_OFFSET_MINUTES = 360;
+
 function currentDateParts(now: Date): YearMonthDay {
-    return {
-        year: now.getFullYear(),
-        month: now.getMonth() + 1,
-        day: now.getDate()
-    };
+    return shiftedDateParts(Math.floor(now.getTime() / 1000), BD_OFFSET_MINUTES);
 }
 
 export function rootCategoryId(categoryId: string, parentMap: Record<string, string>): string {
@@ -219,7 +220,26 @@ export function parseBudgetInputAmount(text: string | undefined): number {
             normalized = normalized.replaceAll(',', '');
         }
     } else if (lastComma >= 0) {
-        normalized = normalized.replace(',', '.');
+        const parts = normalized.split(',');
+        if (parts.length > 2) {
+            // Multiple commas: grouping ("1,000,000") unless the last group is
+            // not 3 digits, in which case the last comma is the decimal point.
+            const last = parts[parts.length - 1] ?? '';
+            if (last.length === 3) {
+                normalized = normalized.replaceAll(',', '');
+            } else {
+                const prefix = parts.slice(0, -1).join('').replaceAll(',', '');
+                normalized = prefix + '.' + last;
+            }
+        } else if (parts.length === 2 && (parts[1] ?? '').length === 3 && /^\d{1,3}$/.test(parts[0] ?? '')) {
+            // "1,000" / "100,500" — thousand grouping, not a decimal comma.
+            normalized = normalized.replace(',', '');
+        } else {
+            normalized = normalized.replace(',', '.');
+        }
+    }
+    if (!/^-?\d+(\.\d+)?$/.test(normalized)) {
+        return 0;
     }
     const parsed = Number.parseFloat(normalized);
     return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * AMOUNT_FACTOR) : 0;

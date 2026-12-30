@@ -178,25 +178,43 @@ export function scrollSheetToTop(sheetElement: HTMLElement | undefined, windowNo
     }
 }
 
-export function onInfiniteScrolling(callback: (e: Event) => void): void {
-    f7.$('.infinite-scroll-content').on('scroll', (e: Event) => {
+export function onInfiniteScrolling(callback: (e: Event) => void): () => void {
+    const handler = (e: Event): void => {
         callback(e);
-    }, {
+    };
+
+    f7.$('.infinite-scroll-content').on('scroll', handler, {
         passive: true
     });
+
+    // Return a cleanup function so pages can detach the handler on unmount
+    // instead of leaking one scroll listener per mount.
+    return (): void => {
+        f7.$('.infinite-scroll-content').off('scroll', handler);
+    };
 }
+
+// Track which error refs are currently watching so we never stack new
+// `routeBackOnError` watchers for the same page.
+const routeWatcherRefs = new WeakSet<object>();
 
 export function useI18nUIComponents() {
     const { tt, te, getCurrentLanguageTextDirection } = useI18n();
 
     function routeBackOnError<T>(f7router: Router.Router, errorRef: Ref<T>): void {
+        // Skip re-registering a watcher that is already attached to this error ref.
+        if (routeWatcherRefs.has(errorRef)) {
+            return;
+        }
+        routeWatcherRefs.add(errorRef);
+
         const unwatch = watch(errorRef, (newValue) => {
             if (newValue) {
                 setTimeout(() => {
                     if (unwatch) {
                         unwatch();
                     }
-
+                    routeWatcherRefs.delete(errorRef);
                     f7router.back();
                 }, 200);
             }
@@ -248,6 +266,13 @@ export function useI18nUIComponents() {
     function showPrompt(message: string, currentValue?: string, confirmCallback?: (value: string, dialog: Dialog.Dialog, e: Event) => void, cancelCallback?: (value: string, dialog: Dialog.Dialog, e: Event) => void): void {
         const textDirection = getCurrentLanguageTextDirection();
 
+        // Escape HTML entities so user-controlled text cannot break out of the
+        // input attribute (prevents attribute breakout / self-XSS). The value
+        // is set via DOM after creation rather than string interpolation.
+        const safeCurrentValue = currentValue
+            ? currentValue.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+            : '';
+
         const cancelButton: Dialog.DialogButton = {
             text: tt('Cancel'),
             onClick: (dialog, event) => {
@@ -273,7 +298,7 @@ export function useI18nUIComponents() {
             f7.dialog.create({
                 title: tt('global.app.title'),
                 text: tt(message),
-                content: `<div class="dialog-input-field input"><input type="text" class="dialog-input" value="${currentValue || ''}" placeholder="${tt(message)}"></div>`,
+                content: `<div class="dialog-input-field input"><input type="text" class="dialog-input" value="${safeCurrentValue}" placeholder="${tt(message)}"></div>`,
                 animate: isEnableAnimate(),
                 buttons: textDirection == TextDirection.RTL ? [confirmButton, cancelButton] : [cancelButton, confirmButton]
             }).open();

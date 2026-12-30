@@ -20,10 +20,13 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.takagelo.personal.widgets.TakaGeloWidgetProvider;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @CapacitorPlugin(name = "AppUpdate")
@@ -37,6 +40,7 @@ public class AppUpdatePlugin extends Plugin {
     private volatile boolean downloadCompleted = false;
     private volatile String downloadError = null;
     private volatile String downloadFilePath = null;
+    private volatile String expectedSha256 = null;
 
     public AppUpdatePlugin() {
         instance = this;
@@ -46,10 +50,28 @@ public class AppUpdatePlugin extends Plugin {
     public void downloadAPK(PluginCall call) {
         String url = call.getString("url");
         String fileName = call.getString("fileName", "TakaGelo.apk");
+        String sha256 = call.getString("sha256");
 
         if (url == null || url.isEmpty()) {
             call.reject("No download URL provided");
             return;
+        }
+
+        // Defense-in-depth: only HTTPS downloads are allowed. Native
+        // HttpURLConnection is not covered by the WebView mixed-content rule.
+        if (!url.startsWith("https://")) {
+            call.reject("Download URL must use HTTPS");
+            return;
+        }
+
+        if (sha256 != null && !sha256.isEmpty()) {
+            if (!sha256.matches("^[0-9a-fA-F]{64}$")) {
+                call.reject("Invalid SHA-256 checksum: must be a 64-character hex string");
+                return;
+            }
+            expectedSha256 = sha256.toLowerCase();
+        } else {
+            expectedSha256 = null;
         }
 
         Context context = getContext();
@@ -114,8 +136,24 @@ public class AppUpdatePlugin extends Plugin {
                     }
                 }
 
+                // Verify SHA-256 checksum before signalling completion so a
+                // tampered or truncated file is never installed or marked complete.
+                if (expectedSha256 != null) {
+                    try {
+                        String actual = computeSha256(outputFile);
+                        if (!actual.equals(expectedSha256)) {
+                            throw new IllegalStateException(
+                                "SHA-256 checksum mismatch: expected " + expectedSha256 + ", got " + actual
+                            );
+                        }
+                    } catch (NoSuchAlgorithmException e) {
+                        throw new IllegalStateException("SHA-256 algorithm unavailable", e);
+                    }
+                }
+
                 downloadPercent = 100;
                 downloadCompleted = true;
+
                 String completedPath = downloadFilePath;
                 new Handler(Looper.getMainLooper()).post(() -> notifyListeners("downloadComplete", new JSObject() {{
                     put("filePath", completedPath);
@@ -141,7 +179,32 @@ public class AppUpdatePlugin extends Plugin {
             put("downloadId", 1);
             put("filePath", downloadFilePath);
             put("status", "downloading");
+            put("sha256", expectedSha256);
         }});
+    }
+
+    /**
+     * Computes the SHA-256 hex digest of a file.
+     *
+     * @throws NoSuchAlgorithmException if SHA-256 is not available on the device.
+     */
+    private static String computeSha256(File file) throws NoSuchAlgorithmException {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (FileInputStream fis = new FileInputStream(file)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = fis.read(buffer)) != -1) {
+                digest.update(buffer, 0, read);
+            }
+        } catch (java.io.IOException e) {
+            throw new RuntimeException("Failed to read file for SHA-256 computation: " + e.getMessage(), e);
+        }
+        byte[] hashBytes = digest.digest();
+        StringBuilder sb = new StringBuilder(hashBytes.length * 2);
+        for (byte b : hashBytes) {
+            sb.append(String.format("%02x", b));
+        }
+        return sb.toString();
     }
 
     @PluginMethod
@@ -242,6 +305,32 @@ public class AppUpdatePlugin extends Plugin {
             if (!apkFile.exists()) {
                 call.reject("APK file not found: " + apkFile.getAbsolutePath());
                 return;
+            }
+
+            // Verify the downloaded archive is actually an update for THIS
+            // package, so a swapped file cannot be silently installed via
+            // this plugin (Android additionally enforces same-signer).
+            PackageManager pm = context.getPackageManager();
+            String expectedPackage = context.getPackageName();
+            String apkPackage = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), 0).packageName;
+            if (!expectedPackage.equals(apkPackage)) {
+                call.reject("Downloaded APK package mismatch: expected " + expectedPackage + ", got " + apkPackage);
+                return;
+            }
+
+            // Defense-in-depth: verify SHA-256 before installing so a tampered
+            // file cannot be installed even if it passed the download check.
+            if (expectedSha256 != null) {
+                try {
+                    String actual = computeSha256(apkFile);
+                    if (!actual.equals(expectedSha256)) {
+                        call.reject("APK SHA-256 checksum mismatch during install: expected " + expectedSha256 + ", got " + actual);
+                        return;
+                    }
+                } catch (NoSuchAlgorithmException e) {
+                    call.reject("SHA-256 algorithm unavailable: " + e.getMessage());
+                    return;
+                }
             }
 
             Uri apkUri = FileProvider.getUriForFile(

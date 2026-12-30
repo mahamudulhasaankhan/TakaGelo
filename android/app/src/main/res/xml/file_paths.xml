@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only the locations the update downloader actually writes to are exposed:
+     the APK goes to getExternalFilesDir(null) (or getFilesDir() as a fallback).
+     The old root-level external-path/cache-path entries exposed entire roots
+     and were never used by any code path. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
     <files-path name="my_files" path="." />
     <external-files-path name="my_external_files" path="." />
 </paths>

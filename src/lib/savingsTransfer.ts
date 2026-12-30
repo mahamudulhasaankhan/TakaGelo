@@ -1,6 +1,7 @@
 import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import { newRecordId, type JsonRecord } from '@/lib/local/store.ts';
 import { AccountType } from '@/core/account.ts';
+import { balanceAt } from '@/lib/local/adapterOutputs.ts';
 
 export const SAVINGS_GROUP_NAME = 'Savings';
 export const SAVINGS_WITHDRAW_CATEGORY_NAME = 'Withdraw Savings';
@@ -43,6 +44,20 @@ export function isSavingsWithdrawCategoryNames(parentName?: string | null, subNa
  * - Otherwise creates a new sub-account named `subAccountName` and returns its ID.
  */
 export async function ensureSavingsSubAccount(
+    destAccountId: string,
+    subAccountName: string
+): Promise<{ accountId: string; parentName: string; created: boolean }> {
+    const store = getLocalStore();
+    const target = store.get(COLLECTIONS.accounts, destAccountId);
+    const parentId = target
+        ? (typeof target['parentId'] === 'string' && target['parentId'] !== '0' ? target['parentId'] : String(target['id']))
+        : destAccountId;
+    // Serialise per parent so two concurrent calls cannot both upgrade a
+    // SingleAccount (duplicate Main sub-account / duplicated balance).
+    return store.withLock(`subupgrade:${parentId}`, () => ensureSavingsSubAccountUnlocked(destAccountId, subAccountName));
+}
+
+async function ensureSavingsSubAccountUnlocked(
     destAccountId: string,
     subAccountName: string
 ): Promise<{ accountId: string; parentName: string; created: boolean }> {
@@ -157,23 +172,10 @@ export async function ensureSavingsSubAccount(
 }
 
 export function getSubAccountNetMinor(accountId: string): number {
-    const store = getLocalStore();
-    let netMinor = 0;
-    for (const tx of store.getAll(COLLECTIONS.transactions)) {
-        const type = Number(tx['type']);
-        const srcAmt = Number(tx['sourceAmount'] ?? 0);
-        const dstAmt = Number(tx['destinationAmount'] ?? srcAmt);
-        if (tx['sourceAccountId'] === accountId) {
-            if (type === 2 || type === 1) {
-                netMinor += srcAmt;
-            } else if (type === 3 || type === 4) {
-                netMinor -= srcAmt;
-            }
-        } else if (tx['destinationAccountId'] === accountId && type === 4) {
-            netMinor += dstAmt;
-        }
-    }
-    return netMinor;
+    // Use the canonical balance computation (stored opening balance +
+    // transactions, ModifyBalance sets rather than adds, both legs of a
+    // self-transfer) so this never diverges from the displayed balance.
+    return balanceAt(getLocalStore(), accountId, Number.MAX_SAFE_INTEGER);
 }
 
 /**

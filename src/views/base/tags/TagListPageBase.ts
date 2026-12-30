@@ -40,7 +40,7 @@ export function useTagListPageBase() {
         if (tag.id) {
             return editingTag.value.name !== '' && editingTag.value.name !== tag.name;
         } else {
-            return tag.name !== '';
+            return (tag.name ?? '').trim() !== '';
         }
     }
 

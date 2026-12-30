@@ -85,6 +85,12 @@ export async function getDrivePassphrase(): Promise<string> {
     }
 }
 
+/** Returns `true` when a backup passphrase is configured in secure storage. */
+export async function hasDrivePassphrase(): Promise<boolean> {
+    const passphrase = await getDrivePassphrase();
+    return passphrase !== '' && passphrase !== null;
+}
+
 export async function getDriveRefreshToken(): Promise<string> {
     try {
         return (await secureSecrets.get(DRIVE_REFRESH_TOKEN_KEY)) ?? '';
@@ -500,30 +506,78 @@ export interface DriveSyncResult {
  * When `passphrase` is provided, the backup content is encrypted;
  * otherwise it is stored as plain JSON inside the user's private Drive folder.
  */
+const syncInFlight = new WeakMap<LocalStore, Promise<DriveSyncResult>>();
+
 export async function syncWithDrive(store: LocalStore, options: DriveSyncOptions): Promise<DriveSyncResult> {
+    // Single-flight: overlapping calls (startup auto-backup + a manual tap)
+    // must not upload competing snapshots over the same Drive file.
+    const existing = syncInFlight.get(store);
+    if (existing) {
+        return existing;
+    }
+    const run = syncWithDriveUnlocked(store, options);
+    syncInFlight.set(store, run);
+    try {
+        return await run;
+    } finally {
+        if (syncInFlight.get(store) === run) {
+            syncInFlight.delete(store);
+        }
+    }
+}
+
+async function syncWithDriveUnlocked(store: LocalStore, options: DriveSyncOptions): Promise<DriveSyncResult> {
     const client = options.client ?? new DriveRestClient(options.accessToken);
     const remoteFile = await client.findSyncFile();
     let mergedRecords = 0;
     let hadRemote = false;
+    let remoteIsEncrypted = false;
 
     if (remoteFile !== null) {
         hadRemote = true;
         const raw = await client.downloadFile(remoteFile.id);
+        remoteIsEncrypted = isEncryptedDrivePayload(raw);
+
+        // Downgrade block: an encrypted remote backup cannot be replaced with
+        // plaintext. A passphrase is mandatory to sync an encrypted backup.
+        if (remoteIsEncrypted && !options.passphrase) {
+            throw new Error(
+                'Your Google Drive backup is encrypted. A backup passphrase is required to sync. ' +
+                'Enter your backup passphrase in Google Drive Sync settings, then try again.'
+            );
+        }
+
         const remoteSnapshot = await parseRemoteSnapshot(raw, options.passphrase);
         mergedRecords = await store.mergeSnapshot(remoteSnapshot);
     }
 
     const shouldUpload = !hadRemote || mergedRecords > 0 || store.isDirty();
 
+    let uploadedSnapshotUpdatedAt: number | undefined;
+
     if (shouldUpload) {
         const snapshot = store.exportSnapshot();
+        uploadedSnapshotUpdatedAt = snapshot.meta.updatedAt;
+
+        // Warn when storing without encryption (no passphrase configured).
+        if (!options.passphrase) {
+            console.warn(
+                'Google Drive backup is being stored without encryption (no passphrase set). ' +
+                'Set a backup passphrase in Google Drive Sync settings to encrypt your backup.'
+            );
+        }
+
         const payload = options.passphrase
             ? await encryptJson(snapshot, options.passphrase)
             : JSON.stringify(snapshot);
         await client.uploadSyncFile(remoteFile?.id ?? null, payload);
     }
 
-    await store.markSynced();
+    // Only clear the dirty flag if nothing changed while uploading;
+    // otherwise the in-flight edit would be marked synced but never sent.
+    if (uploadedSnapshotUpdatedAt === undefined || store.exportSnapshot().meta.updatedAt === uploadedSnapshotUpdatedAt) {
+        await store.markSynced();
+    }
 
     return {
         mergedRecords,
@@ -595,9 +649,16 @@ export async function runDailyAutoBackupIfNeeded(store: LocalStore): Promise<voi
             return;
         }
 
+        const passphrase = await getDrivePassphrase();
+        if (!passphrase) {
+            // Silent background task: do not upload an unencrypted backup.
+            // The user must set a passphrase via Google Drive Sync settings first.
+            return;
+        }
+
         await syncWithDrive(store, {
             accessToken: state.accessToken,
-            passphrase: await getDrivePassphrase() || undefined
+            passphrase
         });
     } catch {
         // Silent background task — never interrupt app startup

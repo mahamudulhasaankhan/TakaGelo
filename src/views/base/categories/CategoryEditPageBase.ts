@@ -39,7 +39,7 @@ export function useCategoryEditPageBase(type?: CategoryType, parentId?: string) 
     });
 
     const inputEmptyProblemMessage = computed<string | null>(() => {
-        if (!category.value.name) {
+        if (!category.value.name || !category.value.name.trim()) {
             return 'Category name cannot be blank';
         } else {
             return null;

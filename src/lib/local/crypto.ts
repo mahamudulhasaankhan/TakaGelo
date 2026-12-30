@@ -3,7 +3,8 @@
 
 const ENCRYPTION_FORMAT = 'takagelo-drive-sync';
 const ENCRYPTION_VERSION = 1;
-const PBKDF2_ITERATIONS = 210_000;
+const PBKDF2_ITERATIONS = 600_000; // OWASP recommendation for PBKDF2-HMAC-SHA256
+const LEGACY_PBKDF2_ITERATIONS = 210_000;
 const KEY_LENGTH_BITS = 256;
 
 export interface EncryptedPayload {
@@ -12,6 +13,7 @@ export interface EncryptedPayload {
     readonly salt: string; // base64
     readonly iv: string; // base64
     readonly cipherText: string; // base64
+    readonly iterations?: number; // absent on legacy (210k) payloads
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -35,7 +37,7 @@ function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
     return bytes;
 }
 
-async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
+async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations?: number): Promise<CryptoKey> {
     const baseKey = await crypto.subtle.importKey(
         'raw',
         new TextEncoder().encode(passphrase),
@@ -48,7 +50,7 @@ async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>): Pro
         {
             name: 'PBKDF2',
             salt,
-            iterations: PBKDF2_ITERATIONS,
+            iterations: iterations ?? PBKDF2_ITERATIONS,
             hash: 'SHA-256'
         },
         baseKey,
@@ -79,7 +81,8 @@ export async function encryptText(plaintext: string, passphrase: string): Promis
         version: ENCRYPTION_VERSION,
         salt: bytesToBase64(salt),
         iv: bytesToBase64(iv),
-        cipherText: bytesToBase64(new Uint8Array(cipherText))
+        cipherText: bytesToBase64(new Uint8Array(cipherText)),
+        iterations: PBKDF2_ITERATIONS
     };
 }
 
@@ -88,7 +91,9 @@ export async function decryptText(payload: EncryptedPayload, passphrase: string)
         throw new Error('Unsupported Drive sync file format');
     }
 
-    const key = await deriveKey(passphrase, base64ToBytes(payload.salt));
+    // Backward compat: older backups used 210k iterations; new ones write the
+    // current count so rotated payloads decrypt with their own iteration count.
+    const key = await deriveKey(passphrase, base64ToBytes(payload.salt), payload.iterations ?? LEGACY_PBKDF2_ITERATIONS);
     const plaintext = await crypto.subtle.decrypt(
         {
             name: 'AES-GCM',

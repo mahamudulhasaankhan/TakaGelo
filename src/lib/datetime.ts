@@ -551,10 +551,22 @@ export function getBillingCycleFirstUnixTimeBySpecifiedUnixTime(unixTime: number
         date = date.setTimezoneByUtcOffsetMinutes(utcOffset);
     }
 
+    // Normalize to start of day in the cycle's timezone.
+    date = date.set({ hour: 0, minute: 0, second: 0, millisecond: 0 });
+
     if (date.getGregorianCalendarDay() > statementDate) {
-        date = date.set({ dayOfMonth: statementDate + 1, hour: 0, minute: 0, second: 0, millisecond: 0 });
+        // Cycle starts on (statementDate + 1) of the current month.
+        // Clamp statementDate to this month's last day so 29–31 never overflow.
+        const currentMonthMaxDay = date.getMaxDayOfGregorianCalendarMonth();
+        const clampedDate = Math.min(statementDate, currentMonthMaxDay);
+        date = date.set({ dayOfMonth: clampedDate + 1 });
     } else {
-        date = date.set({ dayOfMonth: statementDate, hour: 0, minute: 0, second: 0, millisecond: 0 }).add(-1, 'months').add(1, 'days');
+        // Cycle starts on (statementDate of previous month) + 1 day.
+        // Clamp statementDate to previous month's last day.
+        const previousMonth = date.add(-1, 'months').set({ dayOfMonth: 1 });
+        const previousMonthMaxDay = previousMonth.getMaxDayOfGregorianCalendarMonth();
+        const clampedDate = Math.min(statementDate, previousMonthMaxDay);
+        date = previousMonth.set({ dayOfMonth: clampedDate }).add(1, 'days');
     }
 
     return date;
@@ -632,6 +644,11 @@ export function getStartEndYearMonthRange(startYearMonth: Year0BasedMonth | Year
     }
 
     if (!startYearMonthObj || !endYearMonthObj) {
+        return null;
+    }
+
+    // A reversed range has no months; callers must not loop over it forever.
+    if (startYearMonthObj.year > endYearMonthObj.year || (startYearMonthObj.year === endYearMonthObj.year && startYearMonthObj.month0base > endYearMonthObj.month0base)) {
         return null;
     }
 
@@ -754,7 +771,7 @@ export function getAllMonthsStartAndEndUnixTimes(startYearMonth: Year0BasedMonth
         return allYearMonthTimes;
     }
 
-    for (let year = range.startYearMonth.year, month0base = range.startYearMonth.month0base; year <= range.endYearMonth.year || month0base <= range.endYearMonth.month0base; ) {
+    for (let year = range.startYearMonth.year, month0base = range.startYearMonth.month0base; year < range.endYearMonth.year || (year === range.endYearMonth.year && month0base <= range.endYearMonth.month0base); ) {
         const yearMonth: Year0BasedMonth = {
             year: year,
             month0base: month0base
@@ -791,19 +808,27 @@ export function getAllBillingCyclesStartAndEndUnixTimes(startUnixTime: number, e
 
     while (unixTime <= endUnixTime) {
         const currentDateTime = parseDateTimeFromUnixTime(unixTime);
+        const currentMonthMinDateTime = getMonthFirstDateTimeBySpecifiedUnixTime(unixTime);
+
         let currentBillingCycleMinDateTime: DateTime;
         let currentBillingCycleMaxDateTime: DateTime;
 
         if (currentDateTime.getGregorianCalendarDay() > statementDate) {
-            const currentMonthMinDateTime = getMonthFirstDateTimeBySpecifiedUnixTime(unixTime);
+            // Cycle end is in the next month; clamp statementDate to that month's last day.
             const nextMonthMinDateTime = currentMonthMinDateTime.add(1, 'months');
-            currentBillingCycleMinDateTime = currentMonthMinDateTime.add(statementDate, 'days');
-            currentBillingCycleMaxDateTime = nextMonthMinDateTime.add(statementDate, 'days').subtract(1, 'seconds');
+            const nextMonthMaxDay = nextMonthMinDateTime.getMaxDayOfGregorianCalendarMonth();
+            const clampedDate = Math.min(statementDate, nextMonthMaxDay);
+
+            currentBillingCycleMinDateTime = currentMonthMinDateTime.add(clampedDate, 'days');
+            currentBillingCycleMaxDateTime = nextMonthMinDateTime.add(clampedDate, 'days').subtract(1, 'seconds');
         } else {
-            const currentMonthMinDateTime = getMonthFirstDateTimeBySpecifiedUnixTime(unixTime);
+            // Cycle end is in the current month; clamp statementDate to this month's last day.
+            const currentMonthMaxDay = currentMonthMinDateTime.getMaxDayOfGregorianCalendarMonth();
+            const clampedDate = Math.min(statementDate, currentMonthMaxDay);
+
             const previousMonthMinDateTime = currentMonthMinDateTime.add(-1, 'months');
-            currentBillingCycleMinDateTime = previousMonthMinDateTime.add(statementDate, 'days');
-            currentBillingCycleMaxDateTime = currentMonthMinDateTime.add(statementDate, 'days').subtract(1, 'seconds');
+            currentBillingCycleMinDateTime = previousMonthMinDateTime.add(clampedDate, 'days');
+            currentBillingCycleMaxDateTime = currentMonthMinDateTime.add(clampedDate, 'days').subtract(1, 'seconds');
         }
 
         const yearMonth: Year0BasedMonth = {

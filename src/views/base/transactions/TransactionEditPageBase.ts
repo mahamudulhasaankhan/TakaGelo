@@ -383,7 +383,7 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
         }
 
         if (type === TransactionEditPageType.Template && transaction.value instanceof TransactionTemplate) {
-            if (!transaction.value.name) {
+            if (!transaction.value.name || !transaction.value.name.trim()) {
                 return 'Template name cannot be blank';
             }
         }

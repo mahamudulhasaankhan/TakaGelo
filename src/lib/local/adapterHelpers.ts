@@ -4,6 +4,7 @@
 
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 
+import { ALL_CURRENCIES } from '@/consts/currency.ts';
 import type { JsonRecord } from './store.ts';
 
 export const LOCAL_TOKEN = 'takagelo-local-token';
@@ -31,9 +32,19 @@ export const TX_INCOME = 2;
 export const TX_EXPENSE = 3;
 export const TX_TRANSFER = 4;
 
-export function formatAmount(value: number): string {
-    const rounded = Math.round(value * 100_000_000) / 100_000_000;
+export function formatAmount(value: number, fraction: number = 8): string {
+    const factor = Math.pow(10, fraction);
+    const rounded = Math.round(value * factor) / factor;
     return Object.is(rounded, -0) ? '0' : String(rounded);
+}
+
+/** Format an amount using the currency's fraction (e.g. KWD → 3 decimals, BDT → 2). Preserves trailing zeros. */
+export function formatAmountWithCurrency(value: number, currencyCode: string): string {
+    const currency = ALL_CURRENCIES[currencyCode];
+    const fraction = currency?.fraction ?? 8;
+    const factor = Math.pow(10, fraction);
+    const rounded = Math.round(value * factor) / factor;
+    return Object.is(rounded, -0) ? '0' : rounded.toFixed(fraction);
 }
 
 export function num(value: unknown, fallback: number = 0): number {

@@ -164,7 +164,7 @@ export function setTransactionModelByTransaction(transaction: Transaction, trans
         transaction.tagIds = finalTagIds;
     }
 
-    if (options.comment) {
+    if (options.comment !== undefined) {
         transaction.comment = options.comment;
     }
 
@@ -234,12 +234,15 @@ export function isTransactionEquals(transaction1: TransactionInfoResponse, trans
         return false;
     }
 
-    if (transaction1.tagIds.length !== transaction2.tagIds.length) {
+    const tagIds1 = transaction1.tagIds ?? [];
+    const tagIds2 = transaction2.tagIds ?? [];
+
+    if (tagIds1.length !== tagIds2.length) {
         return false;
     }
 
-    for (let i = 0; i < transaction1.tagIds.length; i++) {
-        if (transaction1.tagIds[i] !== transaction2.tagIds[i]) {
+    for (let i = 0; i < tagIds1.length; i++) {
+        if (tagIds1[i] !== tagIds2[i]) {
             return false;
         }
     }

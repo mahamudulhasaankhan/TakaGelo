@@ -6971,6 +6971,32 @@ describe('getAllBillingCyclesStartAndEndUnixTimes', () => {
             }
         }
     });
+
+    it('clamps statementDate 31 to last day for months with fewer days (30-day months)', () => {
+        // April, June, September, November have 30 days; statementDate 31 should clamp to 30
+        const cycles = getAllBillingCyclesStartAndEndUnixTimes(toUnixTime('2026-01-01 00:00:00', timezone), toUnixTime('2026-12-31 23:59:59', timezone), 31);
+
+        expect(cycles.length).toBeGreaterThan(0);
+
+        for (const cycle of cycles) {
+            const maxDate = parseDateTimeFromUnixTime(cycle.maxUnixTime).setTimezoneByIANATimeZoneName(timezone);
+            // Every cycle must end on the last day of its month, never overflow into next month
+            const nextDay = maxDate.add(1, 'days');
+            expect(nextDay.getGregorianCalendarDay()).toBe(1);
+        }
+    });
+
+    it('clamps statementDate 30 to last day for February non-leap year', () => {
+        const cycles = getAllBillingCyclesStartAndEndUnixTimes(toUnixTime('2026-01-01 00:00:00', timezone), toUnixTime('2026-12-31 23:59:59', timezone), 30);
+
+        expect(cycles.length).toBeGreaterThan(0);
+
+        // February 2026 has 28 days; February cycle must end on Feb 28, not overflow into March
+        const febCycle = cycles.find(c => c.month0base === 1);
+        expect(febCycle).toBeDefined();
+        const febMax = parseDateTimeFromUnixTime(febCycle!.maxUnixTime).setTimezoneByIANATimeZoneName(timezone);
+        expect(febMax.getGregorianCalendarDay()).toBe(28);
+    });
 });
 
 describe('getCombinedDateTimeWithYear', () => {

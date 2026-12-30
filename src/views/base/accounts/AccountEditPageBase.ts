@@ -170,7 +170,7 @@ export function useAccountEditPageBase() {
             return 'Account category cannot be blank';
         } else if (!isSubAccount && !account.type) {
             return 'Account type cannot be blank';
-        } else if (!account.name) {
+        } else if (!account.name.trim()) {
             return 'Account name cannot be blank';
         } else if (account.type === AccountType.SingleAccount.type && !account.currency) {
             return 'Account currency cannot be blank';

@@ -448,7 +448,9 @@ class LocalApi {
             incomeCategoryId: type === TX_INCOME ? categoryId : str(body['incomeCategoryId']),
             transferCategoryId: type === TX_TRANSFER ? categoryId : str(body['transferCategoryId']),
             destinationAccountId: type === TX_TRANSFER ? str(body['destinationAccountId']) : '0',
-            destinationAmount: type === TX_TRANSFER ? num(body['destinationAmount']) : 0,
+            // Omitted destinationAmount on a transfer means same-amount (not 0,
+            // which would credit the destination nothing while debiting the source).
+            destinationAmount: type === TX_TRANSFER ? num(body['destinationAmount'], num(body['sourceAmount'])) : 0,
             hideAmount: body['hideAmount'] === true,
             tagIds: Array.isArray(body['tagIds']) ? body['tagIds'] : [],
             pictureIds: Array.isArray(body['pictureIds']) ? body['pictureIds'] : [],
@@ -1066,7 +1068,11 @@ class LocalApi {
                     ...existing,
                     ...body,
                     destinationAccountId: type === TX_TRANSFER ? str(body['destinationAccountId']) : '0',
-                    destinationAmount: type === TX_TRANSFER ? num(body['destinationAmount']) : 0
+                    destinationAmount: type === TX_TRANSFER
+                        ? body['destinationAmount'] !== undefined
+                            ? num(body['destinationAmount'])
+                            : num(existing['destinationAmount'])
+                        : 0
                 });
                 return this.transactionOutput(updated);
             }
@@ -1126,12 +1132,17 @@ class LocalApi {
                     if (this.isSplitLinked(tx)) {
                         continue;
                     }
+                    // Single patch+put so a self-transfer (both legs on the
+                    // moved account) does not lose the source move.
+                    const patch: JsonRecord = {};
                     if (tx['sourceAccountId'] === str(body['fromAccountId'])) {
-                        await this.store.put(COLLECTIONS.transactions, { ...tx, sourceAccountId: str(body['toAccountId']) });
+                        patch['sourceAccountId'] = str(body['toAccountId']);
                     }
-
                     if (tx['destinationAccountId'] === str(body['fromAccountId'])) {
-                        await this.store.put(COLLECTIONS.transactions, { ...tx, destinationAccountId: str(body['toAccountId']) });
+                        patch['destinationAccountId'] = str(body['toAccountId']);
+                    }
+                    if (Object.keys(patch).length > 0) {
+                        await this.store.put(COLLECTIONS.transactions, { ...tx, ...patch });
                     }
                 }
 
@@ -1154,16 +1165,51 @@ class LocalApi {
 
             if (path === 'v1/transactions/reconciliation_statements.json') {
                 const accountId = params.get('account_id') ?? '';
+                const startTime = params.has('start_time') ? num(params.get('start_time')) : Number.MIN_SAFE_INTEGER;
+                const endTime = params.has('end_time') ? num(params.get('end_time'), Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
                 const items = this.filterTransactions(params)
                     .filter(tx => tx['sourceAccountId'] === accountId || tx['destinationAccountId'] === accountId)
+                    .filter(tx => num(tx['time']) >= startTime && num(tx['time']) <= endTime)
                     .sort((a, b) => num(a['time']) - num(b['time']));
+
+                const openingBalance = this.balanceAt(accountId, startTime - 1);
+                let running = openingBalance;
+                let totalInflows = 0;
+                let totalOutflows = 0;
+                for (const tx of items) {
+                    const type = num(tx['type']);
+                    if (type === TX_MODIFY_BALANCE && tx['sourceAccountId'] === accountId) {
+                        const delta = num(tx['sourceAmount']) - running;
+                        if (delta > 0) {
+                            totalInflows += delta;
+                        } else {
+                            totalOutflows += -delta;
+                        }
+                        running = num(tx['sourceAmount']);
+                        continue;
+                    }
+                    if (tx['sourceAccountId'] === accountId) {
+                        if (type === TX_EXPENSE || type === TX_TRANSFER) {
+                            totalOutflows += num(tx['sourceAmount']);
+                            running -= num(tx['sourceAmount']);
+                        } else {
+                            totalInflows += num(tx['sourceAmount']);
+                            running += num(tx['sourceAmount']);
+                        }
+                    }
+                    if (type === TX_TRANSFER && tx['destinationAccountId'] === accountId) {
+                        totalInflows += num(tx['destinationAmount']);
+                        running += num(tx['destinationAmount']);
+                    }
+                }
+
                 const enriched = items.map(tx => this.transactionOutput(tx));
                 return {
                     transactions: enriched,
-                    totalInflows: '0',
-                    totalOutflows: '0',
-                    openingBalance: formatAmount(this.balanceAt(accountId, num(params.get('start_time')) - 1)),
-                    closingBalance: formatAmount(this.balanceAt(accountId, num(params.get('end_time'), Number.MAX_SAFE_INTEGER)))
+                    totalInflows: formatAmount(totalInflows),
+                    totalOutflows: formatAmount(totalOutflows),
+                    openingBalance: formatAmount(openingBalance),
+                    closingBalance: formatAmount(this.balanceAt(accountId, endTime))
                 };
             }
 
@@ -1333,13 +1379,13 @@ class LocalApi {
                     const existing = byDate.get(key);
 
                     if (!existing) {
-                        // Day window in unix time, using this transaction's UTC offset (minutes east of UTC)
-                        const offsetSeconds = num(tx['utcOffset']) * 60;
-                        const dayStart = Date.UTC(parts.year, parts.month - 1, parts.day) / 1000 - offsetSeconds;
-                        byDate.set(key, {
-                            start: dayStart,
-                            end: dayStart + 86399
-                        });
+                        byDate.set(key, { start: time, end: time });
+                    } else {
+                        // Widen to the actual grouped transaction times instead
+                        // of assuming a fixed 24h window at one offset (breaks
+                        // on DST fall-back / travel days with mixed offsets).
+                        existing.start = Math.min(existing.start, time);
+                        existing.end = Math.max(existing.end, time);
                     }
                 }
 

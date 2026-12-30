@@ -1,6 +1,7 @@
 import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import { newRecordId, type JsonRecord } from '@/lib/local/store.ts';
 import { AccountCategory, AccountType } from '@/core/account.ts';
+import { balanceAt } from '@/lib/local/adapterOutputs.ts';
 
 export const LOAN_GROUP_NAME = 'Loan & Debt';
 export const LOAN_LENDING_CATEGORY_NAME = 'Lending Money';
@@ -176,6 +177,19 @@ export async function ensureLoanSubAccount(
     preferredParentAccountId?: string
 ): Promise<{ accountId: string; parentName: string; personName: string }> {
     const store = getLocalStore();
+    const candidate = preferredParentAccountId ? store.get(COLLECTIONS.accounts, preferredParentAccountId) : null;
+    const parentId = candidate
+        ? (typeof candidate['parentId'] === 'string' && candidate['parentId'] !== '0' ? candidate['parentId'] : String(candidate['id']))
+        : 'takagelo-loans-parent';
+    return store.withLock(`subupgrade:${parentId}`, () => ensureLoanSubAccountUnlocked(personName, currency, preferredParentAccountId));
+}
+
+async function ensureLoanSubAccountUnlocked(
+    personName: string,
+    currency: string,
+    preferredParentAccountId?: string
+): Promise<{ accountId: string; parentName: string; personName: string }> {
+    const store = getLocalStore();
     const cleanName = personName.trim();
     if (!cleanName) {
         throw new Error('Please enter a person name');
@@ -292,21 +306,9 @@ export async function hideLoanSubAccountIfSettled(accountId: string): Promise<bo
         return false;
     }
 
-    let netMinor = 0;
-    for (const tx of store.getAll(COLLECTIONS.transactions)) {
-        const type = Number(tx['type']);
-        const srcAmt = Number(tx['sourceAmount'] ?? 0);
-        const dstAmt = Number(tx['destinationAmount'] ?? srcAmt);
-        if (tx['sourceAccountId'] === accountId) {
-            if (type === 2 || type === 1) {
-                netMinor += srcAmt;
-            } else if (type === 3 || type === 4) {
-                netMinor -= srcAmt;
-            }
-        } else if (tx['destinationAccountId'] === accountId && type === 4) {
-            netMinor += dstAmt;
-        }
-    }
+    // Canonical balance (opening balance included, ModifyBalance = set,
+    // both legs of a self-transfer) — same definition as the UI balance.
+    const netMinor = balanceAt(store, accountId, Number.MAX_SAFE_INTEGER);
 
     if (netMinor === 0) {
         await store.put(COLLECTIONS.accounts, { ...record, hidden: true });

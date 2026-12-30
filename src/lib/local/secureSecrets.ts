@@ -9,7 +9,8 @@ async function loadSecurePlugin(): Promise<SecureStoragePlugin | null> {
             const plugin = await import(SECURE_PLUGIN);
             const { SecureStorage } = plugin;
             return SecureStorage;
-        } catch {
+        } catch (error) {
+            console.error('Secure storage plugin unavailable, falling back to localStorage: error loading @aparajita/capacitor-secure-storage', String(error));
             return null;
         }
     }

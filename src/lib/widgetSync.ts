@@ -13,6 +13,7 @@ import { num, str } from './local/adapterHelpers.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
+import { isUserUnlocked } from '@/lib/userstate.ts';
 import logger from './logger.ts';
 
 // Access the native AppUpdate plugin directly (same pattern as
@@ -60,6 +61,20 @@ export interface HomeWidgetSummary {
 
 export function buildHomeWidgetSummary(now: Date = new Date()): HomeWidgetSummary {
     const store = getLocalStore();
+
+    // The home widget must never show live balances when the app is locked —
+    // return empty placeholders instead (finding F9).
+    if (!isUserUnlocked()) {
+        return {
+            todayExpense: 0,
+            monthExpense: 0,
+            totalBalance: 0,
+            monthBudget: null,
+            monthRemaining: null,
+            updatedAt: now.getTime()
+        };
+    }
+
     const transactions = store.getAll(COLLECTIONS.transactions);
     const budgets = sanitizeMonthlyBudgets(store.getKv<unknown>(BUDGETS_KV_KEY));
 

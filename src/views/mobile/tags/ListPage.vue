@@ -350,6 +350,11 @@ function add(): void {
 }
 
 function save(tag: TransactionTag): void {
+    if (!tag.name || !tag.name.trim()) {
+        showToast(tt('Tag name cannot be blank'));
+        return;
+    }
+
     showLoading();
 
     transactionTagsStore.saveTag({

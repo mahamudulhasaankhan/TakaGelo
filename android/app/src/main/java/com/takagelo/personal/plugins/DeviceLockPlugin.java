@@ -18,6 +18,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -36,7 +37,8 @@ public class DeviceLockPlugin extends Plugin {
     private static final String KEY_ALIAS = "takagelo_device_lock_key_v2";
     private static final int MIN_SDK_FOR_DEVICE_CREDENTIAL = 28;
 
-    private boolean callSettled = true;
+    // Settlement is tracked per-call (see AtomicBoolean locals below) so
+    // overlapping prompts cannot settle each other's PluginCall.
 
     private SecretKey getOrCreateKey() throws Exception {
         KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
@@ -73,12 +75,8 @@ public class DeviceLockPlugin extends Plugin {
         return keyGenerator.generateKey();
     }
 
-    private synchronized boolean markSettled() {
-        if (callSettled) {
-            return true;
-        }
-        callSettled = true;
-        return false;
+    private static boolean markSettled(AtomicBoolean settled) {
+        return !settled.compareAndSet(false, true);
     }
 
     @PluginMethod
@@ -184,8 +182,8 @@ public class DeviceLockPlugin extends Plugin {
         String title = call.getString("title", "Confirm identity");
         String subtitle = call.getString("subtitle", "Use fingerprint or screen lock");
 
+        AtomicBoolean settled = new AtomicBoolean(false);
         activity.runOnUiThread(() -> {
-            callSettled = false;
 
             BiometricPrompt prompt = new BiometricPrompt(
                 activity,
@@ -194,7 +192,7 @@ public class DeviceLockPlugin extends Plugin {
                     @Override
                     public void onAuthenticationError(int errorCode, CharSequence errString) {
                         super.onAuthenticationError(errorCode, errString);
-                        if (!markSettled()) {
+                        if (!markSettled(settled)) {
                             call.reject(errString.toString());
                         }
                     }
@@ -202,7 +200,7 @@ public class DeviceLockPlugin extends Plugin {
                     @Override
                     public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                         super.onAuthenticationSucceeded(result);
-                        if (!markSettled()) {
+                        if (!markSettled(settled)) {
                             JSObject res = new JSObject();
                             res.put("authenticated", true);
                             call.resolve(res);
@@ -257,7 +255,7 @@ public class DeviceLockPlugin extends Plugin {
             return;
         }
 
-        callSettled = false;
+        AtomicBoolean settled = new AtomicBoolean(false);
 
         BiometricPrompt prompt = new BiometricPrompt(
             activity,
@@ -267,7 +265,7 @@ public class DeviceLockPlugin extends Plugin {
                 public void onAuthenticationError(int errorCode, CharSequence errString) {
                     super.onAuthenticationError(errorCode, errString);
 
-                    if (!markSettled()) {
+                    if (!markSettled(settled)) {
                         call.reject(errString.toString());
                     }
                 }
@@ -276,7 +274,7 @@ public class DeviceLockPlugin extends Plugin {
                 public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                     super.onAuthenticationSucceeded(result);
 
-                    if (markSettled()) {
+                    if (markSettled(settled)) {
                         return;
                     }
 

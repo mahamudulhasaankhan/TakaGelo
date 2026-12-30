@@ -54,4 +54,13 @@ describe('Bangla voice transaction parser', () => {
         expect(result.categoryHint).toBe('food');
         expect(result.accountHint).toBe('cash');
     });
+
+    test('does not match short ASCII keywords inside unrelated words', () => {
+        // "cha" must not match "recharge", and "bus" must not match "business"
+        const recharge = parseBanglaVoiceTransaction('mobile recharge 100 taka');
+        expect(recharge.categoryHint).toBe('utilities');
+
+        const business = parseBanglaVoiceTransaction('business expense 500');
+        expect(business.categoryHint).toBeNull();
+    });
 });
