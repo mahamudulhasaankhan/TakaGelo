@@ -263,6 +263,25 @@ class LocalApi {
 
     // ---------- filters ----------
 
+    // Expands account ids to include all descendant sub-accounts, so a
+    // parent account (e.g. Loans) matches transactions booked on its
+    // sub-accounts (e.g. Loans › Rahim).
+    private expandAccountIds(ids: string[]): string[] {
+        const expanded = new Set(ids);
+        const queue = [...ids];
+        while (queue.length > 0) {
+            const currentId = queue.pop() as string;
+            for (const account of this.store.getAll(COLLECTIONS.accounts)) {
+                const accountId = str(account['id']);
+                if (accountId && str(account['parentId']) === currentId && !expanded.has(accountId)) {
+                    expanded.add(accountId);
+                    queue.push(accountId);
+                }
+            }
+        }
+        return [...expanded];
+    }
+
     private filterTransactions(params: URLSearchParams): JsonRecord[] {
         let items = this.transactions();
         const minTime = params.get('min_time');
@@ -328,7 +347,7 @@ class LocalApi {
         const accountIds = params.get('account_ids');
 
         if (accountIds) {
-            const ids = accountIds.split(',').filter(Boolean);
+            const ids = this.expandAccountIds(accountIds.split(',').filter(Boolean));
             items = items.filter(tx => ids.includes(str(tx['sourceAccountId'])) || ids.includes(str(tx['destinationAccountId'])));
         }
 
@@ -754,10 +773,13 @@ class LocalApi {
                     throw new Error('The Split Expense system account cannot be deleted.');
                 }
 
-                const linkedTx = this.store.getAll(COLLECTIONS.transactions)
-                    .find(tx => this.isSplitLinked(tx) && (tx['sourceAccountId'] === accountId || tx['destinationAccountId'] === accountId));
-                if (linkedTx) {
-                    throw new Error('This account is used by a split bill. Delete the split from Split Expense first.');
+                // Deleting an account used by a split bill cascade-deletes
+                // those splits (owner record + all linked transactions),
+                // same as deleting a split transaction from the list.
+                const splitLinkedTxs = this.store.getAll(COLLECTIONS.transactions)
+                    .filter(tx => this.isSplitLinked(tx) && (tx['sourceAccountId'] === accountId || tx['destinationAccountId'] === accountId));
+                for (const tx of splitLinkedTxs) {
+                    await this.deleteTransactionCascade(this.store.get(COLLECTIONS.transactions, str(tx['id'])));
                 }
 
                 await this.store.remove(COLLECTIONS.accounts, accountId);
@@ -875,10 +897,12 @@ class LocalApi {
             if (path === 'v1/transaction/categories/delete.json') {
                 const categoryId = str(body['id']);
 
-                const linkedTx = this.store.getAll(COLLECTIONS.transactions)
-                    .find(tx => this.isSplitLinked(tx) && tx['categoryId'] === categoryId);
-                if (linkedTx) {
-                    throw new Error('This category is used by a split bill. Delete the split from Split Expense first.');
+                // Deleting a category used by a split bill cascade-deletes
+                // those splits (owner record + all linked transactions).
+                const splitLinkedTxs = this.store.getAll(COLLECTIONS.transactions)
+                    .filter(tx => this.isSplitLinked(tx) && tx['categoryId'] === categoryId);
+                for (const tx of splitLinkedTxs) {
+                    await this.deleteTransactionCascade(this.store.get(COLLECTIONS.transactions, str(tx['id'])));
                 }
 
                 await this.store.remove(COLLECTIONS.categories, categoryId);
@@ -1155,10 +1179,21 @@ class LocalApi {
             if (path === 'v1/transactions/batch_update/category.json' || path === 'v1/transactions/batch_update/account.json' || path === 'v1/transactions/batch_update/tag/add.json' || path === 'v1/transactions/batch_update/tag/remove.json' || path === 'v1/transactions/batch_update/tag/clear.json') {
                 const ids = Array.isArray(body['transactionIds']) ? body['transactionIds'] as string[] : [];
 
+                // Split-linked transactions are owned by the split ledger:
+                // reject the whole batch instead of silently skipping them
+                // (which made the UI report success for a partial update).
                 for (const id of ids) {
                     const existing = this.store.get(COLLECTIONS.transactions, id);
 
-                    if (!existing || this.isSplitLinked(existing)) {
+                    if (existing && this.isSplitLinked(existing)) {
+                        throw new Error('This transaction belongs to a split bill. Edit it from Split Expense instead.');
+                    }
+                }
+
+                for (const id of ids) {
+                    const existing = this.store.get(COLLECTIONS.transactions, id);
+
+                    if (!existing) {
                         continue;
                     }
 
@@ -1183,21 +1218,48 @@ class LocalApi {
             }
 
             if (path === 'v1/transactions/move/all.json') {
+                const fromAccountId = str(body['fromAccountId']);
+                const toAccountId = str(body['toAccountId']);
+
+                if (this.isSplitSystemAccount(this.store.get(COLLECTIONS.accounts, fromAccountId))) {
+                    throw new Error('Transactions on the Split Expense system account cannot be moved.');
+                }
+
                 for (const tx of this.store.getAll(COLLECTIONS.transactions)) {
-                    if (this.isSplitLinked(tx)) {
-                        continue;
-                    }
                     // Single patch+put so a self-transfer (both legs on the
                     // moved account) does not lose the source move.
                     const patch: JsonRecord = {};
-                    if (tx['sourceAccountId'] === str(body['fromAccountId'])) {
-                        patch['sourceAccountId'] = str(body['toAccountId']);
+                    if (tx['sourceAccountId'] === fromAccountId) {
+                        patch['sourceAccountId'] = toAccountId;
                     }
-                    if (tx['destinationAccountId'] === str(body['fromAccountId'])) {
-                        patch['destinationAccountId'] = str(body['toAccountId']);
+                    if (tx['destinationAccountId'] === fromAccountId) {
+                        patch['destinationAccountId'] = toAccountId;
                     }
-                    if (Object.keys(patch).length > 0) {
-                        await this.store.put(COLLECTIONS.transactions, { ...tx, ...patch });
+                    if (Object.keys(patch).length === 0) {
+                        continue;
+                    }
+                    await this.store.put(COLLECTIONS.transactions, { ...tx, ...patch });
+
+                    if (this.isSplitLinked(tx)) {
+                        // Keep the split ledger in sync: remap the payment
+                        // account recorded on the owner expense/settlement.
+                        // The system-account leg is never the moved account
+                        // (guarded above), so it stays untouched.
+                        const ownerId = str(tx['linkedSplitId']);
+                        const expense = this.store.get(COLLECTIONS.sharedExpenses, ownerId);
+                        if (expense) {
+                            const payments = Array.isArray(expense['myPayments']) ? expense['myPayments'] as JsonRecord[] : [];
+                            const nextPayments = payments.map(p => str(p['accountId']) === fromAccountId ? { ...p, accountId: toAccountId } : p);
+                            const nextPaidByMe = str(expense['paidByMeAccountId']) === fromAccountId ? toAccountId : str(expense['paidByMeAccountId']);
+                            if (nextPaidByMe !== str(expense['paidByMeAccountId']) || nextPayments.some((p, i) => p !== payments[i])) {
+                                await this.store.put(COLLECTIONS.sharedExpenses, { ...expense, myPayments: nextPayments, paidByMeAccountId: nextPaidByMe });
+                            }
+                        } else {
+                            const settlement = this.store.get(COLLECTIONS.settlements, ownerId);
+                            if (settlement && str(settlement['accountId']) === fromAccountId) {
+                                await this.store.put(COLLECTIONS.settlements, { ...settlement, accountId: toAccountId });
+                            }
+                        }
                     }
                 }
 
@@ -1222,8 +1284,9 @@ class LocalApi {
                 const accountId = params.get('account_id') ?? '';
                 const startTime = params.has('start_time') ? num(params.get('start_time')) : Number.MIN_SAFE_INTEGER;
                 const endTime = params.has('end_time') ? num(params.get('end_time'), Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+                const statementAccountIds = this.expandAccountIds(accountId ? [accountId] : []);
                 const items = this.filterTransactions(params)
-                    .filter(tx => tx['sourceAccountId'] === accountId || tx['destinationAccountId'] === accountId)
+                    .filter(tx => statementAccountIds.includes(str(tx['sourceAccountId'])) || statementAccountIds.includes(str(tx['destinationAccountId'])))
                     .filter(tx => num(tx['time']) >= startTime && num(tx['time']) <= endTime)
                     .sort((a, b) => num(a['time']) - num(b['time']));
 

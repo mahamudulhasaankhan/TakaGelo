@@ -306,7 +306,7 @@
                                                  :right="textDirection === TextDirection.LTR">
                                 <f7-swipeout-button color="primary" close
                                                     :text="tt('Duplicate')"
-                                                    v-if="transaction.type !== TransactionType.ModifyBalance"
+                                                    v-if="transaction.type !== TransactionType.ModifyBalance && !getLinkedSplitRoute(transaction)"
                                                     @click="duplicate(transaction)"></f7-swipeout-button>
                                 <f7-swipeout-button color="orange" close
                                                     :text="tt('Edit')"
@@ -1579,7 +1579,10 @@ function add(): void {
 }
 
 function duplicate(transaction: Transaction): void {
-    props.f7router.navigate(`/transaction/add?id=${transaction.id}&type=${transaction.type}`);
+    // Split-linked transactions cannot be duplicated into the normal add
+    // page (saving is blocked there); open the split record instead.
+    const splitRoute = getLinkedSplitRoute(transaction);
+    props.f7router.navigate(splitRoute || `/transaction/add?id=${transaction.id}&type=${transaction.type}`);
 }
 
 function edit(transaction: Transaction): void {

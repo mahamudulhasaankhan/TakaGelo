@@ -49,6 +49,17 @@ export function balanceAt(store: LocalStore, accountId: string, upToTime: number
         }
     }
 
+    // A parent account's balance includes its sub-accounts (e.g. Loans ›
+    // person sub-accounts where borrow/lend transactions are booked).
+    // Transactions are only ever booked against one account id, so summing
+    // the parent's own balance with each sub-account's cannot double-count.
+    for (const sub of store.getAll(COLLECTIONS.accounts)) {
+        const subId = str(sub['id']);
+        if (subId && subId !== accountId && str(sub['parentId']) === accountId) {
+            balance += balanceAt(store, subId, upToTime);
+        }
+    }
+
     return balance;
 }
 

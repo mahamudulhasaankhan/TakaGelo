@@ -161,10 +161,12 @@ describe('local adapter', () => {
         // Normal modify is rejected for split-linked transactions (edit via Split Expense).
         await expect(call(adapter, 'v1/transactions/modify.json', 'post', { id: tx['id'], type: 3, categoryId: category['id'], time: now, utcOffset: 360, sourceAccountId: account['id'], destinationAccountId: '0', sourceAmount: 1, destinationAmount: 0 })).rejects.toThrow();
 
-        // Referenced account/category and the system account cannot be deleted.
-        await expect(call(adapter, 'v1/accounts/delete.json', 'post', { id: account['id'] })).rejects.toThrow();
+        // The system account cannot be deleted. (Account/category deletes
+        // cascade-delete splits instead of throwing; covered below.)
         await expect(call(adapter, 'v1/accounts/delete.json', 'post', { id: systemAccount['id'] })).rejects.toThrow();
-        await expect(call(adapter, 'v1/transaction/categories/delete.json', 'post', { id: category['id'] })).rejects.toThrow();
+
+        // Batch update rejects split-linked transactions instead of silently skipping them.
+        await expect(call(adapter, 'v1/transactions/batch_update/category.json', 'post', { transactionIds: [tx['id']], categoryId: category['id'] })).rejects.toThrow();
 
         // Normal delete cascade-deletes the whole split: owner record + all linked transactions.
         const tx2 = (await call(adapter, 'v1/transactions/add.json', 'post', {
@@ -184,6 +186,74 @@ describe('local adapter', () => {
         // Now the account/category can be deleted normally.
         await call(adapter, 'v1/accounts/delete.json', 'post', { id: account['id'] });
         await call(adapter, 'v1/transaction/categories/delete.json', 'post', { id: category['id'] });
+    });
+
+    it('cascade-deletes splits on account/category delete and remaps them on move-all', async () => {
+        const store = new LocalStore(new MemoryPersistenceAdapter());
+        const adapter = createLocalAdapter(store);
+        await call(adapter, 'authorize.json', 'post', { username: 'personal', password: 'x' });
+
+        const cash = (await call(adapter, 'v1/accounts/add.json', 'post', {
+            name: 'Cash', category: 1, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '100000', balanceTime: 0, comment: ''
+        })).result as unknown as JsonRecord;
+        const bank = (await call(adapter, 'v1/accounts/add.json', 'post', {
+            name: 'Bank', category: 1, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: ''
+        })).result as unknown as JsonRecord;
+        const category = (await call(adapter, 'v1/transaction/categories/add.json', 'post', {
+            name: 'Food', type: 3, parentId: '0', icon: '', iconType: 0, color: '', comment: '', clientSessionId: 'test'
+        })).result as unknown as JsonRecord;
+
+        const now = Math.floor(Date.now() / 1000);
+        const tx = (await call(adapter, 'v1/transactions/add.json', 'post', {
+            type: 3, categoryId: category['id'], time: now, utcOffset: 360,
+            sourceAccountId: cash['id'], destinationAccountId: '0',
+            sourceAmount: 50000, destinationAmount: 0, hideAmount: false,
+            tagIds: [], pictureIds: [], comment: 'Split: Dinner', linkedSplitId: 'expense-1', clientSessionId: 'test'
+        })).result as unknown as JsonRecord;
+        await store.put(COLLECTIONS.sharedExpenses, {
+            id: 'expense-1', linkedTransactionIds: [tx['id']],
+            myPayments: [{ accountId: cash['id'], amount: 500 }], paidByMeAccountId: cash['id']
+        });
+
+        // Move-all remaps the split leg and the ledger payment account.
+        await call(adapter, 'v1/transactions/move/all.json', 'post', { fromAccountId: cash['id'], toAccountId: bank['id'] });
+        expect(store.get(COLLECTIONS.transactions, String(tx['id']))?.['sourceAccountId']).toBe(bank['id']);
+        const expense = store.get(COLLECTIONS.sharedExpenses, 'expense-1');
+        expect((expense?.['myPayments'] as JsonRecord[])[0]?.['accountId']).toBe(bank['id']);
+        expect(expense?.['paidByMeAccountId']).toBe(bank['id']);
+
+        // Deleting the (new) account cascade-deletes the split.
+        await call(adapter, 'v1/accounts/delete.json', 'post', { id: bank['id'] });
+        expect(store.getAll(COLLECTIONS.transactions)).toHaveLength(0);
+        expect(store.getAll(COLLECTIONS.sharedExpenses)).toHaveLength(0);
+        expect(store.get(COLLECTIONS.accounts, String(bank['id']))).toBeNull();
+    });
+
+    it('aggregates sub-account balances and transactions into the parent (Loans)', async () => {
+        const store = new LocalStore(new MemoryPersistenceAdapter());
+        const adapter = createLocalAdapter(store);
+        await call(adapter, 'authorize.json', 'post', { username: 'personal', password: 'x' });
+
+        await store.put(COLLECTIONS.accounts, { id: 'cash', name: 'Cash', parentId: '0', category: 1, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: '', displayOrder: 1, hidden: false });
+        await store.put(COLLECTIONS.accounts, { id: 'loans', name: 'Loans', parentId: '0', category: 5, type: 2, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: '', displayOrder: 2, hidden: false });
+        await store.put(COLLECTIONS.accounts, { id: 'rahim', name: 'Rahim', parentId: 'loans', category: 5, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: 'takagelo-loan-sub', displayOrder: 1, hidden: false });
+
+        const now = Math.floor(Date.now() / 1000);
+        await call(adapter, 'v1/transactions/add.json', 'post', {
+            type: 4, categoryId: '', time: now, utcOffset: 360,
+            sourceAccountId: 'rahim', destinationAccountId: 'cash',
+            sourceAmount: 500000, destinationAmount: 500000, hideAmount: false,
+            tagIds: [], pictureIds: [], comment: 'Borrowed from Rahim', clientSessionId: 'test'
+        });
+
+        const accounts = (await call(adapter, 'v1/accounts/list.json?visible_only=false')).result as unknown as JsonRecord[];
+        const loans = accounts.find(a => a['id'] === 'loans');
+        const rahim = (loans?.['subAccounts'] as JsonRecord[] | undefined)?.find(a => a['id'] === 'rahim');
+        expect(rahim?.['balance']).toBe('-500000');
+        expect(loans?.['balance']).toBe('-500000');
+
+        const byParent = (await call(adapter, 'v1/transactions/list/all.json?account_ids=loans')).result as unknown[];
+        expect(byParent).toHaveLength(1);
     });
 
     it('returns proper 2FA status shape and custom exchange rates', async () => {
@@ -322,7 +392,7 @@ describe('Drive sync (fake client)', () => {
 
     it('blocks downgrade: throws when remote backup is encrypted but no passphrase is provided', async () => {
         const encryptedPayload = await encryptJson({ transactions: [] }, 'secret-pw');
-        let remoteContent: string | null = encryptedPayload;
+        const remoteContent: string | null = encryptedPayload;
         const client: DriveSyncFileClient = {
             findSyncFile: async () => remoteContent === null ? null : { id: 'file-1' },
             downloadFile: async () => remoteContent!,

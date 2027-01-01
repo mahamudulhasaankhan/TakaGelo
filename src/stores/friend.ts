@@ -305,12 +305,19 @@ export const useFriendsStore = defineStore('friend', () => {
 
     async function deleteSharedExpense(expenseId: string): Promise<void> {
         const expense = sharedExpenses.value.find(e => e.id === expenseId);
-        if (expense) {
-            for (const txId of expense.linkedTransactionIds) {
-                await deleteTransactionQuietly(txId);
+        const store = getLocalStore();
+        const txIds = new Set<string>(expense?.linkedTransactionIds ?? []);
+        // Also clean up transactions carrying this split's marker but not
+        // listed on the expense (would otherwise stay orphaned + locked).
+        for (const tx of store.getAll(COLLECTIONS.transactions)) {
+            if (tx['linkedSplitId'] === expenseId && typeof tx['id'] === 'string') {
+                txIds.add(tx['id']);
             }
         }
-        await getLocalStore().remove(COLLECTIONS.sharedExpenses, expenseId);
+        for (const txId of txIds) {
+            await deleteTransactionQuietly(txId);
+        }
+        await store.remove(COLLECTIONS.sharedExpenses, expenseId);
         loadFriendsData();
     }
 
@@ -354,10 +361,20 @@ export const useFriendsStore = defineStore('friend', () => {
 
     async function deleteSettlement(settlementId: string): Promise<void> {
         const settlement = settlements.value.find(s => s.id === settlementId);
-        if (settlement) {
-            await deleteTransactionQuietly(settlement.linkedTransactionId);
+        const store = getLocalStore();
+        const txIds = new Set<string>();
+        if (settlement?.linkedTransactionId) {
+            txIds.add(settlement.linkedTransactionId);
         }
-        await getLocalStore().remove(COLLECTIONS.settlements, settlementId);
+        for (const tx of store.getAll(COLLECTIONS.transactions)) {
+            if (tx['linkedSplitId'] === settlementId && typeof tx['id'] === 'string') {
+                txIds.add(tx['id']);
+            }
+        }
+        for (const txId of txIds) {
+            await deleteTransactionQuietly(txId);
+        }
+        await store.remove(COLLECTIONS.settlements, settlementId);
         loadFriendsData();
     }
 

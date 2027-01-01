@@ -1,5 +1,14 @@
 # TakaGelo Changelog
 
+## v1.3.15
+- **Parent sub-account balances & split-bill lifecycle hardening:**
+  - `balanceAt()` (`src/lib/local/adapterOutputs.ts`) now sums descendant sub-account balances into parent accounts (e.g. `Loans` includes `Loans › <Person>`), and `filterTransactions()` expands account IDs to descendants via `expandAccountIds()` (`src/lib/local/adapter.ts`)
+  - Deleting an account or category referenced by a split bill now cascade-deletes those split records and linked transactions cleanly
+  - Batch transaction updates now explicitly reject split-linked transactions instead of silently skipping them
+  - `deleteSharedExpense()` and `deleteSettlement()` (`src/stores/friend.ts`) now also remove orphaned transactions carrying the matching `linkedSplitId`
+  - Hidden the **Duplicate** swipe action for split-linked transactions in `transactions/ListPage.vue` (and routed `duplicate()` to the split record as a safeguard)
+  - Added/updated regression tests in `src/lib/local/__tests__/local.test.ts`
+
 ## v1.3.14
 - **Split-bill cascade delete:**
   - Deleting a split-linked transaction from the Transactions list now cascade-deletes the entire split bill (owner `sharedExpenses`/`settlements` record and all sibling linked transactions) via `deleteTransactionCascade()` in `src/lib/local/adapter.ts`
