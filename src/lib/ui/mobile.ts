@@ -91,7 +91,12 @@ export function createInlineColorPicker(containerEl: HTMLElement, value: ColorVa
 }
 
 export function isModalShowing(): number {
-    return f7.$('.modal-in').length;
+    // Count only real modals. Toasts/notifications also carry Framework7's
+    // `.modal-in` class, and treating them as modals caused the
+    // pageBeforeOut handler to force-close (non-existent) modals while a
+    // toast was visible — leaving an invisible backdrop stuck over the
+    // page so no button responded until the app was killed.
+    return f7.$('.actions-modal.modal-in, .dialog.modal-in, .popover.modal-in, .popup.modal-in, .sheet-modal.modal-in').length;
 }
 
 export function onSwipeoutDeleted(domId: string, callback: () => void): void {
@@ -328,6 +333,11 @@ export function useI18nUIComponents() {
 
     function showToast(message: string, timeout?: number): void {
         f7ready((f7) => {
+            // Close any toast already showing instead of stacking a new one
+            // on top (repeated pull-to-refresh used to pile up toasts).
+            for (let i = 0; i < 5 && f7.$('.toast.modal-in').length > 0; i++) {
+                f7.toast.close('.toast.modal-in');
+            }
             f7.toast.create({
                 text: te(message),
                 position: 'center',

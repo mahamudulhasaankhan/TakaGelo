@@ -1040,7 +1040,27 @@ function init(): void {
     reload();
 }
 
+let reloadInFlight = false;
+
 function reload(done?: () => void): void {
+    // See HomePage.reload: PTR completion exactly once, and no concurrent
+    // refresh (a second pull while one is running Wedged the PTR layer).
+    if (reloadInFlight) {
+        done?.();
+        return;
+    }
+    reloadInFlight = true;
+
+    let doneCalled = false;
+    const doneOnce = (): void => {
+        if (doneCalled) {
+            return;
+        }
+        doneCalled = true;
+        reloadInFlight = false;
+        done?.();
+    };
+
     const force = !!done;
 
     if (!done) {
@@ -1082,7 +1102,7 @@ function reload(done?: () => void): void {
             });
         }
     }).then(data => {
-        done?.();
+        doneOnce();
 
         if (force) {
             showToast(data.isUpToDate ? 'Data is up to date' : 'Data has been updated');
@@ -1095,7 +1115,7 @@ function reload(done?: () => void): void {
             loading.value = false;
         }
 
-        done?.();
+        doneOnce();
 
         if (!error.processed) {
             if (!done) {

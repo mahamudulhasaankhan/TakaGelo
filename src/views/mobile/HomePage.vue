@@ -225,23 +225,44 @@ function init(): void {
     }
 }
 
+let reloadInFlight = false;
+
 function reload(done?: () => void): void {
+    // Framework7's pull-to-refresh completion must fire exactly once, and
+    // a second pull (or returning to the page) while a refresh is running
+    // must not start a concurrent one — that left the PTR layer stuck.
+    if (reloadInFlight) {
+        done?.();
+        return;
+    }
+    reloadInFlight = true;
+
+    let doneCalled = false;
+    const doneOnce = (): void => {
+        if (doneCalled) {
+            return;
+        }
+        doneCalled = true;
+        reloadInFlight = false;
+        done?.();
+    };
+
     const force = !!done;
     const promises: Promise<unknown>[] = reloadOverviewData(force);
 
     if (promises.length < 1) {
-        done?.();
+        doneOnce();
         return;
     }
 
     Promise.all(promises).then(() => {
-        done?.();
+        doneOnce();
 
         if (force) {
             showToast('Data has been updated');
         }
     }).catch(error => {
-        done?.();
+        doneOnce();
 
         if (!error.processed) {
             showToast(error.message || error);

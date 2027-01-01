@@ -1,5 +1,11 @@
 # TakaGelo Changelog
 
+## v1.3.19
+- **Fix frozen UI backdrop & stuck pull-to-refresh:**
+  - Updated `isModalShowing()` (`src/lib/ui/mobile.ts`) to count only real modals (excluding `.toast.modal-in`), preventing `pageBeforeOut` from leaving an invisible blocking backdrop over the page when navigating while a toast is visible
+  - Updated `showToast()` (`src/lib/ui/mobile.ts`) to close any already-visible toast instead of stacking duplicates
+  - Added `reloadInFlight` guard and `doneOnce()` completion wrapper in `HomePage.vue` and `transactions/ListPage.vue` so concurrent pull-to-refresh calls never wedge the PTR layer
+
 ## v1.3.18
 - **Signed balance display for Debt accounts:**
   - Added `isSignedDebtAccount()` in `src/stores/account.ts` so `DebtAccount` accounts display and total their raw signed balance (e.g. `-৳2,000` = `৳2,000` borrowed, `+৳2,000` = `৳2,000` lent), while credit cards and other liabilities keep the positive outstanding-balance convention
