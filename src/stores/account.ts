@@ -610,7 +610,7 @@ export const useAccountsStore = defineStore('accounts', () => {
                 }
             }
 
-            if (accountBalance.isAsset) {
+            if (accountBalance.isAsset || isSignedDebtAccount(accountBalance.category)) {
                 totalBalance = totalBalance.add(balance);
             } else if (accountBalance.isLiability) {
                 totalBalance = totalBalance.subtract(balance);
@@ -664,6 +664,14 @@ export const useAccountsStore = defineStore('accounts', () => {
         }
     }
 
+    // Debt accounts display their raw (signed) balance: money borrowed is
+    // money leaving the debt account, so it shows as negative (e.g. -৳2,000
+    // = ৳2,000 borrowed from that person). Other liabilities (credit cards)
+    // keep the positive outstanding-balance convention.
+    function isSignedDebtAccount(category: number): boolean {
+        return category === AccountCategory.DebtAccount.type;
+    }
+
     function getAccountBalance(showAccountBalance: boolean, account: Account): BigDecimal | HiddenAmount | null {
         if (account.type !== AccountType.SingleAccount.type) {
             return null;
@@ -672,7 +680,7 @@ export const useAccountsStore = defineStore('accounts', () => {
         if (showAccountBalance) {
             if (account.isAsset) {
                 return parseBigDecimal(account.balance);
-            } else if (account.isLiability) {
+            } else if (account.isLiability && !isSignedDebtAccount(account.category)) {
                 return parseBigDecimal(account.balance).negate();
             } else {
                 return parseBigDecimal(account.balance);
@@ -750,7 +758,7 @@ export const useAccountsStore = defineStore('accounts', () => {
             }
 
             if (subAccount.currency === resultCurrency) {
-                if (subAccount.isAsset) {
+                if (subAccount.isAsset || isSignedDebtAccount(subAccount.category)) {
                     totalBalance = totalBalance.add(parseBigDecimal(subAccount.balance));
                 } else if (subAccount.isLiability) {
                     totalBalance = totalBalance.subtract(parseBigDecimal(subAccount.balance));
@@ -765,7 +773,7 @@ export const useAccountsStore = defineStore('accounts', () => {
                     continue;
                 }
 
-                if (subAccount.isAsset) {
+                if (subAccount.isAsset || isSignedDebtAccount(subAccount.category)) {
                     totalBalance = totalBalance.add(balance);
                 } else if (subAccount.isLiability) {
                     totalBalance = totalBalance.subtract(balance);

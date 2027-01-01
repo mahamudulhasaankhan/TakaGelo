@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.3.18
+- **Signed balance display for Debt accounts:**
+  - Added `isSignedDebtAccount()` in `src/stores/account.ts` so `DebtAccount` accounts display and total their raw signed balance (e.g. `-৳2,000` = `৳2,000` borrowed, `+৳2,000` = `৳2,000` lent), while credit cards and other liabilities keep the positive outstanding-balance convention
+
 ## v1.3.17
 - **Fix `৳0` balance bug on auto-managed Savings & Loans sub-accounts:**
   - Set `balanceTime: 0` when creating auto-managed loan (`src/lib/loanTransfer.ts`) and savings (`src/lib/savingsTransfer.ts`) sub-accounts so the founding transaction (whose timestamp is earlier than save time) is never dropped
