@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.3.21
+- **Fix popover positioning on cached pages:**
+  - Updated `HomePage.vue` (`openTransactionTemplatePopover()`) and `transactions/EditPage.vue` (`quickSave()`) to anchor popovers directly to the active button element inside `.page.page-current`, preventing Framework7 global-ID lookups from resolving to stale cached page instances (which placed popovers at the top-left corner)
+
 ## v1.3.20
 - **Consistent signed total liabilities:**
   - Updated `totalLiabilities` calculation in `src/stores/account.ts` to sum raw signed balances (`add` instead of `subtract`) so the liabilities total matches the signed debt account rows (`Net = Assets + Liabilities(signed)`)

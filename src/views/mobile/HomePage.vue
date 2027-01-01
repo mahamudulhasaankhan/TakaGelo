@@ -106,6 +106,7 @@ import QuickTextEntrySheet from '@/components/mobile/QuickTextEntrySheet.vue';
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
 import { ref, computed, onMounted, onBeforeUnmount, useTemplateRef } from 'vue';
+import { f7ready } from 'framework7-vue';
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -187,10 +188,28 @@ const layout = computed<MobileOverviewLayout>(() => {
 
 const hasTransactionAddMenuItems = computed<boolean>(() => true);
 
-function openTransactionTemplatePopover(): void {
-    if (hasTransactionAddMenuItems.value) {
-        showTransactionTemplatePopover.value = true;
+function openTransactionTemplatePopover(event?: Event): void {
+    if (!hasTransactionAddMenuItems.value) {
+        return;
     }
+
+    // Open with the actual button element in the current page as target.
+    // Relying on the popover's captured `target-el="#homepage-add-button"`
+    // breaks when Framework7 keeps cached page instances in the DOM: the
+    // global ID lookup then resolves to a hidden/stale button (rect 0,0)
+    // and the popover lands in the top-left corner instead of above the +.
+    const target = (event?.currentTarget as HTMLElement | undefined)
+        ?? document.querySelector('.page.page-current #homepage-add-button')
+        ?? document.getElementById('homepage-add-button');
+
+    f7ready((f7) => {
+        const popover = f7.popover.get('.template-popover-menu');
+        if (popover && target) {
+            popover.open(target, false);
+        } else {
+            showTransactionTemplatePopover.value = true;
+        }
+    });
 }
 
 function init(): void {

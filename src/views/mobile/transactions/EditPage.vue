@@ -593,6 +593,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, useTemplateRef } from 'vue';
+import { f7ready } from 'framework7-vue';
 import type { PhotoBrowser, Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -1895,7 +1896,18 @@ function quickSave(): void {
         const quickAddActionType = settingsStore.appSettings.quickAddButtonActionInMobileTransactionEditPage;
 
         if (quickAddActionType === TransactionQuickAddButtonActionType.OpenMenu.type) {
-            showQuickSavePopover.value = true;
+            // Open anchored to the actual button in the current page;
+            // the popover's captured global-ID target can resolve to a
+            // stale cached page instance (popover lands at top-left).
+            const target = document.querySelector<HTMLElement>('.page.page-current #quick-save-button');
+            f7ready((f7) => {
+                const popover = f7.popover.get('.quick-save-popover');
+                if (popover && target) {
+                    popover.open(target, false);
+                } else {
+                    showQuickSavePopover.value = true;
+                }
+            });
             return;
         } else if (quickAddActionType === TransactionQuickAddButtonActionType.SaveAndAddNewTransaction.type) {
             save(AfterSaveAction.StayWithNewTransaction);
