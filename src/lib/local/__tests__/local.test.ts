@@ -158,8 +158,7 @@ describe('local adapter', () => {
             tagIds: [], pictureIds: [], comment: 'Split: Dinner', linkedSplitId: 'expense-1', clientSessionId: 'test'
         })).result as unknown as JsonRecord;
 
-        // Normal modify/delete are rejected for split-linked transactions.
-        await expect(call(adapter, 'v1/transactions/delete.json', 'post', { id: tx['id'] })).rejects.toThrow();
+        // Normal modify is rejected for split-linked transactions (edit via Split Expense).
         await expect(call(adapter, 'v1/transactions/modify.json', 'post', { id: tx['id'], type: 3, categoryId: category['id'], time: now, utcOffset: 360, sourceAccountId: account['id'], destinationAccountId: '0', sourceAmount: 1, destinationAmount: 0 })).rejects.toThrow();
 
         // Referenced account/category and the system account cannot be deleted.
@@ -167,9 +166,20 @@ describe('local adapter', () => {
         await expect(call(adapter, 'v1/accounts/delete.json', 'post', { id: systemAccount['id'] })).rejects.toThrow();
         await expect(call(adapter, 'v1/transaction/categories/delete.json', 'post', { id: category['id'] })).rejects.toThrow();
 
-        // The friends store bypass works.
-        await call(adapter, 'v1/transactions/delete.json', 'post', { id: tx['id'], fromFriendSplit: true });
+        // Normal delete cascade-deletes the whole split: owner record + all linked transactions.
+        const tx2 = (await call(adapter, 'v1/transactions/add.json', 'post', {
+            type: 3, categoryId: category['id'], time: now, utcOffset: 360,
+            sourceAccountId: account['id'], destinationAccountId: '0',
+            sourceAmount: 25000, destinationAmount: 0, hideAmount: false,
+            tagIds: [], pictureIds: [], comment: 'Split: Dessert', linkedSplitId: 'expense-1', clientSessionId: 'test'
+        })).result as unknown as JsonRecord;
+        await store.put(COLLECTIONS.sharedExpenses, { id: 'expense-1', linkedTransactionIds: [tx['id'], tx2['id']] });
+        await call(adapter, 'v1/transactions/delete.json', 'post', { id: tx['id'] });
         expect(store.getAll(COLLECTIONS.transactions)).toHaveLength(0);
+        expect(store.getAll(COLLECTIONS.sharedExpenses)).toHaveLength(0);
+
+        // The friends store bypass still works (single-transaction delete).
+        await call(adapter, 'v1/transactions/delete.json', 'post', { id: tx['id'], fromFriendSplit: true });
 
         // Now the account/category can be deleted normally.
         await call(adapter, 'v1/accounts/delete.json', 'post', { id: account['id'] });

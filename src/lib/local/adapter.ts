@@ -439,6 +439,49 @@ class LocalApi {
         }
     }
 
+    // Deleting a split-linked transaction from the normal UI removes the
+    // whole split (owner record + every linked transaction), so no orphan
+    // rows or desynced balances are left behind. The friends store passes
+    // `fromFriendSplit: true` and deletes linked transactions one by one,
+    // managing the owner record itself.
+    private async deleteTransactionCascade(tx: JsonRecord | null): Promise<void> {
+        if (!tx) {
+            return;
+        }
+        const txId = str(tx['id']);
+        if (!this.isSplitLinked(tx)) {
+            await this.store.remove(COLLECTIONS.transactions, txId);
+            return;
+        }
+        const ownerId = str(tx['linkedSplitId']);
+        const linkedIds = new Set<string>([txId]);
+        for (const candidate of this.store.getAll(COLLECTIONS.transactions)) {
+            if (str(candidate['linkedSplitId']) === ownerId && typeof candidate['id'] === 'string') {
+                linkedIds.add(candidate['id']);
+            }
+        }
+        const expense = this.store.get(COLLECTIONS.sharedExpenses, ownerId);
+        const settlement = expense ? null : this.store.get(COLLECTIONS.settlements, ownerId);
+        const ownerLinkedIds = expense?.['linkedTransactionIds'] ?? settlement?.['linkedTransactionId'];
+        if (Array.isArray(ownerLinkedIds)) {
+            for (const id of ownerLinkedIds) {
+                if (typeof id === 'string' && id) {
+                    linkedIds.add(id);
+                }
+            }
+        } else if (typeof ownerLinkedIds === 'string' && ownerLinkedIds) {
+            linkedIds.add(ownerLinkedIds);
+        }
+        for (const id of linkedIds) {
+            await this.store.remove(COLLECTIONS.transactions, id);
+        }
+        if (expense) {
+            await this.store.remove(COLLECTIONS.sharedExpenses, ownerId);
+        } else if (settlement) {
+            await this.store.remove(COLLECTIONS.settlements, ownerId);
+        }
+    }
+
     private async createTransactionRecord(body: JsonRecord): Promise<JsonRecord> {
         const type = num(body['type']);
         const categoryId = str(body['categoryId']);
@@ -1082,20 +1125,28 @@ class LocalApi {
             }
 
             if (path === 'v1/transactions/delete.json') {
-                this.assertTransactionEditable(this.store.get(COLLECTIONS.transactions, str(body['id'])), body);
-                await this.store.remove(COLLECTIONS.transactions, str(body['id']));
+                const existing = this.store.get(COLLECTIONS.transactions, str(body['id']));
+                if (body['fromFriendSplit'] === true) {
+                    await this.store.remove(COLLECTIONS.transactions, str(body['id']));
+                } else {
+                    // Normal UI delete of a split-linked transaction
+                    // cascade-deletes the whole split bill.
+                    await this.deleteTransactionCascade(existing);
+                }
                 return true;
             }
 
             if (path === 'v1/transactions/batch_delete.json') {
                 const ids = Array.isArray(body['ids']) ? body['ids'] as string[] : [];
 
-                for (const id of ids) {
-                    this.assertTransactionEditable(this.store.get(COLLECTIONS.transactions, id), body);
-                }
-
-                for (const id of ids) {
-                    await this.store.remove(COLLECTIONS.transactions, id);
+                if (body['fromFriendSplit'] === true) {
+                    for (const id of ids) {
+                        await this.store.remove(COLLECTIONS.transactions, id);
+                    }
+                } else {
+                    for (const id of ids) {
+                        await this.deleteTransactionCascade(this.store.get(COLLECTIONS.transactions, id));
+                    }
                 }
 
                 return true;

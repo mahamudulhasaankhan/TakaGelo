@@ -639,7 +639,7 @@
 
         <f7-actions close-by-outside-click close-on-escape :opened="showDeleteActionSheet" @actions:closed="showDeleteActionSheet = false">
             <f7-actions-group>
-                <f7-actions-label>{{ tt('Are you sure you want to delete this transaction?') }}</f7-actions-label>
+                <f7-actions-label>{{ transactionToDeleteIsSplit ? tt('This transaction is part of a split bill. Deleting it will delete the whole split bill.') : tt('Are you sure you want to delete this transaction?') }}</f7-actions-label>
                 <f7-actions-button color="red" @click="remove(transactionToDelete, true)">{{ tt('Delete') }}</f7-actions-button>
             </f7-actions-group>
             <f7-actions-group>
@@ -812,6 +812,7 @@ const { showPrompt } = useI18nUIComponents();
 const loadingError = ref<unknown | null>(null);
 const loadingMore = ref<boolean>(false);
 const transactionToDelete = ref<Transaction | null>(null);
+const transactionToDeleteIsSplit = computed<boolean>(() => !!transactionToDelete.value && !!getLinkedSplitRoute(transactionToDelete.value));
 const transactionInvisibleYearMonths = ref<Record<TextualYearMonth, boolean>>({});
 const transactionYearMonthListHeights = ref<Record<TextualYearMonth, number>>({});
 const showSearchbar = ref<boolean>(false);
@@ -1612,6 +1613,7 @@ function remove(transaction: Transaction | null, confirm: boolean): void {
                 onSwipeoutDeleted(getTransactionDomId(transaction), done);
             }
         }).then(async () => {
+            const wasSplitLinked = !!getLinkedSplitRoute(transaction);
             try {
                 const changed = await syncManagedSubAccountVisibility([transaction.sourceAccountId, transaction.destinationAccountId]);
                 if (changed) {
@@ -1621,6 +1623,11 @@ function remove(transaction: Transaction | null, confirm: boolean): void {
                 // ignore visibility sync errors
             }
             hideLoading();
+            if (wasSplitLinked) {
+                // The whole split bill (incl. sibling rows) is gone; refetch
+                // so the remaining linked rows disappear from the list too.
+                reload();
+            }
         }).catch(error => {
             hideLoading();
 

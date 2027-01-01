@@ -1,5 +1,12 @@
 # TakaGelo Changelog
 
+## v1.3.14
+- **Split-bill cascade delete:**
+  - Deleting a split-linked transaction from the Transactions list now cascade-deletes the entire split bill (owner `sharedExpenses`/`settlements` record and all sibling linked transactions) via `deleteTransactionCascade()` in `src/lib/local/adapter.ts`
+  - Added a clear split-bill deletion warning in the delete action sheet and automatic list reload after deletion in `src/views/mobile/transactions/ListPage.vue`
+  - Updated unit tests in `src/lib/local/__tests__/local.test.ts` (keeping `fromFriendSplit: true` single-transaction bypass intact)
+  - Synced the new warning translation key across all 29 locale JSON files
+
 ## v1.3.13
 - **Local Backup UI, Bangla Locale Expansion, and Currency Rounding:**
   - Added **Export Encrypted Backup (`.takagelo`)** and **Import Encrypted Backup (`.takagelo`)** buttons to `DriveSyncSettingsPage.vue`, with file picker + decrypt preview confirmation dialog before merging

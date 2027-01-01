@@ -3276,6 +3276,7 @@
   "into": "into",
   "Friends merged": "Friends merged",
   "This transaction belongs to a split bill and cannot be edited here.": "This transaction belongs to a split bill and cannot be edited here.",
+  "This transaction is part of a split bill. Deleting it will delete the whole split bill.": "This transaction is part of a split bill. Deleting it will delete the whole split bill.",
   "Split With Friends": "Split With Friends",
   "Share / Split": "Share / Split",
   "Split this expense with friends": "Split this expense with friends",
