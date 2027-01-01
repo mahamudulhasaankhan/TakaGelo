@@ -363,6 +363,9 @@ class LocalApi {
 
     private amountsForRange(startTime: number, endTime: number, excludeAccountIds: string[], excludeCategoryIds: string[]): { currency: string; incomeAmount: string; expenseAmount: string }[] {
         const byCurrency = new Map<string, { income: number; expense: number }>();
+        // Excluding a parent account must also exclude its sub-accounts
+        // (transactions are booked on the sub-accounts).
+        const expandedExcludeAccountIds = this.expandAccountIds(excludeAccountIds);
 
         for (const tx of this.transactions()) {
             const time = num(tx['time']);
@@ -377,7 +380,7 @@ class LocalApi {
                 continue;
             }
 
-            if (excludeAccountIds.includes(str(tx['sourceAccountId'])) || excludeCategoryIds.includes(str(tx['categoryId']))) {
+            if (expandedExcludeAccountIds.includes(str(tx['sourceAccountId'])) || excludeCategoryIds.includes(str(tx['categoryId']))) {
                 continue;
             }
 
@@ -1542,13 +1545,21 @@ class LocalApi {
 
             if (path === 'v1/data/clear/transactions.json') {
                 await this.store.clear(COLLECTIONS.transactions);
+                // Split records own those transactions: leaving them behind
+                // keeps friend dues alive (and integrity repair could
+                // resurrect the deleted transactions). Clear them too.
+                await this.store.clear(COLLECTIONS.sharedExpenses);
+                await this.store.clear(COLLECTIONS.settlements);
                 return true;
             }
 
             if (path === 'v1/data/clear/transactions/by_account.json') {
+                const accountIds = this.expandAccountIds([str(body['accountId'])]);
                 for (const tx of this.store.getAll(COLLECTIONS.transactions)) {
-                    if (tx['sourceAccountId'] === body['accountId'] || tx['destinationAccountId'] === body['accountId']) {
-                        await this.store.remove(COLLECTIONS.transactions, str(tx['id']));
+                    if (accountIds.includes(str(tx['sourceAccountId'])) || accountIds.includes(str(tx['destinationAccountId']))) {
+                        // Split-linked legs cascade-delete the whole split
+                        // instead of leaving a partially booked ledger.
+                        await this.deleteTransactionCascade(this.store.get(COLLECTIONS.transactions, str(tx['id'])));
                     }
                 }
 

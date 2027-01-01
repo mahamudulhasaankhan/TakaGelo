@@ -1,5 +1,13 @@
 # TakaGelo Changelog
 
+## v1.3.16
+- **Sub-account exclusion & clear-data split cascade fixes:**
+  - `amountsForRange()` (`src/lib/local/adapter.ts`) now expands `exclude_account_ids` to descendant sub-accounts so excluding a parent account (e.g. `Loans`) also excludes its sub-account transactions
+  - `v1/data/clear/transactions.json` now also clears `sharedExpenses` and `settlements` (keeping friends, accounts, and categories)
+  - `v1/data/clear/transactions/by_account.json` now expands to descendant sub-accounts and cascade-deletes split-linked transactions cleanly
+  - Hidden the **Duplicate** actions on the transaction View screen for split-linked transactions (`EditPage.vue`)
+  - Added regression tests covering all three behaviors in `src/lib/local/__tests__/local.test.ts`
+
 ## v1.3.15
 - **Parent sub-account balances & split-bill lifecycle hardening:**
   - `balanceAt()` (`src/lib/local/adapterOutputs.ts`) now sums descendant sub-account balances into parent accounts (e.g. `Loans` includes `Loans › <Person>`), and `filterTransactions()` expands account IDs to descendants via `expandAccountIds()` (`src/lib/local/adapter.ts`)

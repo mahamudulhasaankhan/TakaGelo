@@ -256,6 +256,49 @@ describe('local adapter', () => {
         expect(byParent).toHaveLength(1);
     });
 
+    it('clear endpoints cascade splits and cover sub-accounts; amounts exclude expands to subs', async () => {
+        const store = new LocalStore(new MemoryPersistenceAdapter());
+        const adapter = createLocalAdapter(store);
+        await call(adapter, 'authorize.json', 'post', { username: 'personal', password: 'x' });
+
+        await store.put(COLLECTIONS.accounts, { id: 'cash', name: 'Cash', parentId: '0', category: 1, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: '', displayOrder: 1, hidden: false });
+        await store.put(COLLECTIONS.accounts, { id: 'loans', name: 'Loans', parentId: '0', category: 5, type: 2, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: '', displayOrder: 2, hidden: false });
+        await store.put(COLLECTIONS.accounts, { id: 'rahim', name: 'Rahim', parentId: 'loans', category: 5, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: 'takagelo-loan-sub', displayOrder: 1, hidden: false });
+        await store.put(COLLECTIONS.categories, { id: 'food', name: 'Food', parentId: '0', type: 3, icon: '', iconType: 0, color: '', comment: '', displayOrder: 1, hidden: false });
+
+        const now = Math.floor(Date.now() / 1000);
+        const addTx = async (extra: JsonRecord): Promise<JsonRecord> => (await call(adapter, 'v1/transactions/add.json', 'post', {
+            time: now, utcOffset: 360, hideAmount: false, tagIds: [], pictureIds: [], comment: '', clientSessionId: 'test', ...extra
+        })).result as unknown as JsonRecord;
+
+        // A normal expense on the loan sub-account (for the amounts-exclusion check)
+        // and a split-linked expense on Cash.
+        await addTx({ type: 3, categoryId: 'food', sourceAccountId: 'rahim', destinationAccountId: '0', sourceAmount: 10000, destinationAmount: 0, comment: 'Loan sub expense' });
+        const splitTx = await addTx({ type: 3, categoryId: 'food', sourceAccountId: 'cash', destinationAccountId: '0', sourceAmount: 50000, destinationAmount: 0, comment: 'Split: Dinner', linkedSplitId: 'expense-1' });
+        await store.put(COLLECTIONS.sharedExpenses, { id: 'expense-1', linkedTransactionIds: [splitTx['id']] });
+        await store.put(COLLECTIONS.settlements, { id: 'settlement-1', linkedTransactionId: '' });
+
+        // Excluding the Loans parent also excludes its sub-account transactions.
+        const amounts = (await call(adapter, `v1/transactions/amounts.json?exclude_account_ids=loans&query=k_${now - 60}_${now + 60}`)).result as unknown as Record<string, { amounts: JsonRecord[] }>;
+        const currencies = amounts['k']?.amounts ?? [];
+        const totalExpense = currencies.reduce((sum, a) => sum + Math.abs(Number(a['expenseAmount'] ?? 0)), 0);
+        expect(totalExpense).toBe(50000);
+
+        // Clear-by-account on Cash cascade-deletes the split, leaving others.
+        await call(adapter, 'v1/data/clear/transactions/by_account.json', 'post', { accountId: 'cash' });
+        expect(store.getAll(COLLECTIONS.sharedExpenses)).toHaveLength(0);
+        expect(store.getAll(COLLECTIONS.transactions)).toHaveLength(1);
+
+        // Clear all transactions also clears split records.
+        await store.put(COLLECTIONS.sharedExpenses, { id: 'expense-2', linkedTransactionIds: [] });
+        await call(adapter, 'v1/data/clear/transactions.json', 'post', {});
+        expect(store.getAll(COLLECTIONS.transactions)).toHaveLength(0);
+        expect(store.getAll(COLLECTIONS.sharedExpenses)).toHaveLength(0);
+        expect(store.getAll(COLLECTIONS.settlements)).toHaveLength(0);
+        // Friends/accounts/categories are kept.
+        expect(store.getAll(COLLECTIONS.accounts).length).toBeGreaterThan(0);
+    });
+
     it('returns proper 2FA status shape and custom exchange rates', async () => {
         const store = new LocalStore(new MemoryPersistenceAdapter());
         const adapter = createLocalAdapter(store);
