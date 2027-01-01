@@ -558,9 +558,14 @@ export const useAccountsStore = defineStore('accounts', () => {
         let totalLiabilities: BigDecimal = BIG_DECIMAL_ZERO;
         let hasUnCalculatedAmount = false;
 
+        // Signed display: dena (borrowed money / credit-card outstanding)
+        // has a negative raw balance, so summing raw balances shows it as
+        // negative — matching the debt account rows. Net Assets (computed
+        // separately from raw balances) is unaffected: Net = Assets +
+        // Liabilities(signed).
         for (const accountBalance of accountsBalance) {
             if (accountBalance.currency === userStore.currentUserDefaultCurrency) {
-                totalLiabilities = totalLiabilities.subtract(accountBalance.balance);
+                totalLiabilities = totalLiabilities.add(accountBalance.balance);
             } else {
                 const balance = exchangeRatesStore.getExchangedAmount(accountBalance.balance, accountBalance.currency, userStore.currentUserDefaultCurrency);
 
@@ -569,7 +574,7 @@ export const useAccountsStore = defineStore('accounts', () => {
                     continue;
                 }
 
-                totalLiabilities = totalLiabilities.subtract(balance.truncate());
+                totalLiabilities = totalLiabilities.add(balance.truncate());
             }
         }
 

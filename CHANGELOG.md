@@ -1,5 +1,9 @@
 # TakaGelo Changelog
 
+## v1.3.20
+- **Consistent signed total liabilities:**
+  - Updated `totalLiabilities` calculation in `src/stores/account.ts` to sum raw signed balances (`add` instead of `subtract`) so the liabilities total matches the signed debt account rows (`Net = Assets + Liabilities(signed)`)
+
 ## v1.3.19
 - **Fix frozen UI backdrop & stuck pull-to-refresh:**
   - Updated `isModalShowing()` (`src/lib/ui/mobile.ts`) to count only real modals (excluding `.toast.modal-in`), preventing `pageBeforeOut` from leaving an invisible blocking backdrop over the page when navigating while a toast is visible
