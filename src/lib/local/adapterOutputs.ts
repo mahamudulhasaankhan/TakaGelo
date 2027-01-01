@@ -5,6 +5,8 @@
 import { toApiRecord, type LocalStore, type JsonRecord } from './store.ts';
 import {
     COLLECTIONS,
+    LOAN_SUB_ACCOUNT_COMMENT,
+    SAVINGS_SUB_ACCOUNT_COMMENT,
     TX_EXPENSE,
     TX_MODIFY_BALANCE,
     TX_TRANSFER,
@@ -21,7 +23,14 @@ export function balanceAt(store: LocalStore, accountId: string, upToTime: number
     }
 
     let balance = num(account['balance']);
-    const balanceTime = num(account['balanceTime']);
+    // Auto-managed loan/savings sub-accounts are created at save time with
+    // balanceTime = creation moment, but the founding transaction's time
+    // is earlier (page-open time) — counting from balanceTime would drop
+    // that transaction and show a 0 balance. Their opening balance is 0
+    // and any balance adjustment is a ModifyBalance transaction, so all
+    // transactions count from the beginning.
+    const isAutoManagedSub = account['comment'] === LOAN_SUB_ACCOUNT_COMMENT || account['comment'] === SAVINGS_SUB_ACCOUNT_COMMENT;
+    const balanceTime = isAutoManagedSub ? 0 : num(account['balanceTime']);
 
     const transactions = store.getAll(COLLECTIONS.transactions)
         .sort((a, b) => num(a['time']) - num(b['time']));

@@ -2,10 +2,12 @@ import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import { newRecordId, type JsonRecord } from '@/lib/local/store.ts';
 import { AccountType } from '@/core/account.ts';
 import { balanceAt } from '@/lib/local/adapterOutputs.ts';
+import { SAVINGS_SUB_ACCOUNT_COMMENT } from '@/lib/local/adapterHelpers.ts';
+
+export { SAVINGS_SUB_ACCOUNT_COMMENT };
 
 export const SAVINGS_GROUP_NAME = 'Savings';
 export const SAVINGS_WITHDRAW_CATEGORY_NAME = 'Withdraw Savings';
-export const SAVINGS_SUB_ACCOUNT_COMMENT = 'takagelo-savings-sub';
 export const SAVINGS_MAIN_SUB_ACCOUNT_NAME = 'Main';
 
 export function isSavingsGroupName(name?: string | null): boolean {
@@ -161,7 +163,9 @@ async function ensureSavingsSubAccountUnlocked(
         color: '34c759',
         currency: parentRecord['currency'] ?? 'BDT',
         balance: '0',
-        balanceTime: Math.floor(Date.now() / 1000),
+        // 0, not creation time: the founding transaction (saved right
+        // after this) carries an earlier timestamp and must be counted.
+        balanceTime: 0,
         comment: SAVINGS_SUB_ACCOUNT_COMMENT,
         displayOrder: siblingCount + 1,
         hidden: false

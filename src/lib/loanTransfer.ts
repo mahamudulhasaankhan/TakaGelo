@@ -2,6 +2,9 @@ import { COLLECTIONS, getLocalStore } from '@/lib/local/adapter.ts';
 import { newRecordId, type JsonRecord } from '@/lib/local/store.ts';
 import { AccountCategory, AccountType } from '@/core/account.ts';
 import { balanceAt } from '@/lib/local/adapterOutputs.ts';
+import { LOAN_SUB_ACCOUNT_COMMENT } from '@/lib/local/adapterHelpers.ts';
+
+export { LOAN_SUB_ACCOUNT_COMMENT };
 
 export const LOAN_GROUP_NAME = 'Loan & Debt';
 export const LOAN_LENDING_CATEGORY_NAME = 'Lending Money';
@@ -10,7 +13,6 @@ export const LOAN_REPAYMENT_CATEGORY_NAME = 'Repayment';
 export const LOAN_COLLECTION_CATEGORY_NAME = 'Debt Collection';
 
 export const LOAN_PARENT_ACCOUNT_NAME = 'Loans';
-export const LOAN_SUB_ACCOUNT_COMMENT = 'takagelo-loan-sub';
 export const LOAN_MAIN_SUB_ACCOUNT_NAME = 'Main';
 
 export type LoanTransferKind = 'lending' | 'borrowing' | 'repayment' | 'collection';
@@ -286,7 +288,9 @@ async function ensureLoanSubAccountUnlocked(
         color: 'ff9500',
         currency: parentRecord['currency'] ?? currency ?? 'BDT',
         balance: '0',
-        balanceTime: Math.floor(Date.now() / 1000),
+        // 0, not creation time: the founding transaction (saved right
+        // after this) carries an earlier timestamp and must be counted.
+        balanceTime: 0,
         comment: LOAN_SUB_ACCOUNT_COMMENT,
         displayOrder: siblingCount + 1,
         hidden: false

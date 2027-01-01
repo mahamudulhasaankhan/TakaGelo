@@ -26,6 +26,12 @@ export const COLLECTIONS = {
     splitGroups: 'splitGroups'
 } as const;
 
+// Auto-managed sub-account markers (also re-exported by loanTransfer.ts /
+// savingsTransfer.ts). Defined here so balance computation can recognize
+// them without a circular import.
+export const LOAN_SUB_ACCOUNT_COMMENT = 'takagelo-loan-sub';
+export const SAVINGS_SUB_ACCOUNT_COMMENT = 'takagelo-savings-sub';
+
 // Transaction types mirror src/core/transaction.ts
 export const TX_MODIFY_BALANCE = 1;
 export const TX_INCOME = 2;

@@ -1,5 +1,12 @@
 # TakaGelo Changelog
 
+## v1.3.17
+- **Fix `৳0` balance bug on auto-managed Savings & Loans sub-accounts:**
+  - Set `balanceTime: 0` when creating auto-managed loan (`src/lib/loanTransfer.ts`) and savings (`src/lib/savingsTransfer.ts`) sub-accounts so the founding transaction (whose timestamp is earlier than save time) is never dropped
+  - Updated `balanceAt()` (`src/lib/local/adapterOutputs.ts`) to always count from `balanceTime: 0` for existing `takagelo-loan-sub` and `takagelo-savings-sub` accounts so previously created sub-accounts show accurate balances immediately
+  - Moved `LOAN_SUB_ACCOUNT_COMMENT` / `SAVINGS_SUB_ACCOUNT_COMMENT` into `src/lib/local/adapterHelpers.ts` (re-exported from `loanTransfer.ts` / `savingsTransfer.ts`) to prevent circular imports
+  - Added regression coverage in `src/lib/local/__tests__/local.test.ts`
+
 ## v1.3.16
 - **Sub-account exclusion & clear-data split cascade fixes:**
   - `amountsForRange()` (`src/lib/local/adapter.ts`) now expands `exclude_account_ids` to descendant sub-accounts so excluding a parent account (e.g. `Loans`) also excludes its sub-account transactions

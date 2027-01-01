@@ -236,7 +236,10 @@ describe('local adapter', () => {
 
         await store.put(COLLECTIONS.accounts, { id: 'cash', name: 'Cash', parentId: '0', category: 1, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: '', displayOrder: 1, hidden: false });
         await store.put(COLLECTIONS.accounts, { id: 'loans', name: 'Loans', parentId: '0', category: 5, type: 2, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: '', displayOrder: 2, hidden: false });
-        await store.put(COLLECTIONS.accounts, { id: 'rahim', name: 'Rahim', parentId: 'loans', category: 5, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 0, comment: 'takagelo-loan-sub', displayOrder: 1, hidden: false });
+        // balanceTime far in the future simulates subs created before the
+        // fix (balanceTime = creation moment, after the founding tx time):
+        // the founding transaction must still count toward the balance.
+        await store.put(COLLECTIONS.accounts, { id: 'rahim', name: 'Rahim', parentId: 'loans', category: 5, type: 1, icon: '', iconType: 0, color: '', currency: 'BDT', balance: '0', balanceTime: 9999999999, comment: 'takagelo-loan-sub', displayOrder: 1, hidden: false });
 
         const now = Math.floor(Date.now() / 1000);
         await call(adapter, 'v1/transactions/add.json', 'post', {
